@@ -1,8 +1,12 @@
 #include "Base.xcconfig"
 
-// The website transports the signed GitHub appcast without changing its bytes (Docs/release.md). "/$()/" keeps "//" from starting a comment.
-OMS_UPDATE_FEED_URL = https:/$()/www.ohmyshot.org/updates/appcast
+// Disabled in this fork so local/forked builds never auto-update from upstream ohmyshot.org.
+// Set your own Sparkle appcast URL here (or in Signing.local.xcconfig) if you publish fork releases.
+OMS_UPDATE_FEED_URL =
 
 SWIFT_OPTIMIZATION_LEVEL = -O
 SWIFT_COMPILATION_MODE = wholemodule
 DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
+
+// Re-include local overrides last so machine-local settings win over Release defaults.
+#include? "Signing.local.xcconfig"

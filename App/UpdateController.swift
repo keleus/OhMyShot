@@ -4,6 +4,7 @@ import Foundation
 import OMSCore
 import OMSUI
 import OSLog
+import Security
 import Sparkle
 
 /// Signed Sparkle updates through the website, with a direct GitHub fallback.
@@ -24,6 +25,8 @@ final class UpdateController: NSObject {
     private static let seenBuildKey = "updates.seenBuild"
     private static let skippedVersionKey = "updates.skippedVersion"
     private var canCheckObservation: NSKeyValueObservation?
+    /// The feed URL configured in this build's Info.plist, or the debug override.
+    private let configuredFeed: URL
     /// The feed a debug hook points the updater at, in place of the build's.
     private let feedOverride: URL?
     /// Never put a found version in front of the person, for debug runs: the menu says so instead.
@@ -31,15 +34,48 @@ final class UpdateController: NSObject {
 
     /// About every six hours; a look sooner than most of that since the last one is skipped, as after a relaunch.
     private static let interval: TimeInterval = 6 * 60 * 60
+    /// Upstream official Developer ID Team Identifier; local/forked builds signed differently never pull upstream releases.
+    private static let upstreamTeamID = "DT6YQU64FF"
 
-    /// The build's updater, or nil when it has no feed (debug builds).
+    /// The build's updater, or nil when it has no feed (debug or forked local builds) or when a locally signed build
+    /// would otherwise point at upstream's official feed.
     static func make() -> UpdateController? {
-        guard let feed = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String, URL(string: feed)?.scheme == "https"
-        else { return nil }
-        return UpdateController(feedOverride: nil, alwaysGentle: false)
+        guard let raw = Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") as? String,
+              let feed = URL(string: raw),
+              feed.scheme == "https" else {
+            clearPendingUpdateState()
+            return nil
+        }
+        if isUpstreamFeed(feed), currentTeamIdentifier() != upstreamTeamID {
+            Log.updates.notice("updates.disabled: refusing upstream feed \(feed.absoluteString, privacy: .public) for locally signed build")
+            clearPendingUpdateState()
+            return nil
+        }
+        return UpdateController(configuredFeed: feed, feedOverride: nil, alwaysGentle: false)
     }
 
-    init(feedOverride: URL?, alwaysGentle: Bool) {
+    private static func isUpstreamFeed(_ url: URL) -> Bool {
+        url.host?.lowercased() == UpdateTransport.feed.host?.lowercased()
+            || url.absoluteString == UpdateTransport.fallbackFeed.absoluteString
+    }
+
+    private static func currentTeamIdentifier() -> String? {
+        var code: SecCode?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code else { return nil }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else { return nil }
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let dict = info as? [String: Any] else { return nil }
+        return dict[kSecCodeInfoTeamIdentifier as String] as? String
+    }
+
+    private static func clearPendingUpdateState() {
+        UserDefaults.standard.removeObject(forKey: Self.pendingKey)
+    }
+
+    init(configuredFeed: URL = UpdateTransport.feed, feedOverride: URL?, alwaysGentle: Bool) {
+        self.configuredFeed = configuredFeed
         self.feedOverride = feedOverride
         self.alwaysGentle = alwaysGentle
         super.init()
@@ -219,7 +255,7 @@ final class UpdateController: NSObject {
     }
 
     func updater(_ updater: SPUUpdater, willDownloadUpdate item: SUAppcastItem, with request: NSMutableURLRequest) {
-        guard feedOverride == nil, !usingFallback, let url = request.url,
+        guard feedOverride == nil, !usingFallback, Self.isUpstreamFeed(configuredFeed), let url = request.url,
               let mirror = UpdateTransport.mirroredDownload(url) else { return }
         request.url = mirror
     }
@@ -236,7 +272,11 @@ final class UpdateController: NSObject {
 
 extension UpdateController: SPUUpdaterDelegate {
     func feedURLString(for updater: SPUUpdater) -> String? {
-        feedOverride?.absoluteString ?? (usingFallback ? UpdateTransport.fallbackFeed : UpdateTransport.feed).absoluteString
+        if let feedOverride { return feedOverride.absoluteString }
+        if usingFallback, Self.isUpstreamFeed(configuredFeed) {
+            return UpdateTransport.fallbackFeed.absoluteString
+        }
+        return configuredFeed.absoluteString
     }
 
     func updater(_ updater: SPUUpdater, didFindValidUpdate item: SUAppcastItem) {
@@ -293,7 +333,7 @@ extension UpdateController: SPUUpdaterDelegate {
         if let error = error as NSError?, error.domain != SUSparkleErrorDomain || error.code != Int(SUError.noUpdateError.rawValue) {
             // Retry transport failures only, and skip switching mirrors when offline (switching hosts
             // cannot fix being disconnected and would trigger a duplicate error alert for manual checks).
-            if feedOverride == nil, !usingFallback, !Self.isOfflineError(error),
+            if feedOverride == nil, !usingFallback, Self.isUpstreamFeed(configuredFeed), !Self.isOfflineError(error),
                Self.isURLTransportError(error) || (error.domain == SUSparkleErrorDomain && [Int(SUError.appcastError.rawValue), Int(SUError.downloadError.rawValue)].contains(error.code)) {
                 usingFallback = true
                 fallbackTask = Task { @MainActor [weak self] in
