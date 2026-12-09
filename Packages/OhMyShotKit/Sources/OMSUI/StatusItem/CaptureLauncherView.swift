@@ -32,6 +32,17 @@ struct CaptureLauncherModel {
         .recordScreen, .allInOne, .selfTimer, .pinArea,
     ]
 
+    /// The core tool tiles shown by default so the launcher stays compact; the rest can be enabled in
+    /// Settings › General › Menu bar › Customize Tiles….
+    static let defaultToolShortcuts: Set<CaptureShortcut> = [
+        .captureText, .pickColor, .measure, .openHistory,
+    ]
+
+    static func isHiddenByDefault(_ entry: Entry) -> Bool {
+        guard let shortcut = entry.shortcut else { return false }
+        return !captureShortcuts.contains(shortcut) && !defaultToolShortcuts.contains(shortcut)
+    }
+
     private var commands: [Entry] { visible(captureEntries + toolEntries + pinEntries + historyEntries) }
 
     var captureTiles: [Entry] { arranged(allCaptureTiles) }
@@ -49,7 +60,7 @@ struct CaptureLauncherModel {
     }
 
     private func arranged(_ tiles: [Entry]) -> [Entry] {
-        tileLayout.arranged(tiles) { $0.shortcut?.rawValue ?? "" }
+        tileLayout.arranged(tiles, id: { $0.shortcut?.rawValue ?? "" }, hiddenByDefault: Self.isHiddenByDefault)
     }
 
     /// Commands that exist only while something runs (a waiting update, cancelling a scrolling capture,
@@ -64,6 +75,9 @@ struct CaptureLauncherModel {
     }
 
     var imageRows: [Entry] { visible(imageEntries) }
+
+    /// Secondary submenus and non-shortcut commands combined into one compact section below the tiles.
+    var secondaryRows: [Entry] { imageRows + moreRows }
 
     var appRows: [Entry] {
         visible(appEntries) + [
@@ -103,7 +117,7 @@ struct CaptureLauncherModel {
     var rows: [Row] {
         activeEntries.map { Row(entries: [$0], columns: 1) }
             + [captureTiles, toolTiles].flatMap { $0.chunked(Self.tileColumns).map { Row(entries: Array($0), columns: Self.tileColumns) } }
-            + [moreRows, imageRows, appRows].flatMap { $0.chunked(Self.rowColumns).map { Row(entries: Array($0), columns: Self.rowColumns) } }
+            + [secondaryRows, appRows].flatMap { $0.chunked(Self.rowColumns).map { Row(entries: Array($0), columns: Self.rowColumns) } }
     }
 
     /// Where an arrow key takes the highlight from `cell`, in rows of `counts` commands laid out `columns` wide,
@@ -205,11 +219,10 @@ struct CaptureLauncherView: View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             // Each group's first row, as `CaptureLauncherModel.rows` counts them.
             let active = model.activeEntries, capture = model.captureTiles, tools = model.toolTiles
-            let more = model.moreRows, images = model.imageRows
+            let secondary = model.secondaryRows
             let toolRow = active.count + capture.chunked(CaptureLauncherModel.tileColumns).count
-            let moreRow = toolRow + tools.chunked(CaptureLauncherModel.tileColumns).count
-            let imageRow = moreRow + more.chunked(CaptureLauncherModel.rowColumns).count
-            let appRow = imageRow + images.chunked(CaptureLauncherModel.rowColumns).count
+            let secondaryRow = toolRow + tools.chunked(CaptureLauncherModel.tileColumns).count
+            let appRow = secondaryRow + secondary.chunked(CaptureLauncherModel.rowColumns).count
             let content = VStack(alignment: .leading, spacing: 0) {
                 header
                 if !active.isEmpty {
@@ -225,8 +238,7 @@ struct CaptureLauncherView: View {
                     sectionTitle(Text("Tools", bundle: .module))
                     tiles(tools, firstRow: toolRow)
                 }
-                section(Text("More", bundle: .module), more, firstRow: moreRow)
-                section(Text("Images & Pins", bundle: .module), images, firstRow: imageRow)
+                section(nil, secondary, firstRow: secondaryRow)
                 section(nil, model.appRows, firstRow: appRow)
             }
             .padding(8)
@@ -287,11 +299,7 @@ struct CaptureLauncherView: View {
                         let cell = Cell(row: firstRow + rowIndex, column: column)
                         LauncherTile(entry: entry, isHighlighted: highlight.cell == cell,
                                      isRinged: highlight.cell == cell && highlight.fromKeys, presses: highlight.presses,
-                                     hover: { hover(cell, $0) }, perform: perform) { shortcut in
-                            perform(.init(title: String(localized: "Keyboard Shortcuts…", bundle: .module)) {
-                                model.editShortcut(shortcut)
-                            })
-                        }
+                                     hover: { hover(cell, $0) }, perform: perform)
                         .id(cell)
                     }
                     // A short row keeps four columns, so its tiles are as wide as the rest.
@@ -332,9 +340,8 @@ struct CaptureLauncherView: View {
     }
 }
 
-/// A command with a global shortcut: its symbol and name, and under them its keys as a button of their own that
-/// opens Settings › Shortcuts on its row, or Set Shortcut while it has none. Everything stays in its place
-/// whatever the name's length.
+/// A tile for a primary capture or tool command: its symbol, name, and a subtle read-only shortcut hint when one is
+/// assigned. Unassigned commands stay clean without a "Set Shortcut" prompt.
 private struct LauncherTile: View {
     let entry: StatusItemController.Entry
     let isHighlighted: Bool
@@ -342,102 +349,45 @@ private struct LauncherTile: View {
     let presses: Int
     let hover: (Bool) -> Void
     let perform: (StatusItemController.Entry) -> Void
-    let editShortcut: (CaptureShortcut) -> Void
 
     var body: some View {
         let title = entry.currentTitle?() ?? entry.title
         let isEnabled = entry.isEnabled?() != false
-        ZStack(alignment: .bottom) {
-            Button { perform(entry) } label: {
-                VStack(spacing: 4) {
-                    Image(systemName: entry.currentSystemImage?() ?? entry.systemImage ?? "viewfinder").font(.system(size: 18))
-                        .frame(height: 24)
-                    // A long name in another language is drawn a little smaller before it is cut short.
-                    Text(verbatim: title).font(.system(size: 11, weight: .medium))
-                        .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.85)
-                        .frame(height: 28, alignment: .top)
-                    // The room the keys' button takes, over the tile.
-                    Color.clear.frame(height: 18)
-                }
-                .padding(.horizontal, 2).padding(.top, 10).padding(.bottom, 7)
-                .frame(maxWidth: .infinity)
-                .contentShape(Rectangle())
+        let keys = entry.shortcut.flatMap { HotkeyCenter.displayKeys(for: $0.name) }
+        Button { perform(entry) } label: {
+            VStack(spacing: 3) {
+                Image(systemName: entry.currentSystemImage?() ?? entry.systemImage ?? "viewfinder")
+                    .font(.system(size: 18))
+                    .frame(height: 22)
+                // A long name in another language is drawn a little smaller before it is cut short.
+                Text(verbatim: title)
+                    .font(.system(size: 11, weight: .medium))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                    .frame(height: 26, alignment: .top)
+                Text(verbatim: keys ?? "")
+                    .font(.system(size: 10, weight: .regular))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .frame(height: 12)
+                    .accessibilityHidden(keys == nil)
             }
-            .buttonStyle(LauncherButtonStyle(cornerRadius: 10, filled: true, highlighted: isHighlighted, ringed: isRinged))
-            .disabled(!isEnabled)
-            .help(title)
-            .accessibilityLabel(Text(verbatim: title))
-            .modifier(LauncherCommandFocus(selected: isRinged, title: title))
-            if let shortcut = entry.shortcut {
-                ShortcutButton(shortcut: shortcut, title: title) { editShortcut(shortcut) }
-                    .padding(.horizontal, 4).padding(.bottom, 7)
-            }
+            .padding(.horizontal, 4)
+            .padding(.top, 9)
+            .padding(.bottom, 7)
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(LauncherButtonStyle(cornerRadius: 10, filled: true, highlighted: isHighlighted, ringed: isRinged))
+        .disabled(!isEnabled)
+        .help(keys.map { "\(title) (\($0))" } ?? title)
+        .accessibilityLabel(Text(verbatim: title))
+        .accessibilityValue(Text(verbatim: keys ?? ""))
+        .modifier(LauncherCommandFocus(selected: isRinged, title: title))
         .onHover { hover($0 && isEnabled) }
         .onChange(of: presses) { if isHighlighted, isEnabled { perform(entry) } }
-    }
-}
-
-/// A shortcut's keys as a capsule button, or Set Shortcut in the accent's ink while it has none.
-private struct ShortcutButton: View {
-    let shortcut: CaptureShortcut
-    /// The command's name, for the tooltip and VoiceOver.
-    let title: String
-    let action: () -> Void
-
-    var body: some View {
-        let keys = HotkeyCenter.displayKeys(for: shortcut.name)
-        Button(action: action) {
-            Group {
-                if let keys {
-                    Text(verbatim: keys).foregroundStyle(.secondary)
-                } else {
-                    HStack(spacing: 3) {
-                        Image(systemName: "plus").font(.system(size: 8, weight: .bold))
-                        Text("Set Shortcut", bundle: .module)
-                    }
-                    .foregroundStyle(.tint)
-                }
-            }
-            .font(.system(size: 10, weight: .medium))
-            .lineLimit(1).minimumScaleFactor(0.8)
-            .padding(.horizontal, 6)
-            .frame(height: 18)
-            .contentShape(Capsule())
-        }
-        .buttonStyle(ShortcutButtonStyle())
-        .help(keys == nil
-            ? Text("Set a shortcut for \(title) in Settings", bundle: .module)
-            : Text("Change the shortcut for \(title) in Settings", bundle: .module))
-        .accessibilityLabel(keys == nil
-            ? Text("Set a shortcut for \(title) in Settings", bundle: .module)
-            : Text("Change the shortcut for \(title) in Settings", bundle: .module))
-        .accessibilityValue(Text(verbatim: keys ?? ""))
-    }
-}
-
-/// A capsule that reads as a button at rest: the chip fills, a step deeper under the pointer and another while
-/// pressed, the same for keys and for Set Shortcut. The accent is ink there and never a fill behind it.
-private struct ShortcutButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Highlight(configuration: configuration)
-    }
-
-    private struct Highlight: View {
-        let configuration: Configuration
-        @Environment(\.colorScheme) private var scheme
-        @Environment(\.colorSchemeContrast) private var contrast
-        @State private var hovered = false
-
-        var body: some View {
-            let fills = LauncherFills(dark: scheme == .dark, increased: contrast == .increased)
-            configuration.label
-                .background(fills.color(filled: true, lit: hovered, pressed: configuration.isPressed), in: Capsule())
-                .overlay {
-                    if contrast == .increased { Capsule().strokeBorder(fills.contrastEdge, lineWidth: fills.contrastEdgeWidth) }
-                }
-                .onHover { hovered = $0 }
-        }
     }
 }
 

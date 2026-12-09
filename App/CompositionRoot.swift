@@ -406,8 +406,6 @@ final class CompositionRoot {
         observeDisplayChanges()
 
         logStartup()
-        communityInvite.launched()
-        donationInvite.launched()
         // What a crash or a forced quit left of a recording is finished and kept.
         recordings.recoverLeftovers()
         permissions.refresh([.screenRecording])
@@ -598,14 +596,11 @@ final class CompositionRoot {
             }
         }
         recordings.acquireDeliveryLease = { [weak self] id in self?.retention.acquireDeliveryLease(id) ?? {} }
-        // Card or not, a screenshot or a recording kept counts toward the community invitation.
         captures.onKept = { [weak self] entry in
             self?.historyWindow?.reload()
             self?.readTextSoon(entry)
             self?.retention.removeExpired()
             self?.usageTelemetry?.record(.screenshot)
-            self?.communityInvite.captureKept()
-            self?.donationInvite.captureKept()
         }
     }
 
@@ -614,8 +609,6 @@ final class CompositionRoot {
         recordings.onKept = { [weak self] _ in
             self?.historyWindow?.reload()
             self?.retention.removeExpired()
-            self?.communityInvite.captureKept()
-            self?.donationInvite.captureKept()
         }
         recordings.copiedToClipboard = { [weak self] id in self?.retention.recordingCopied(id) }
         // A recording copied from its card, History, or its window goes to the clipboard as a reference to its file too.
@@ -1083,42 +1076,11 @@ final class CompositionRoot {
         controller.show()
     }
 
-    /// At launch, the community invitation (GitHub and Discord), once, when `CommunityInvite` says it may appear.
-    /// Never as a capture is kept, though that is when it becomes due: the capture is on the clipboard on its way
-    /// somewhere, and a window coming forward would take the keys it is pasted with.
-    private func offerCommunityInvite() {
-        guard communityInvite.mayAppear(busy: isBusyForCommunityInvite) else { return }
-        communityInvite.shown()
-        Log.app.notice("Showing the community invitation")
-        let controller = CommunityInviteWindowController()
-        controller.onClose = MemoryRelief.releasingOnNextTurn { [weak self, weak controller] in
-            if self?.communityInviteWindow === controller { self?.communityInviteWindow = nil }
-        }
-        communityInviteWindow = controller
-        controller.show()
-    }
+    /// Disabled in this fork: never show the upstream GitHub/Discord community prompt.
+    private func offerCommunityInvite() {}
 
-    /// Offers a gentle Open Collective donation prompt after sustained usage, never stacking with onboarding,
-    /// What's New, the community invitation, or any active capture/editor work.
-    private func offerDonationInvite() {
-        guard donationInvite.mayAppear(busy: isBusyForCommunityInvite) else { return }
-        Log.app.notice("Showing the donation invitation")
-        let controller = DonationInviteWindowController()
-        controller.onDonate = { [weak self] in
-            self?.donationInvite.dismiss()
-        }
-        controller.onDismissPermanently = { [weak self] in
-            self?.donationInvite.dismiss()
-        }
-        controller.onSnooze = { [weak self] in
-            self?.donationInvite.snooze()
-        }
-        controller.onClose = MemoryRelief.releasingOnNextTurn { [weak self, weak controller] in
-            if self?.donationInviteWindow === controller { self?.donationInviteWindow = nil }
-        }
-        donationInviteWindow = controller
-        controller.show()
-    }
+    /// Disabled in this fork: never show the upstream Open Collective donation prompt.
+    private func offerDonationInvite() {}
 
     func openDonationPage() {
         NSWorkspace.shared.open(DonationInvite.openCollective)

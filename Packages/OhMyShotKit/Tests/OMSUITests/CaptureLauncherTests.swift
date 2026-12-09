@@ -85,7 +85,7 @@ struct CaptureLauncherTests {
     @Test func cancellationsLeadOnlyWhileSomethingRuns() {
         var scrolling = false
         var formula = false
-        let launcher = model([
+        var launcher = model([
             .init(title: "Scrolling Capture", shortcut: .scrollingCapture,
                   currentTitle: { scrolling ? "Finish Scrolling Capture" : "Scrolling Capture" }) {},
             .init(title: "Cancel Scrolling Capture", isHidden: { !scrolling }) {},
@@ -95,9 +95,12 @@ struct CaptureLauncherTests {
         scrolling = true
         #expect(launcher.activeEntries.map(\.title) == ["Cancel Scrolling Capture"])
         #expect(launcher.captureTiles.first?.currentTitle?() == "Finish Scrolling Capture")
-        // An optional command with a shortcut is a tile while it is there, never a cancellation.
-        #expect(launcher.toolTiles.isEmpty)
+        // An optional command with a shortcut is a tile (hidden by default until chosen) while it is there, never a cancellation.
+        #expect(launcher.allToolTiles.isEmpty)
         formula = true
+        #expect(launcher.allToolTiles.map(\.title) == ["Capture Formula"])
+        #expect(launcher.toolTiles.isEmpty)
+        launcher.tileLayout = LauncherTileLayout(shown: ["captureFormula"])
         #expect(launcher.toolTiles.map(\.title) == ["Capture Formula"])
         #expect(launcher.activeEntries.map(\.title) == ["Cancel Scrolling Capture"])
     }
@@ -160,19 +163,18 @@ struct CaptureLauncherTests {
             tools: [.init(title: "Pick Color", shortcut: .pickColor) {}],
             images: [.init(title: "Open Image") { [] }]
         )
-        // What is running leads, one to a row; then the capture tiles, the tools, and the rows.
+        // What is running leads, one to a row; then the capture tiles, the tools, and the combined secondary rows.
         #expect(launcher.rows.map { $0.entries.map(\.title) }.prefix(4) == [
-            ["Cancel Scrolling Capture"], ["Capture Area", "Capture Window"], ["Pick Color"], ["More Area Captures"],
+            ["Cancel Scrolling Capture"], ["Capture Area", "Capture Window"], ["Pick Color"], ["Open Image", "More Area Captures"],
         ])
         #expect(launcher.rows.map(\.columns).prefix(4) == [1, 4, 4, 2])
         scrolling = false
         #expect(launcher.rows.first?.entries.map(\.title) == ["Capture Area", "Capture Window"])
     }
 
-    /// The launcher replaces the status menu on a left click, so every command in it is there exactly once: a
-    /// command with a shortcut as a tile, where its keys can be changed, and one without as a row.
+    /// The launcher keeps core tiles visible by default while non-core tool tiles stay opt-in via Customize Tiles….
     @Test func everyStatusMenuCommandAppearsOnceAsATileExactlyWhenItHasAShortcut() {
-        let launcher = model(
+        var launcher = model(
             [
                 .init(title: "All-In-One", shortcut: .allInOne) {},
                 .init(title: "Capture Area", shortcut: .captureArea) {},
@@ -193,11 +195,15 @@ struct CaptureLauncherTests {
                 .init(title: "Capture History…", shortcut: .openHistory) {},
                 .init(title: "Restore Recently Closed") {},
             ],
-            app: [.init(title: "Join Discord") {}, .init(title: "What’s New…", isHidden: { true }) {}]
+            app: [.init(title: "What’s New…", isHidden: { true }) {}]
         )
-        let tiles = launcher.captureTiles + launcher.toolTiles
-        let rows = launcher.activeEntries + launcher.moreRows + launcher.imageRows + launcher.appRows
         #expect(launcher.captureTiles.map(\.title) == ["Capture Area", "Record Screen", "All-In-One", "Capture Area and Pin"])
+        // By default only core tools show as tiles; secondary tools remain available in allToolTiles.
+        #expect(launcher.toolTiles.map(\.title) == ["Pick Color", "Capture History…"])
+        #expect(launcher.allToolTiles.map(\.title) == ["Annotate Area", "Translate Area", "Pick Color", "Capture History…"])
+        launcher.tileLayout = LauncherTileLayout(shown: ["annotateArea", "translateArea"])
+        let tiles = launcher.captureTiles + launcher.toolTiles
+        let rows = launcher.activeEntries + launcher.secondaryRows + launcher.appRows
         #expect(launcher.toolTiles.map(\.title) == ["Annotate Area", "Translate Area", "Pick Color", "Capture History…"])
         #expect(tiles.allSatisfy { $0.shortcut != nil } && rows.allSatisfy { $0.shortcut == nil })
         let shown = (tiles + rows).map(\.title)
@@ -205,15 +211,13 @@ struct CaptureLauncherTests {
         #expect(Set(shown).isSuperset(of: [
             "All-In-One", "Capture Area", "Annotate Area", "Capture Area and Pin", "More Area Captures", "Record Screen",
             "Translate Area", "Pick Color", "Hide Desktop Icons", "Pins", "Capture History…", "Restore Recently Closed",
-            "Join Discord",
         ]))
         #expect(!shown.contains("Cancel Studio Export") && !shown.contains("What’s New…"))
     }
 
-    /// The status menu keeps Pin from Clipboard and Hide Pins in Images & Pins' menus; with shortcuts of their own they
-    /// are tiles too, after the tools, and Restore Recently Closed is one among the history's.
-    @Test func thePinCommandsAndRestoreRecentlyClosedAreTiles() {
-        let launcher = model(
+    /// Pin commands and Restore Recently Closed are opt-in tiles (hidden by default to avoid duplicating submenus).
+    @Test func thePinCommandsAndRestoreRecentlyClosedAreOptInTiles() {
+        var launcher = model(
             [.init(title: "Capture Area", shortcut: .captureArea) {}],
             tools: [.init(title: "Pick Color", shortcut: .pickColor) {}],
             images: [.init(title: "From Clipboard") { [] }, .init(title: "Pins") { [] }],
@@ -226,6 +230,9 @@ struct CaptureLauncherTests {
                 .init(title: "Restore Recently Closed", shortcut: .restoreRecentlyClosed) {},
             ]
         )
+        #expect(launcher.toolTiles.map(\.title) == ["Pick Color", "Capture History…"])
+        #expect(launcher.allToolTiles.map(\.title) == ["Pick Color", "Pin from Clipboard", "Hide Pins", "Capture History…", "Restore Recently Closed"])
+        launcher.tileLayout = LauncherTileLayout(shown: ["pinFromClipboard", "togglePins", "restoreRecentlyClosed"])
         #expect(launcher.toolTiles.map(\.title) == ["Pick Color", "Pin from Clipboard", "Hide Pins", "Capture History…", "Restore Recently Closed"])
         #expect(launcher.moreRows.isEmpty)
         #expect(launcher.imageRows.map(\.title) == ["From Clipboard", "Pins"])
@@ -273,7 +280,7 @@ struct CaptureLauncherTests {
     @Test func activeStatusEntriesWithShortcutsSurfaceAtTopWithoutDuplication() {
         var timerRunning = false
         var drawing = false
-        let launcher = model(
+        var launcher = model(
             [
                 .init(title: "Capture Area", shortcut: .captureArea) {},
                 .init(
@@ -292,6 +299,7 @@ struct CaptureLauncherTests {
                 ) {},
             ]
         )
+        launcher.tileLayout = LauncherTileLayout(shown: ["drawOnScreen"])
 
         #expect(launcher.activeEntries.isEmpty)
         #expect(launcher.captureTiles.map(\.title) == ["Capture Area", "Self-Timer"])

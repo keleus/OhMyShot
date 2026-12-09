@@ -30,7 +30,6 @@
   <img src="https://img.shields.io/badge/Swift_6-SwiftUI_%2B_AppKit-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6、SwiftUI 与 AppKit">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/MMFoundation/OhMyShot?style=flat-square&color=37CDBE" alt="许可证：GPL-3.0"></a>
   <a href="#contributing"><img src="https://img.shields.io/badge/PRs-welcome-37CDBE?style=flat-square" alt="欢迎提交 PR"></a>
-  <a href="https://mmfoundation.dev/discord"><img src="https://img.shields.io/badge/Discord-%E5%8A%A0%E5%85%A5%E6%88%91%E4%BB%AC-5865F2?style=flat-square&logo=discord&logoColor=white" alt="加入 MMFoundation 的 Discord"></a>
 </p>
 
 <p align="center">
@@ -271,7 +270,6 @@ Debug 版不会启用报告服务。
 
 - **反馈 Bug 或提出功能建议**：请到 [Issues](https://github.com/MMFoundation/OhMyShot/issues)，中文或英文均可。
   请写明 macOS 版本、显示器配置和复现步骤。如果涉及安全漏洞，请按 [SECURITY.md](SECURITY.md) 私下报告，不要直接提交公开 Issue。
-- **提问或交流**：请到 MMFoundation 的 [Discord](https://mmfoundation.dev/discord)。
 - **参与翻译**：不需要 Xcode，详见 [Docs/localization.md](Docs/localization.md)。
 - **提交 Pull Request**：推送前请运行 `Scripts/test.sh`，提交信息遵循
   [Conventional Commits](https://www.conventionalcommits.org/zh-hans/)（如 `feat(ocr): …`、`fix(studio): …`）。
@@ -283,36 +281,6 @@ Debug 版不会启用报告服务。
 <a href="https://github.com/MMFoundation/OhMyShot/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=MMFoundation/OhMyShot" alt="贡献者">
 </a>
-
-<a id="sponsors"></a>
-
-## 赞助者
-
-OhMyShot 是 [MMFoundation](https://mmfoundation.dev/zh/) 的项目。MMFoundation 在
-[Open Collective](https://opencollective.com/mmfoundation) 上接受赞助，每一笔赞助和每一笔开销都在那里公开。
-赞助者会出现在这里：公司展示标志和链接，个人展示头像。赞助不会解锁任何功能，OhMyShot 对每个人都免费且完整。
-
-<!-- MMFoundation's sponsors, drawn by Open Collective and kept current there (its images are
-     cached for up to a day): each company's logo links to its website, and people's avatars to the
-     Collective. While no company sponsors, the first logo slot is Open Collective's Contribute button.
-     The slots run from the middle out (8 6 4 2 0 1 3 5 7 9), so the first sponsor stands in the
-     middle and the row stays centred while slots are empty.
-     The same block is in WallpaperMachine's README. -->
-<p align="center">
-  <a href="https://opencollective.com/mmfoundation/organization/8/website"><img src="https://opencollective.com/mmfoundation/organization/8/avatar.svg" alt="赞助者"></a>
-  <a href="https://opencollective.com/mmfoundation/organization/6/website"><img src="https://opencollective.com/mmfoundation/organization/6/avatar.svg" alt="赞助者"></a>
-  <a href="https://opencollective.com/mmfoundation/organization/4/website"><img src="https://opencollective.com/mmfoundation/organization/4/avatar.svg" alt="赞助者"></a>
-  <a href="https://opencollective.com/mmfoundation/organization/2/website"><img src="https://opencollective.com/mmfoundation/organization/2/avatar.svg" alt="赞助者"></a>
-  <a href="https://opencollective.com/mmfoundation/organization/0/website"><img src="https://opencollective.com/mmfoundation/organization/0/avatar.svg" alt="赞助者"></a>
-  <a href="https://opencollective.com/mmfoundation/organization/1/website"><img src="https://opencollective.com/mmfoundation/organization/1/avatar.svg" alt="赞助者"></a>
-  <a href="https://opencollective.com/mmfoundation/organization/3/website"><img src="https://opencollective.com/mmfoundation/organization/3/avatar.svg" alt="赞助者"></a>
-  <a href="https://opencollective.com/mmfoundation/organization/5/website"><img src="https://opencollective.com/mmfoundation/organization/5/avatar.svg" alt="赞助者"></a>
-  <a href="https://opencollective.com/mmfoundation/organization/7/website"><img src="https://opencollective.com/mmfoundation/organization/7/avatar.svg" alt="赞助者"></a>
-  <a href="https://opencollective.com/mmfoundation/organization/9/website"><img src="https://opencollective.com/mmfoundation/organization/9/avatar.svg" alt="赞助者"></a>
-</p>
-<p align="center">
-  <a href="https://opencollective.com/mmfoundation"><img src="https://opencollective.com/mmfoundation/individuals.svg?width=890&avatarHeight=48&button=false" alt="在 Open Collective 上赞助 MMFoundation 的个人"></a>
-</p>
 
 ## 致谢
 

@@ -34,9 +34,9 @@ struct LauncherTileLayoutTests {
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = SettingsStore(defaults: defaults)
         #expect(settings.launcherTiles.isDefault)
-        settings.launcherTiles = LauncherTileLayout(order: ["recordScreen", "captureArea"], hidden: ["captureWindow", "allInOne"])
+        settings.launcherTiles = LauncherTileLayout(order: ["recordScreen", "captureArea"], hidden: ["captureWindow", "allInOne"], shown: ["drawOnScreen"])
         let reread = SettingsStore(defaults: defaults)
-        #expect(reread.launcherTiles == LauncherTileLayout(order: ["recordScreen", "captureArea"], hidden: ["captureWindow", "allInOne"]))
+        #expect(reread.launcherTiles == LauncherTileLayout(order: ["recordScreen", "captureArea"], hidden: ["captureWindow", "allInOne"], shown: ["drawOnScreen"]))
         settings.resetToDefaults()
         #expect(settings.launcherTiles.isDefault)
         #expect(SettingsStore(defaults: defaults).launcherTiles.isDefault)

@@ -209,7 +209,14 @@ public final class StatusItemController {
         let model = makeLauncherModel()
         func choices(_ entries: [Entry]) -> [LauncherTileChoice] {
             entries.compactMap { entry in
-                entry.shortcut.map { LauncherTileChoice(id: $0.rawValue, title: entry.title, systemImage: entry.systemImage) }
+                entry.shortcut.map {
+                    LauncherTileChoice(
+                        id: $0.rawValue,
+                        title: entry.title,
+                        systemImage: entry.systemImage,
+                        hiddenByDefault: CaptureLauncherModel.isHiddenByDefault(entry)
+                    )
+                }
             }
         }
         return LauncherTileChoices(capture: choices(model.allCaptureTiles), tools: choices(model.allToolTiles))

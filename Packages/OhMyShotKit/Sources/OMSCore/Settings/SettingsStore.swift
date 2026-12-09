@@ -16,12 +16,12 @@ public final class SettingsStore {
         didSet { defaults.set(showMenuBarIcon, forKey: Key.showMenuBarIcon) }
     }
 
-    /// Which tiles the menu bar launcher shows, and in what order: every tile in its own order until chosen. None is
-    /// hidden until chosen, so only the order and the tiles left out are kept.
+    /// Which tiles the menu bar launcher shows, and in what order.
     public var launcherTiles: LauncherTileLayout {
         didSet {
             defaults.set(launcherTiles.order, forKey: Key.launcherTileOrder)
             defaults.set(launcherTiles.hidden.sorted(), forKey: Key.launcherHiddenTiles)
+            defaults.set(launcherTiles.shown.sorted(), forKey: Key.launcherShownTiles)
         }
     }
 
@@ -756,6 +756,7 @@ public final class SettingsStore {
             .showMenuBarIcon: true,
             .launcherTileOrder: [String](),
             .launcherHiddenTiles: [String](),
+            .launcherShownTiles: [String](),
             .playSounds: true,
             .sendsUsageData: true,
             .checksForUpdates: true,
@@ -873,7 +874,8 @@ public final class SettingsStore {
         showMenuBarIcon = defaults.bool(forKey: Key.showMenuBarIcon)
         launcherTiles = LauncherTileLayout(
             order: defaults.stringArray(forKey: Key.launcherTileOrder) ?? [],
-            hidden: Set(defaults.stringArray(forKey: Key.launcherHiddenTiles) ?? [])
+            hidden: Set(defaults.stringArray(forKey: Key.launcherHiddenTiles) ?? []),
+            shown: Set(defaults.stringArray(forKey: Key.launcherShownTiles) ?? [])
         )
         playSounds = defaults.bool(forKey: Key.playSounds)
         sendsUsageData = defaults.bool(forKey: Key.sendsUsageData)
@@ -1243,6 +1245,7 @@ public final class SettingsStore {
         case showMenuBarIcon
         case launcherTileOrder
         case launcherHiddenTiles
+        case launcherShownTiles
         case playSounds
         case sendsUsageData
         case checksForUpdates

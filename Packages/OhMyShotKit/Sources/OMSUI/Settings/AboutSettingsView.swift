@@ -62,28 +62,6 @@ struct AboutSettingsView: View {
                     }
                 }
                 .help(Text(verbatim: Self.organization.absoluteString))
-                Text(verbatim: "·")
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-                Link(destination: CommunityInvite.discord) {
-                    HStack(spacing: 4) {
-                        Self.logo("DiscordMark")
-                        Text("Join Discord", bundle: .module)
-                    }
-                }
-                .help(Text(verbatim: CommunityInvite.discord.absoluteString))
-                Text(verbatim: "·")
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-                Link(destination: DonationInvite.openCollective) {
-                    HStack(spacing: 4) {
-                        Image(systemName: "heart.fill")
-                            .font(.system(size: 11))
-                            .accessibilityHidden(true)
-                        Text("Donate", bundle: .module)
-                    }
-                }
-                .help(Text(verbatim: DonationInvite.openCollective.absoluteString))
             }
             .font(.callout)
             .padding(.top, 2)
