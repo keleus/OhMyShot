@@ -111,7 +111,7 @@
 	<key>SUFeedURL</key>
 	<string>$(OMS_UPDATE_FEED_URL)</string>
 	<key>SUPublicEDKey</key>
-	<string>2sNqLZr4VfSBupLojvk+g1kgp5jEbmr9yebFxdH2Mxs=</string>
+	<string>2L8TsywY8ujvltBsdnnIe3pLLXqPypaAHQNBNckTXlE=</string>
 	<key>SUEnableAutomaticChecks</key>
 	<false/>
 	<key>SUAllowsAutomaticUpdates</key>

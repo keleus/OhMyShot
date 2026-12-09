@@ -16,7 +16,6 @@ CODE_SIGN_IDENTITY = Apple Development
 // DEVELOPMENT_TEAM =
 // PROVISIONING_PROFILE_SPECIFIER =
 // ENABLE_HARDENED_RUNTIME = NO
-// OMS_UPDATE_FEED_URL =
 
 // Optional: build under your own bundle identifier prefix.
 // OMS_BUNDLE_ID_PREFIX = io.github.yourname

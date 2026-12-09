@@ -1,8 +1,7 @@
 #include "Base.xcconfig"
 
-// Disabled in this fork so local/forked builds never auto-update from upstream ohmyshot.org.
-// Set your own Sparkle appcast URL here (or in Signing.local.xcconfig) if you publish fork releases.
-OMS_UPDATE_FEED_URL =
+// Sparkle update feed hosted on this fork's GitHub Releases ("/$()/" keeps "//" from starting a comment).
+OMS_UPDATE_FEED_URL = https:/$()/github.com/keleus/OhMyShot/releases/latest/download/appcast.xml
 
 SWIFT_OPTIMIZATION_LEVEL = -O
 SWIFT_COMPILATION_MODE = wholemodule

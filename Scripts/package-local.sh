@@ -1,15 +1,16 @@
 #!/bin/sh
 # Builds OhMyShot locally with a fixed signing identity so macOS keeps TCC permissions (Screen Recording,
-# Accessibility) across rebuilds, with upstream Sparkle auto-updates disabled.
+# Accessibility) across rebuilds, with Sparkle updates pointed at this fork's GitHub Releases.
 #
 # Usage:
 #   Scripts/package-local.sh                       build & sign into build/local/OhMyShot.app
 #   Scripts/package-local.sh --install             build, sign, and install into /Applications
 #   Scripts/package-local.sh --install --launch    build, sign, install into /Applications, and launch
 #   Scripts/package-local.sh --dmg                 also package a local DMG in build/local/
-#   Scripts/package-local.sh --zip                 also package a local ZIP in build/local/
-#   Scripts/package-local.sh --publish-release     package DMG and publish a GitHub Release via gh
-#   Scripts/package-local.sh --tag "<tag>"         GitHub Release tag (default: v<version>-<shortsha>)
+#   Scripts/package-local.sh --zip                 also package a Sparkle-ready ZIP in build/local/
+#   Scripts/package-local.sh --appcast             package ZIP + signed Sparkle appcast.xml in build/local/
+#   Scripts/package-local.sh --publish-release     package DMG + ZIP + signed appcast.xml and publish via gh
+#   Scripts/package-local.sh --tag "<tag>"         GitHub Release tag (default: v<version>)
 #   Scripts/package-local.sh --title "<title>"     GitHub Release title (default: OhMyShot <tag>)
 #   Scripts/package-local.sh --notes "<text>"      GitHub Release notes (default: generated install notes)
 #   Scripts/package-local.sh --draft               publish GitHub Release as draft
@@ -24,8 +25,10 @@
 #   SIGN_TEAM                Optional Apple Team ID (empty for self-signed certificates)
 #   ENABLE_HARDENED_RUNTIME  YES or NO (defaults to NO when SIGN_TEAM is empty, YES otherwise)
 #   SIGNING_KEYCHAIN         Optional keychain path to search for the signing identity
+#   SPARKLE_ACCOUNT          Keychain account for Sparkle EdDSA signing (default: ohmyshot-keleus)
+#   SPARKLE_KEY_FILE         Optional path to exported Sparkle EdDSA private key file
 #   INSTALL_DIR              Install destination directory for --install (default: /Applications)
-#   GITHUB_REPO              Optional owner/repo for --publish-release (defaults to current git remote)
+#   GITHUB_REPO              Optional owner/repo for appcast & release (default: parsed from origin remote)
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -35,7 +38,7 @@ fail() {
 }
 
 usage() {
-  sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 read_local_xcconfig() {
@@ -57,6 +60,20 @@ read_local_xcconfig() {
   ' "$file"
 }
 
+detect_github_repo() {
+  if [ -n "${GITHUB_REPO:-}" ]; then
+    printf '%s\n' "$GITHUB_REPO"
+    return
+  fi
+  url=$(git remote get-url origin 2>/dev/null || true)
+  repo=$(printf '%s\n' "$url" | sed -nE 's#^(https://github\.com/|git@github\.com:)([^/]+/[^/.]+)(\.git)?$#\2#p')
+  if [ -n "$repo" ]; then
+    printf '%s\n' "$repo"
+  else
+    printf '%s\n' "keleus/OhMyShot"
+  fi
+}
+
 DEFAULT_IDENTITY=$(read_local_xcconfig CODE_SIGN_IDENTITY)
 if [ -z "$DEFAULT_IDENTITY" ] || [ "$DEFAULT_IDENTITY" = "-" ]; then
   DEFAULT_IDENTITY="InvokeCat Local Signing"
@@ -68,12 +85,16 @@ SIGN_IDENTITY=${SIGN_IDENTITY:-$DEFAULT_IDENTITY}
 SIGN_TEAM=${SIGN_TEAM:-$DEFAULT_TEAM}
 HARDENED_RUNTIME=${ENABLE_HARDENED_RUNTIME:-$DEFAULT_HARDENED}
 SIGNING_KEYCHAIN=${SIGNING_KEYCHAIN:-}
+SPARKLE_ACCOUNT=${SPARKLE_ACCOUNT:-ohmyshot-keleus}
+SPARKLE_KEY_FILE=${SPARKLE_KEY_FILE:-}
+SPARKLE_BIN=build/SourcePackages/artifacts/sparkle/Sparkle/bin
 INSTALL_DIR=${INSTALL_DIR:-/Applications}
 CONFIGURATION=Release
 DO_INSTALL=0
 DO_LAUNCH=0
 DO_DMG=0
 DO_ZIP=0
+DO_APPCAST=0
 DO_PUBLISH=0
 RELEASE_TAG=""
 RELEASE_TITLE=""
@@ -115,9 +136,16 @@ while [ $# -gt 0 ]; do
       DO_ZIP=1
       shift
       ;;
+    --appcast)
+      DO_APPCAST=1
+      DO_ZIP=1
+      shift
+      ;;
     --publish-release)
       DO_PUBLISH=1
       DO_DMG=1
+      DO_ZIP=1
+      DO_APPCAST=1
       shift
       ;;
     --tag)
@@ -179,7 +207,6 @@ CODE_SIGN_IDENTITY = $SIGN_IDENTITY
 DEVELOPMENT_TEAM = $SIGN_TEAM
 PROVISIONING_PROFILE_SPECIFIER =
 ENABLE_HARDENED_RUNTIME = $HARDENED_RUNTIME
-OMS_UPDATE_FEED_URL =
 EOF
   echo "Wrote Config/Signing.local.xcconfig (identity: $SIGN_IDENTITY)"
 fi
@@ -193,6 +220,10 @@ elif security find-identity -p codesigning ${SIGNING_KEYCHAIN:+"$SIGNING_KEYCHAI
   echo "Warning: '$SIGN_IDENTITY' was found in keychain but is not marked valid/trusted for Code Signing." >&2
 else
   fail "signing identity '$SIGN_IDENTITY' not found in ${SIGNING_KEYCHAIN:-login keychain}. Check with: security find-identity -v -p codesigning"
+fi
+
+if [ "$DO_PUBLISH" = 1 ]; then
+  command -v gh >/dev/null 2>&1 || fail "gh CLI not found; install with: brew install gh"
 fi
 
 # Regenerate the Xcode project when missing or out of date.
@@ -219,19 +250,21 @@ xcodebuild \
   -derivedDataPath build \
   -quiet \
   ARCHS=arm64 \
-  OMS_UPDATE_FEED_URL= \
   build
 
 BUILT_APP=$(find "build/Build/Products/$CONFIGURATION" -maxdepth 1 -name '*.app' | head -n 1)
 [ -n "$BUILT_APP" ] && [ -d "$BUILT_APP" ] || fail "built .app not found in build/Build/Products/$CONFIGURATION"
 NAME=$(basename "$BUILT_APP" .app)
 VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$BUILT_APP/Contents/Info.plist")
+BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$BUILT_APP/Contents/Info.plist")
 
-# Ensure upstream auto-updates stay disabled in local fork builds.
+# Never allow an accidental upstream feed URL in a fork build.
 FEED_URL=$(/usr/libexec/PlistBuddy -c "Print :SUFeedURL" "$BUILT_APP/Contents/Info.plist" 2>/dev/null || true)
-if [ -n "$FEED_URL" ]; then
-  fail "expected empty SUFeedURL for local build, got: $FEED_URL"
-fi
+case "$FEED_URL" in
+  *ohmyshot.org*|*MMFoundation/OhMyShot*)
+    fail "refusing upstream SUFeedURL in local/fork build: $FEED_URL"
+    ;;
+esac
 
 # Stage the app and sign every embedded component from the inside out with the fixed identity,
 # matching Scripts/release.sh so Sparkle, helpers, and ShareExtension all share one consistent signature.
@@ -289,48 +322,80 @@ done
 sign "$APP"
 
 codesign --verify --deep --strict "$APP" || fail "code signature verification failed for $APP"
-echo "Built and verified: $APP (version $VERSION)"
+echo "Built and verified: $APP (version $VERSION, build $BUILD)"
+echo "Update feed: ${FEED_URL:-disabled}"
 codesign -dvv "$APP" 2>&1 | grep -E '^(Identifier|Authority|TeamIdentifier|CodeDirectory)=' || true
 
+REPO=$(detect_github_repo)
+TAG=${RELEASE_TAG:-v$VERSION}
+TITLE=${RELEASE_TITLE:-$NAME $TAG}
+ZIP_PATH="$OUT_DIR/$NAME-$VERSION.zip"
+DMG_PATH="$OUT_DIR/$NAME-$VERSION.dmg"
+APPCAST_PATH="$OUT_DIR/appcast.xml"
+
 if [ "$DO_ZIP" = 1 ]; then
-  ZIP_PATH="$OUT_DIR/$NAME-$VERSION-local.zip"
   rm -f "$ZIP_PATH"
-  ditto -c -k --keepParent "$APP" "$ZIP_PATH"
+  ditto -c -k --sequesterRsrc --keepParent "$APP" "$ZIP_PATH"
   echo "Packaged ZIP: $ZIP_PATH"
 fi
 
 if [ "$DO_DMG" = 1 ]; then
-  DMG_PATH="$OUT_DIR/$NAME-$VERSION-local.dmg"
+  rm -f "$DMG_PATH"
   Scripts/make-dmg.sh "$APP" "$DMG_PATH"
 fi
 
-if [ "$DO_PUBLISH" = 1 ]; then
-  command -v gh >/dev/null 2>&1 || fail "gh CLI not found; install with: brew install gh"
-  SHORT_SHA=$(git rev-parse --short HEAD 2>/dev/null || date +%Y%m%d%H%M)
-  TAG=${RELEASE_TAG:-v$VERSION-$SHORT_SHA}
-  TITLE=${RELEASE_TITLE:-$NAME $TAG}
-  if [ -z "$RELEASE_NOTES" ]; then
-    RELEASE_NOTES="Signed with fixed local certificate \`$SIGN_IDENTITY\` (upstream auto-updates disabled).
+if [ -z "$RELEASE_NOTES" ]; then
+  RELEASE_NOTES="Signed with fixed local certificate \`$SIGN_IDENTITY\`. In-app Sparkle updates point to \`$REPO\`.
 
-### Install
+### First-time Install
 1. Download \`$(basename "$DMG_PATH")\` and drag \`$NAME.app\` to \`/Applications\`.
 2. If macOS Gatekeeper blocks a browser-downloaded build, clear quarantine once:
 \`\`\`sh
 xattr -cr \"/Applications/$NAME.app\"
-\`\`\`"
+\`\`\`
+3. Subsequent updates can be installed directly via **Check for Updates…** inside the app."
+fi
+
+if [ "$DO_APPCAST" = 1 ]; then
+  [ -x "$SPARKLE_BIN/generate_appcast" ] || fail "Sparkle generate_appcast not found at $SPARKLE_BIN/generate_appcast"
+  ARCHIVES_DIR="$OUT_DIR/archives"
+  rm -rf "$ARCHIVES_DIR"
+  mkdir -p "$ARCHIVES_DIR"
+  cp "$ZIP_PATH" "$ARCHIVES_DIR/$(basename "$ZIP_PATH")"
+  printf '%s\n' "$RELEASE_NOTES" > "$ARCHIVES_DIR/$NAME-$VERSION.md"
+
+  echo "Generating signed Sparkle appcast.xml for $REPO ($TAG)..."
+  if [ -n "$SPARKLE_KEY_FILE" ]; then
+    set -- --ed-key-file "$SPARKLE_KEY_FILE"
+  else
+    set -- --account "$SPARKLE_ACCOUNT"
   fi
-  set -- release create "$TAG" "$DMG_PATH"
-  if [ "$DO_ZIP" = 1 ] && [ -f "$ZIP_PATH" ]; then
-    set -- "$@" "$ZIP_PATH"
-  fi
-  if [ -n "$GITHUB_REPO" ]; then
-    set -- "$@" --repo "$GITHUB_REPO"
-  fi
+  "$SPARKLE_BIN/generate_appcast" \
+    "$@" \
+    --download-url-prefix "https://github.com/$REPO/releases/download/$TAG/" \
+    --link "https://github.com/$REPO" \
+    --embed-release-notes \
+    --maximum-deltas 0 \
+    -o "$APPCAST_PATH" \
+    "$ARCHIVES_DIR"
+
+  grep -q "<sparkle:version>$BUILD</sparkle:version>" "$APPCAST_PATH" \
+    || fail "appcast.xml does not list build $BUILD"
+  grep -q "sparkle-signatures:" "$APPCAST_PATH" \
+    || fail "appcast.xml is not signed (missing sparkle-signatures)"
+  grep -q "$NAME-$VERSION\.zip\"[^>]*sparkle:edSignature=" "$APPCAST_PATH" \
+    || fail "appcast.xml did not sign $(basename "$ZIP_PATH"): check that SUPublicEDKey matches Sparkle account '$SPARKLE_ACCOUNT'"
+  echo "Generated and verified signed appcast: $APPCAST_PATH"
+fi
+
+if [ "$DO_PUBLISH" = 1 ]; then
+  set -- release create "$TAG" "$DMG_PATH" "$ZIP_PATH" "$APPCAST_PATH"
+  set -- "$@" --repo "$REPO"
   if [ "$RELEASE_DRAFT" = 1 ]; then
     set -- "$@" --draft
   fi
   set -- "$@" --title "$TITLE" --notes "$RELEASE_NOTES"
-  echo "Publishing GitHub Release $TAG..."
+  echo "Publishing GitHub Release $TAG to $REPO..."
   gh "$@"
 fi
 
