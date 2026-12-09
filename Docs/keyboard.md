@@ -92,7 +92,7 @@ Once an area is framed:
 | Key | What it does |
 | --- | --- |
 | Return, double-click | Captures the area. |
-| Command-C, Command-S | Capture and copy, capture and save. |
+| Command-C, Shift-Command-C, Command-S | Capture and copy, capture and copy without Quick Access (Copy & Close), capture and save. |
 | E, P, U | Capture and annotate, pin, or upload (U while a destination is set up). |
 | O, S, R | Read its text, start a scrolling capture, record it. |
 | F | Captures the whole display instead. |
@@ -105,8 +105,8 @@ Once an area is framed:
 | ? | Shows these keys. |
 | Escape | Ends an adjustment, then cancels. |
 
-A mode or a chip left out of All-In-One's bars (Settings › Capture › All-In-One › Customize Toolbar…) keeps its key.
-Copy & Close, which copies the capture and ends without a Quick Access card, has no key.
+A mode or a chip left out of All-In-One's bars (or tucked into its More menu in Settings › Capture › All-In-One › Customize Toolbar…) keeps its key.
+Shift-Command-C triggers Copy & Close, copying the capture and ending without a Quick Access card.
 
 ## Capture Text
 
@@ -200,6 +200,7 @@ Before an area is chosen, the capture overlay's keys. Once it is marked up in pl
 | Command-Z, Shift-Command-Z | Undo, redo. |
 | Command-E | Opens the marked area in the editor, to zoom, crop, or set a background. |
 | Command-S | Saves the marked area to the export folder. |
+| Shift-Command-C | Copies the marked area and finishes without a Quick Access card (Copy & Close). |
 | Shift-Command-P | Pins the marked area over the selection. |
 | Shift-Command-U | Uploads the marked area to the default destination, when one is set up. |
 | Return, Enter | Copy the area and finish when no mark or text edit is taking Return. |

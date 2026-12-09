@@ -343,4 +343,48 @@ struct InPlaceAnnotationTests {
         annotator.simulateKey("e", keyCode: 14, modifiers: .command)
         #expect(opened == 1)
     }
+
+    @Test func customToolbarLayoutInitialToolPlacementAndCopyAndClose() {
+        var copiedAndClosed = 0
+        var actions = InPlaceAnnotationView.Actions(
+            copy: { _ in }, save: { _ in }, openInEditor: { _ in }, cancel: {}
+        )
+        actions.copyAndClose = { _ in copiedAndClosed += 1 }
+        let layout = ItemLayout(
+            order: ["rectangle", "arrow", "copyAndClose", "copy"],
+            hidden: ["magnifier", "highlightBox"],
+            shown: ["copyAndClose"],
+            collapsed: ["spotlight", "save"]
+        )
+        let annotator = InPlaceAnnotationView(
+            frame: frame(), scale: 2, size: CGSize(width: 400, height: 300),
+            selection: CGRect(x: 100, y: 120, width: 160, height: 80),
+            actions: actions,
+            initialTool: .rectangle,
+            toolbarLayout: layout,
+            toolbarPlacement: ToolbarPlacement(edge: .above, alignment: .leading)
+        )
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = annotator
+        defer { window.close() }
+        annotator.layoutSubtreeIfNeeded()
+        annotator.begin()
+
+        #expect(annotator.session.tool == .rectangle)
+        #expect(annotator.toolbar.selectedTool == .rectangle)
+        #expect(annotator.placementZone == .above)
+        #expect(annotator.toolbar.shownItems.prefix(4) == [.rectangle, .arrow, .copyAndClose, .copy])
+        #expect(!annotator.toolbar.shownItems.contains(.magnifier))
+        #expect(!annotator.toolbar.shownItems.contains(.spotlight))
+        #expect(annotator.toolbar.shownMenuItems == [.spotlight, .save])
+
+        // Picking a tool from the More menu activates it on the session.
+        annotator.toolbar.debugClickMoreItem(.spotlight)
+        #expect(annotator.session.tool == .spotlight)
+
+        // ⇧⌘C triggers Copy & Close.
+        annotator.simulateKey("c", keyCode: 8, modifiers: [.command, .shift])
+        #expect(copiedAndClosed == 1)
+    }
 }

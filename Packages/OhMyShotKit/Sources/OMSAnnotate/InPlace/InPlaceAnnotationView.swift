@@ -30,6 +30,8 @@ public final class InPlaceAnnotationView: NSView {
         public var pin: ((Result) -> Void)?
         /// Keeps the marked selection and uploads it; nil, as without a destination, leaves Upload off the toolbar.
         public var upload: ((Result) -> Void)?
+        /// Copies the marked selection and finishes without a Quick Access card; nil leaves Copy & Close unavailable.
+        public var copyAndClose: ((Result) -> Void)?
 
         public init(copy: @escaping (Result) -> Void, save: @escaping (Result) -> Void, openInEditor: @escaping (Result) -> Void, cancel: @escaping () -> Void) {
             self.copy = copy
@@ -54,6 +56,7 @@ public final class InPlaceAnnotationView: NSView {
     let toolbar: InPlaceToolbar
     let capsule = StyleCapsule()
     private let actions: Actions
+    private let toolbarPlacement: ToolbarPlacement?
     private var adjustment: Adjustment?
     private var finished = false
     private var discard = InPlaceDiscardConfirmation()
@@ -89,13 +92,25 @@ public final class InPlaceAnnotationView: NSView {
     ///   - scale: pixels per point of the display.
     ///   - size: the display's size in points, which this view covers.
     ///   - selection: the chosen area, in points from the display's top-left corner.
-    public init(frame image: CGImage, scale: CGFloat, size: CGSize, selection: CGRect, actions: Actions) {
+    ///   - initialTool: optional drawing tool selected immediately on entry (e.g. from a direct annotation chip).
+    ///   - toolbarLayout: user customization of the in-place toolbar's order, hidden items, and More menu.
+    ///   - toolbarPlacement: preferred edge and alignment beside the selection; nil keeps below + trailing.
+    public init(
+        frame image: CGImage, scale: CGFloat, size: CGSize, selection: CGRect, actions: Actions,
+        initialTool: AnnotationTool? = nil, toolbarLayout: ItemLayout = ItemLayout(),
+        toolbarPlacement: ToolbarPlacement? = nil
+    ) {
         var document = AnnotationDocument(pixelSize: CGSize(width: image.width, height: image.height), scale: scale)
         document.canvas = Self.pixels(selection, scale: scale, within: document.imageBounds)
-        session = AnnotationSession(image: image, scale: scale, document: document, tool: .select)
+        let startingTool: AnnotationTool = if let initialTool, initialTool.isOfferedInPlace { initialTool } else { .select }
+        session = AnnotationSession(image: image, scale: scale, document: document, tool: startingTool)
         canvas = AnnotationCanvasView(session: session)
-        toolbar = InPlaceToolbar(offersPin: actions.pin != nil, offersUpload: actions.upload != nil)
+        toolbar = InPlaceToolbar(
+            offersPin: actions.pin != nil, offersUpload: actions.upload != nil,
+            offersCopyAndClose: actions.copyAndClose != nil, layout: toolbarLayout
+        )
         self.actions = actions
+        self.toolbarPlacement = toolbarPlacement
         super.init(frame: CGRect(origin: .zero, size: size))
         canvas.configureInPlace()
         addSubview(canvas)
@@ -131,7 +146,8 @@ public final class InPlaceAnnotationView: NSView {
             return cursor(at: convert(point, from: canvas), overCanvas: true)
         }
         session.observe { [weak self] event in self?.sessionChanged(event) }
-        toolbar.select(nil)
+        toolbar.select(startingTool == .select ? nil : startingTool)
+        if startingTool != .select { capsule.refresh(from: session, canvas: canvas) }
         layoutSelection()
         setAccessibilityElement(true)
         setAccessibilityRole(.layoutArea)
@@ -255,11 +271,10 @@ public final class InPlaceAnnotationView: NSView {
         placeAccessories()
     }
 
-    /// The toolbar 10 pt below the selection and the style capsule 6 pt below it, both against the
-    /// selection's right edge; above the selection without room below, inside its bottom without room
-    /// either way, and always on the display. The side is chosen with room for the capsule whether it
-    /// shows or not, so the toolbar never jumps when a tool is picked. The toolbar hides while the
-    /// selection is adjusted, the capsule also while a mark is drawn.
+    /// Places the toolbar and style capsule beside the selection according to `toolbarPlacement` (defaulting to below,
+    /// trailing). Flips to the opposite side when there is no room, and steps inside the selection when neither fits,
+    /// always staying on the display. Room for the style capsule is reserved whether it shows or not so the toolbar
+    /// never jumps when a tool is picked.
     private func placeAccessories() {
         let selection = selectionRect
         let bar = toolbar.fittingSize
@@ -269,31 +284,41 @@ public final class InPlaceAnnotationView: NSView {
         let between: CGFloat = 6
         let stack = bar.height + between + StyleCapsule.height
         let margin: CGFloat = 8
+        let placement = toolbarPlacement ?? ToolbarPlacement(edge: .below, alignment: .trailing)
         let fitsBelow = selection.maxY + gap + stack <= bounds.maxY - margin
         let fitsAbove = selection.minY - gap - stack >= bounds.minY + margin
-        var barX = min(max(selection.maxX - bar.width, margin), bounds.maxX - margin - bar.width)
+        func alignedX(width: CGFloat, reference: CGRect, inset: CGFloat = 0) -> CGFloat {
+            let ideal: CGFloat = switch placement.alignment {
+            case .leading: reference.minX + inset
+            case .center: reference.midX - width / 2
+            case .trailing: reference.maxX - inset - width
+            }
+            return min(max(ideal, margin), max(margin, bounds.maxX - margin - width))
+        }
+        var barX = alignedX(width: bar.width, reference: selection)
         var barY: CGFloat
         var capsuleY: CGFloat
         let newZone: PlacementZone
-        if fitsBelow {
-            newZone = .below
-            barY = selection.maxY + gap
-        } else if fitsAbove {
-            newZone = .above
-            barY = selection.minY - gap - bar.height
+        let prefersAbove = placement.edge == .above
+        if prefersAbove ? fitsAbove : fitsBelow {
+            newZone = prefersAbove ? .above : .below
+            barY = prefersAbove ? selection.minY - gap - bar.height : selection.maxY + gap
+        } else if prefersAbove ? fitsBelow : fitsAbove {
+            newZone = prefersAbove ? .below : .above
+            barY = prefersAbove ? selection.maxY + gap : selection.minY - gap - bar.height
         } else {
             newZone = .inside
             // Inside the selection: 10 pt clear of the frame as drawn, which steps in at the display's edge.
             let drawn = SelectionChromeView.drawnFrame(for: selection, in: bounds)
-            barY = drawn.maxY - gap - bar.height
-            barX = min(max(drawn.maxX - gap - bar.width, margin), bounds.maxX - margin - bar.width)
+            barY = prefersAbove ? drawn.minY + gap : drawn.maxY - gap - bar.height
+            barX = alignedX(width: bar.width, reference: drawn, inset: gap)
         }
-        barY = min(max(barY, margin), bounds.maxY - margin - bar.height)
-        capsuleY = newZone == .below ? barY + bar.height + between : barY - between - pill.height
-        capsuleY = min(max(capsuleY, margin), bounds.maxY - margin - pill.height)
+        barY = min(max(barY, margin), max(margin, bounds.maxY - margin - bar.height))
+        let capsuleBelowBar = newZone == .below || (newZone == .inside && prefersAbove)
+        capsuleY = capsuleBelowBar ? barY + bar.height + between : barY - between - pill.height
+        capsuleY = min(max(capsuleY, margin), max(margin, bounds.maxY - margin - pill.height))
         let targetToolbarFrame = CGRect(x: barX, y: barY, width: bar.width, height: bar.height).integral
-        // Against the toolbar's right edge, wherever the toolbar went.
-        let capsuleX = min(max(targetToolbarFrame.maxX - pill.width, margin), bounds.maxX - margin - pill.width)
+        let capsuleX = alignedX(width: pill.width, reference: targetToolbarFrame)
         let targetCapsuleFrame = CGRect(x: capsuleX, y: capsuleY, width: pill.width, height: pill.height).integral
         let zoneFlipped = placementZone != nil && placementZone != newZone
         placementZone = newZone
@@ -446,6 +471,8 @@ public final class InPlaceAnnotationView: NSView {
             if let pin = actions.pin { finish(with: pin) }
         case .upload:
             if let upload = actions.upload { finish(with: upload) }
+        case .copyAndClose:
+            if let copyAndClose = actions.copyAndClose { finish(with: copyAndClose) }
         }
     }
 
@@ -714,16 +741,18 @@ public final class InPlaceAnnotationView: NSView {
         }
     }
 
-    /// ⌘E opens the marked selection in the editor; ⇧⌘P pins and ⇧⌘U uploads, as on a card, Caps Lock on or off;
-    /// the tools keep their plain letters (P is the Pen).
+    /// ⌘E opens the marked selection in the editor; ⇧⌘C copies and closes without Quick Access; ⇧⌘P pins and ⇧⌘U
+    /// uploads, as on a card, Caps Lock on or off; the tools keep their plain letters (P is the Pen).
     public override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
         if flags == .command, event.charactersIgnoringModifiers?.lowercased() == "e", !canvas.isEditingText, !codeChips.isShowingCard {
             perform(.openInEditor)
             return true
         }
-        guard flags == [.command, .shift] else { return super.performKeyEquivalent(with: event) }
+        guard flags == [.command, .shift], !canvas.isEditingText, !codeChips.isShowingCard else { return super.performKeyEquivalent(with: event) }
         switch event.charactersIgnoringModifiers?.lowercased() {
+        case "c" where actions.copyAndClose != nil:
+            perform(.copyAndClose)
         case "p" where actions.pin != nil:
             perform(.pin)
         case "u" where actions.upload != nil:

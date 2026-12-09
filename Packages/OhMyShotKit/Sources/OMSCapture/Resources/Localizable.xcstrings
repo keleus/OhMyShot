@@ -861,6 +861,40 @@
         }
       }
     },
+    "Area Size" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño del área"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille de la zone"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "範囲サイズ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "区域尺寸"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "區域尺寸"
+          }
+        }
+      }
+    },
     "Area only. Press Space or click Auto for automatic selection." : {
       "localizations" : {
         "es" : {
@@ -925,6 +959,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "區域大小"
+          }
+        }
+      }
+    },
+    "Arrow" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flecha"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flèche"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "矢印"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "箭头"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "箭頭"
           }
         }
       }
@@ -2084,6 +2152,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "擷取並拷貝，不顯示快速取用卡片"
+          }
+        }
+      }
+    },
+    "Capture and copy, without a Quick Access card (⇧⌘C)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capturar y copiar, sin tarjeta de Acceso rápido (⇧⌘C)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capturer et copier, sans carte Accès rapide (⇧⌘C)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャプチャしてコピー（クイックアクセスカードなし）(⇧⌘C)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截取并拷贝，不显示快速访问卡片 (⇧⌘C)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "擷取並拷貝，不顯示快速存取卡片 (⇧⌘C)"
           }
         }
       }
@@ -3282,6 +3384,40 @@
         }
       }
     },
+    "Counter" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compteur"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ステップ番号"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "步骤编号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "步驟編號"
+          }
+        }
+      }
+    },
     "Crosshair at %lld, %lld pixels from the top left." : {
       "localizations" : {
         "en" : {
@@ -4139,6 +4275,40 @@
         }
       }
     },
+    "Ellipse" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elipse"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ellipse"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "楕円"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "椭圆"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "橢圓形"
+          }
+        }
+      }
+    },
     "Fill the Recording" : {
       "localizations" : {
         "es" : {
@@ -4442,6 +4612,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "高度（像素）"
+          }
+        }
+      }
+    },
+    "Highlight Box" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuadro de resaltado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cadre de surbrillance"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ハイライトボックス"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "高亮框"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "醒目標示框"
+          }
+        }
+      }
+    },
+    "Highlighter" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotulador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Surligneur"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "蛍光ペン"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "荧光笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "螢光筆"
           }
         }
       }
@@ -4752,6 +4990,40 @@
         }
       }
     },
+    "Line" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Línea"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ligne"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "線"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直线"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "線條"
+          }
+        }
+      }
+    },
     "Loading preview…" : {
       "localizations" : {
         "es" : {
@@ -4816,6 +5088,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在載入視窗…"
+          }
+        }
+      }
+    },
+    "Magnifier" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lupa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loupe"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ルーペ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放大镜"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放大鏡"
           }
         }
       }
@@ -4918,6 +5224,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "原地標註。拖移選取區域以在螢幕上直接標註。"
+          }
+        }
+      }
+    },
+    "Mark up in place with %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anotar en el lugar con %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Annoter sur place avec %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@でその場でマークアップ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用%@原地标记"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用%@原地標記"
           }
         }
       }
@@ -5190,6 +5530,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "鏡像"
+          }
+        }
+      }
+    },
+    "More tools" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más herramientas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus d’outils"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他のツール"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多工具"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多工具"
           }
         }
       }
@@ -5841,6 +6215,40 @@
         }
       }
     },
+    "Pen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bolígrafo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stylo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ペン"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画笔"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "筆"
+          }
+        }
+      }
+    },
     "Pick Color" : {
       "localizations" : {
         "es" : {
@@ -6450,6 +6858,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按 Return 鍵擷取該區域，按 Command-C 拷貝，按 Command-S 儲存，或按 Command-E 在編輯器中打開。按 E 原地標註，按 P 釘選，按 U 上傳，按 D 啟動定時器，按 O 擷取文字，按 T 翻譯，按 C 拾取顏色，按 S 捲動截圖，按 R 錄影，按 F 擷取全螢幕。按 Delete 清除區域，或按 W / 空白鍵選取視窗。方向鍵移動區域，按住 Option 鍵調整大小。按 Tab 鍵輸入像素寬高。按 Esc 鍵取消。"
+          }
+        }
+      }
+    },
+    "Press Return to capture the area, Command-C to copy it, Shift-Command-C to copy and close without Quick Access, Command-S to save it, or Command-E to open in the editor. E marks up in place, P pins, D starts a self-timer, O copies its text, T translates it, C picks a color, S starts a scrolling capture, R records it, and F captures the whole screen. Press Delete to clear the area, or W or Space to choose a window. The arrow keys move the area; with Option they resize it. Tab goes to its width and height in pixels, to type them. Press Escape to cancel." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa Retorno para capturar el área, Comando-C para copiarla, Mayús-Comando-C para copiar y cerrar sin Acceso rápido, Comando-S para guardarla o Comando-E para abrirla en el editor. E anota en el lugar, P fija, D inicia el temporizador, O copia el texto, T lo traduce, C toma un color, S inicia una captura con desplazamiento, R graba y F captura toda la pantalla. Pulsa Suprimir para limpiar el área, o W o Espacio para elegir una ventana. Las flechas mueven el área; con Opción cambian su tamaño. Tabulador va al ancho y alto en píxeles para escribirlos. Pulsa Escape para cancelar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur Retour pour capturer la zone, Commande-C pour la copier, Maj-Commande-C pour copier et fermer sans Accès rapide, Commande-S pour l’enregistrer ou Commande-E pour l’ouvrir dans l’éditeur. E annote sur place, P épingle, D lance le retardateur, O copie le texte, T le traduit, C prélève une couleur, S lance une capture avec défilement, R enregistre et F capture tout l’écran. Appuyez sur Supprimer pour effacer la zone, ou W ou Espace pour choisir une fenêtre. Les flèches déplacent la zone ; avec Option elles la redimensionnent. Tabulation passe à la largeur et à la hauteur en pixels pour les saisir. Appuyez sur Échap pour annuler."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Returnキーで範囲をキャプチャ、Command-Cでコピー、Shift-Command-Cでクイックアクセスなしでコピーして閉じる、Command-Sで保存、Command-Eでエディタで開きます。Eはその場でマークアップ、Pはピン留め、Dはセルフタイマー、Oはテキストをコピー、Tは翻訳、Cはカラーを抽出、Sはスクロールキャプチャ、Rは収録、Fは画面全体をキャプチャします。Deleteキーで範囲をクリア、Wキーまたはスペースキーでウインドウを選択します。矢印キーで範囲を移動し、Optionキーを押しながらでサイズを変更します。Tabキーで幅と高さのピクセル数を入力できます。Escapeキーでキャンセルします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按回车键截取区域，按 Command-C 拷贝，按 Shift-Command-C 拷贝并关闭（不显示快速访问），按 Command-S 存储，或按 Command-E 在编辑器中打开。E 原地标记，P 贴图，D 启动延时截图，O 拷贝文字，T 翻译文字，C 取色，S 滚动截图，R 录制，F 截取整个屏幕。按 Delete 清除区域，或按 W 或空格键选择窗口。方向键移动区域，按住 Option 键调整大小。按 Tab 键输入像素宽高。按 Escape 键取消。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按 Return 鍵擷取區域，按 Command-C 拷貝，按 Shift-Command-C 拷貝並關閉（不顯示快速存取），按 Command-S 儲存，或按 Command-E 在編輯器中開啟。E 原地標記，P 釘選，D 啟動延遲截圖，O 拷貝文字，T 翻譯文字，C 取色，S 捲動截圖，R 錄製，F 擷取整個螢幕。按 Delete 清除區域，或按 W 或空白鍵選擇視窗。方向鍵移動區域，按住 Option 鍵調整大小。按 Tab 鍵輸入像素寬高。按 Escape 鍵取消。"
+          }
+        }
+      }
+    },
+    "Press Return to capture the area, Command-C to copy it, Shift-Command-C to copy and close without Quick Access, Command-S to save it, or Command-E to open in the editor. E marks up in place, P pins, U uploads, D starts a self-timer, O copies its text, T translates it, C picks a color, S starts a scrolling capture, R records it, and F captures the whole screen. Press Delete to clear the area, or W or Space to choose a window. The arrow keys move the area; with Option they resize it. Tab goes to its width and height in pixels, to type them. Press Escape to cancel." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa Retorno para capturar el área, Comando-C para copiarla, Mayús-Comando-C para copiar y cerrar sin Acceso rápido, Comando-S para guardarla o Comando-E para abrirla en el editor. E anota en el lugar, P fija, U sube, D inicia el temporizador, O copia el texto, T lo traduce, C toma un color, S inicia una captura con desplazamiento, R graba y F captura toda la pantalla. Pulsa Suprimir para limpiar el área, o W o Espacio para elegir una ventana. Las flechas mueven el área; con Opción cambian su tamaño. Tabulador va al ancho y alto en píxeles para escribirlos. Pulsa Escape para cancelar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur Retour pour capturer la zone, Commande-C pour la copier, Maj-Commande-C pour copier et fermer sans Accès rapide, Commande-S pour l’enregistrer ou Commande-E pour l’ouvrir dans l’éditeur. E annote sur place, P épingle, U téléverse, D lance le retardateur, O copie le texte, T le traduit, C prélève une couleur, S lance une capture avec défilement, R enregistre et F capture tout l’écran. Appuyez sur Supprimer pour effacer la zone, ou W ou Espace pour choisir une fenêtre. Les flèches déplacent la zone ; avec Option elles la redimensionnent. Tabulation passe à la largeur et à la hauteur en pixels pour les saisir. Appuyez sur Échap pour annuler."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Returnキーで範囲をキャプチャ、Command-Cでコピー、Shift-Command-Cでクイックアクセスなしでコピーして閉じる、Command-Sで保存、Command-Eでエディタで開きます。Eはその場でマークアップ、Pはピン留め、Uはアップロード、Dはセルフタイマー、Oはテキストをコピー、Tは翻訳、Cはカラーを抽出、Sはスクロールキャプチャ、Rは収録、Fは画面全体をキャプチャします。Deleteキーで範囲をクリア、Wキーまたはスペースキーでウインドウを選択します。矢印キーで範囲を移動し、Optionキーを押しながらでサイズを変更します。Tabキーで幅と高さのピクセル数を入力できます。Escapeキーでキャンセルします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按回车键截取区域，按 Command-C 拷贝，按 Shift-Command-C 拷贝并关闭（不显示快速访问），按 Command-S 存储，或按 Command-E 在编辑器中打开。E 原地标记，P 贴图，U 上传，D 启动延时截图，O 拷贝文字，T 翻译文字，C 取色，S 滚动截图，R 录制，F 截取整个屏幕。按 Delete 清除区域，或按 W 或空格键选择窗口。方向键移动区域，按住 Option 键调整大小。按 Tab 键输入像素宽高。按 Escape 键取消。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按 Return 鍵擷取區域，按 Command-C 拷貝，按 Shift-Command-C 拷貝並關閉（不顯示快速存取），按 Command-S 儲存，或按 Command-E 在編輯器中開啟。E 原地標記，P 釘選，U 上傳，D 啟動延遲截圖，O 拷貝文字，T 翻譯文字，C 取色，S 捲動截圖，R 錄製，F 擷取整個螢幕。按 Delete 清除區域，或按 W 或空白鍵選擇視窗。方向鍵移動區域，按住 Option 鍵調整大小。按 Tab 鍵輸入像素寬高。按 Escape 鍵取消。"
           }
         }
       }
@@ -7271,6 +7747,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "錄製選項"
+          }
+        }
+      }
+    },
+    "Rectangle" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rectángulo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rectangle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "長方形"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "矩形"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "矩形"
+          }
+        }
+      }
+    },
+    "Redact" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar datos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "墨消し"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遮盖"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遮蔽"
           }
         }
       }
@@ -8534,6 +9078,40 @@
         }
       }
     },
+    "Spotlight" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foco"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Projecteur"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スポットライト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聚光灯"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聚光燈"
+          }
+        }
+      }
+    },
     "Start Capture" : {
       "localizations" : {
         "es" : {
@@ -9484,6 +10062,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影片"
+          }
+        }
+      }
+    },
+    "Width and height in pixels (Tab)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancho y alto en píxeles (Tab)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Largeur et hauteur en pixels (Tab)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "幅と高さ（ピクセル）(Tab)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "像素宽高 (Tab)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "像素寬高 (Tab)"
           }
         }
       }

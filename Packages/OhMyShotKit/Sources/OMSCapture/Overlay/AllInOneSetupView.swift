@@ -11,6 +11,8 @@ public enum AllInOneChoice: Equatable, Sendable {
     /// uploaded, pinned, or opened after it.
     case copyAndClose
     case markUp
+    /// Enter in-place annotation directly with a specific `AnnotationTool.rawValue` active.
+    case markUpTool(String)
     case selfTimer(Int?)
     case text
     case translate
@@ -21,7 +23,7 @@ public enum AllInOneChoice: Equatable, Sendable {
     var usesWindowSnapshots: Bool {
         switch self {
         case .screenshot, .copyAndClose, .text, .translate: true
-        case .markUp, .selfTimer, .color, .scroll, .record: false
+        case .markUp, .markUpTool, .selfTimer, .color, .scroll, .record: false
         }
     }
 
@@ -31,7 +33,7 @@ public enum AllInOneChoice: Equatable, Sendable {
         switch self {
         case .screenshot(let action): action
         case .copyAndClose: .copy
-        case .markUp, .selfTimer, .text, .translate, .color, .scroll, .record: nil
+        case .markUp, .markUpTool, .selfTimer, .text, .translate, .color, .scroll, .record: nil
         }
     }
 }
@@ -81,6 +83,7 @@ final class AllInOneSetupView: AreaSetupView<AllInOneActionBar> {
     private let offersUpload: Bool
     private let kind: Kind
     private let annotates: Bool
+    private let placement: ToolbarPlacement
     private var windowFrames: [CGRect]
     private var windowPixelSize: CGSize?
     private var windowSnapshotStatus: String?
@@ -119,11 +122,12 @@ final class AllInOneSetupView: AreaSetupView<AllInOneActionBar> {
     init(
         display: DisplayInfo, area: CGRect, offersUpload: Bool, showsCopy: Bool = true, kind: Kind = .allInOne,
         ratio: AspectRatio? = nil, windowFrames: [CGRect] = [], annotates: Bool = false, defaultSelfTimerDelay: Int = 5,
-        toolbar: ItemLayout = ItemLayout()
+        toolbar: ItemLayout = ItemLayout(), placement: ToolbarPlacement = .default
     ) {
         self.offersUpload = offersUpload
         self.kind = kind
         self.annotates = annotates
+        self.placement = placement
         self.windowFrames = windowFrames
         self.area = area
         self.ratio = ratio
@@ -161,8 +165,8 @@ final class AllInOneSetupView: AreaSetupView<AllInOneActionBar> {
             return String(localized: "Press Return to capture the area. The arrow keys move the area; with Option they resize it. Tab goes to its width and height in pixels, to type them, and the aspect ratio button keeps a shape. Press Escape to cancel.", bundle: .module)
         }
         return offersUpload
-            ? String(localized: "Press Return to capture the area, Command-C to copy it, Command-S to save it, or Command-E to open in the editor. E marks up in place, P pins, U uploads, D starts a self-timer, O copies its text, T translates it, C picks a color, S starts a scrolling capture, R records it, and F captures the whole screen. Press Delete to clear the area, or W or Space to choose a window. The arrow keys move the area; with Option they resize it. Tab goes to its width and height in pixels, to type them. Press Escape to cancel.", bundle: .module)
-            : String(localized: "Press Return to capture the area, Command-C to copy it, Command-S to save it, or Command-E to open in the editor. E marks up in place, P pins, D starts a self-timer, O copies its text, T translates it, C picks a color, S starts a scrolling capture, R records it, and F captures the whole screen. Press Delete to clear the area, or W or Space to choose a window. The arrow keys move the area; with Option they resize it. Tab goes to its width and height in pixels, to type them. Press Escape to cancel.", bundle: .module)
+            ? String(localized: "Press Return to capture the area, Command-C to copy it, Shift-Command-C to copy and close without Quick Access, Command-S to save it, or Command-E to open in the editor. E marks up in place, P pins, U uploads, D starts a self-timer, O copies its text, T translates it, C picks a color, S starts a scrolling capture, R records it, and F captures the whole screen. Press Delete to clear the area, or W or Space to choose a window. The arrow keys move the area; with Option they resize it. Tab goes to its width and height in pixels, to type them. Press Escape to cancel.", bundle: .module)
+            : String(localized: "Press Return to capture the area, Command-C to copy it, Shift-Command-C to copy and close without Quick Access, Command-S to save it, or Command-E to open in the editor. E marks up in place, P pins, D starts a self-timer, O copies its text, T translates it, C picks a color, S starts a scrolling capture, R records it, and F captures the whole screen. Press Delete to clear the area, or W or Space to choose a window. The arrow keys move the area; with Option they resize it. Tab goes to its width and height in pixels, to type them. Press Escape to cancel.", bundle: .module)
     }
 
     /// Every key as things stand: B's from the moment the frozen frame under the area arrives.
@@ -213,6 +217,11 @@ final class AllInOneSetupView: AreaSetupView<AllInOneActionBar> {
     /// All-In-One's chips as the bar shows them, in runs between its dividers, for tests.
     var barRuns: [[AllInOneToolbarItem]] { bar.shownRuns }
 
+    /// All-In-One's items tucked into the bar's More menu, in order, for tests.
+    var barMenuItems: [AllInOneToolbarItem] { bar.shownMenuItems }
+
+    override var barPlacement: ToolbarPlacement { kind == .allInOne ? placement : .default }
+
     /// The area's size in pixels.
     private var pixelSize: CGSize {
         if let windowPixelSize { return windowPixelSize }
@@ -239,11 +248,11 @@ final class AllInOneSetupView: AreaSetupView<AllInOneActionBar> {
         setAccessibilityValue(pixelReading)
     }
 
-    /// The size shows in the bar's fields; while the area is adjusted the bar steps aside and the size reading takes
-    /// its place above the area's corner.
+    /// The size shows in the bar's fields when on the bar; while the area is adjusted (or when Area Size is hidden
+    /// from the bar), the size reading takes its place above the area's corner.
     override func placeBar() {
         super.placeBar()
-        chrome.reading = windowSnapshotStatus ?? (bar.isHidden ? pixelReading : "")
+        chrome.reading = windowSnapshotStatus ?? (bar.isHidden || !bar.showsSizeFields ? pixelReading : "")
     }
 
     /// Keeps `ratio` (nil: any shape), reshaping the area to it at once around its middle.
@@ -352,11 +361,16 @@ final class AllInOneSetupView: AreaSetupView<AllInOneActionBar> {
         }
     }
 
-    /// ⌘C, ⌘S, and ⌘E take the area here, before the main menu's Copy and Save would.
+    /// ⌘C, ⇧⌘C, ⌘S, and ⌘E take the area here, before the main menu's Copy and Save would.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        let flags = event.modifierFlags.intersection([.command, .shift, .option, .control])
         // While a size is typed, ⌘C and the others are the field's own.
-        guard kind == .allInOne, flags == .command, !(window?.firstResponder is NSText) else { return super.performKeyEquivalent(with: event) }
+        guard kind == .allInOne, !(window?.firstResponder is NSText) else { return super.performKeyEquivalent(with: event) }
+        if flags == [.command, .shift], event.charactersIgnoringModifiers?.lowercased() == "c" {
+            choose(.copyAndClose)
+            return true
+        }
+        guard flags == .command else { return super.performKeyEquivalent(with: event) }
         switch event.charactersIgnoringModifiers?.lowercased() {
         case "c": choose(.screenshot(.copy))
         case "s": choose(.screenshot(.save))
@@ -385,6 +399,11 @@ final class AllInOneSetupView: AreaSetupView<AllInOneActionBar> {
         bar.debugClick(item)
     }
 
+    /// Triggers an item inside the bar's More menu, as choosing it from the menu would; for tests.
+    func debugClickMoreItem(_ item: AllInOneToolbarItem) {
+        bar.debugClickMoreItem(item)
+    }
+
     /// Presses a key in the frame as the keyboard would (`return`, `escape`, a letter, `cmd-c`, `left`…), or
     /// with nil only reads; for scripted checks. Returns the area and its reading.
     func debugAct(_ action: String?) -> String {
@@ -407,7 +426,7 @@ final class AllInOneSetupView: AreaSetupView<AllInOneActionBar> {
         let keys: [String: (UInt16, String, NSEvent.ModifierFlags)] = [
             "return": (36, "\r", []), "escape": (53, "\u{1b}", []), "left": (123, "", []), "right": (124, "", []),
             "down": (125, "", []), "up": (126, "", []), "opt-right": (124, "", .option), "shift-down": (125, "", .shift),
-            "cmd-c": (8, "c", .command), "cmd-s": (1, "s", .command), "cmd-e": (14, "e", .command), "tab": (48, "\t", []),
+            "cmd-c": (8, "c", .command), "shift-cmd-c": (8, "c", [.command, .shift]), "cmd-s": (1, "s", .command), "cmd-e": (14, "e", .command), "tab": (48, "\t", []),
             "cmd-a": (0, "a", .command), "cmd-z": (6, "z", .command), "backspace": (51, "\u{7F}", []),
             "delete": (117, "\u{F728}", []), "space": (49, " ", []),
         ]
@@ -450,16 +469,24 @@ final class AllInOneActionBar: CapsuleBar {
     /// Typing ended (Return, Escape, or Tab past the height): the frame takes the keys again.
     var onDoneTyping: (() -> Void)?
     private var choices: [ObjectIdentifier: AllInOneChoice] = [:]
-    /// All-In-One's chips, by the item each is.
+    /// All-In-One's chips, by the item each is (buttons only, for clicking in tests).
     private var items: [AllInOneToolbarItem: BarButton] = [:]
+    /// All-In-One's arranged views, by the item each represents (including the size fields view).
+    private var itemViews: [AllInOneToolbarItem: NSView] = [:]
+    /// Items tucked into the secondary More menu, in the user's chosen order.
+    private var overflowItems: [AllInOneToolbarItem] = []
+    private var moreChip: BarButton?
     private let sizeFields = AreaSizeFields()
     private var timerChip: BarButton?
     private let defaultSelfTimerDelay: Int
-    private var ratioChip: BarButton!
+    private var ratioChip: BarButton?
     /// The ratio chip's width while it shows its symbol alone.
     private var squareRatioChip: NSLayoutConstraint?
     private var ratio: AspectRatio?
     private(set) var primaryActionTitle: String = ""
+
+    /// Whether the inline pixel size fields are currently on the bar.
+    var showsSizeFields: Bool { sizeFields.superview != nil }
 
     #if DEBUG
     override var debugFillsAll: Bool {
@@ -472,6 +499,7 @@ final class AllInOneActionBar: CapsuleBar {
         sizeFields.show(pixelSize)
         guard ratio != self.ratio else { return }
         self.ratio = ratio
+        guard let ratioChip else { return }
         // Kept, the chip names the shape beside its symbol; else it is the symbol alone, square.
         if let ratio {
             squareRatioChip?.isActive = false
@@ -489,35 +517,46 @@ final class AllInOneActionBar: CapsuleBar {
 
     /// Puts the cursor in the width, to type it.
     func focusWidth() {
+        guard showsSizeFields else { return }
         sizeFields.focusWidth()
     }
 
     /// The size fields' frames in the bar's space, for the frame's cursor.
-    var sizeFieldFrames: [CGRect] { sizeFields.fieldFrames.map { sizeFields.convert($0, to: self) } }
+    var sizeFieldFrames: [CGRect] {
+        guard showsSizeFields else { return [] }
+        return sizeFields.fieldFrames.map { sizeFields.convert($0, to: self) }
+    }
 
     /// How many ways to take the area the bar offers, for tests.
     var choiceCount: Int { choices.count + (timerChip != nil ? 1 : 0) }
 
-    /// All-In-One's chips as the bar shows them, in runs between its dividers, for tests.
+    /// All-In-One's items as the bar shows them, in runs between its dividers, for tests.
     var shownRuns: [[AllInOneToolbarItem]] {
         var runs: [[AllInOneToolbarItem]] = [[]]
         for view in arrangedViews {
-            if view === sizeFields { break }
             if view is NSBox {
                 runs.append([])
-            } else if let item = items.first(where: { $0.value === view })?.key {
+            } else if let item = itemViews.first(where: { $0.value === view })?.key {
                 runs[runs.count - 1].append(item)
             }
         }
         return runs.filter { !$0.isEmpty }
     }
 
+    /// All-In-One's items tucked into the More menu, in order, for tests.
+    var shownMenuItems: [AllInOneToolbarItem] { overflowItems }
+
     /// What the size fields and the ratio chip show, for tests: "640 × 360 16:9".
     var shownSummary: String {
-        "\(sizeFields.shownText) \(ratioChip.attributedTitle.string.isEmpty ? "any" : ratioChip.attributedTitle.string)"
+        "\(sizeFields.shownText) \(ratio?.label ?? "any")"
     }
 
     @objc private func ratioClicked() {
+        guard let ratioChip else { return }
+        makeRatioMenu().popUp(under: ratioChip)
+    }
+
+    private func makeRatioMenu() -> NSMenu {
         let menu = NSMenu()
         let any = NSMenuItem(title: String(localized: "Any Shape", bundle: .module), action: #selector(ratioChosen(_:)), keyEquivalent: "")
         any.target = self
@@ -532,7 +571,7 @@ final class AllInOneActionBar: CapsuleBar {
             item.state = ratio == preset ? .on : .off
             menu.addItem(item)
         }
-        menu.popUp(under: ratioChip)
+        return menu
     }
 
     @objc private func ratioChosen(_ sender: NSMenuItem) {
@@ -545,6 +584,10 @@ final class AllInOneActionBar: CapsuleBar {
 
     @objc private func timerClicked() {
         guard let timerChip else { return }
+        makeSelfTimerMenu().popUp(under: timerChip)
+    }
+
+    private func makeSelfTimerMenu() -> NSMenu {
         let menu = NSMenu()
         var delays = SelfTimerDelayBar.defaultDelays
         if !delays.contains(defaultSelfTimerDelay) {
@@ -571,7 +614,49 @@ final class AllInOneActionBar: CapsuleBar {
             item.state = seconds == defaultSelfTimerDelay ? .on : .off
             menu.addItem(item)
         }
-        menu.popUp(under: timerChip)
+        return menu
+    }
+
+    @objc private func moreClicked() {
+        guard let moreChip, !overflowItems.isEmpty else { return }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        var previousGroup: AllInOneToolbarItem.Group?
+        for item in overflowItems {
+            if let previousGroup, previousGroup != item.group { menu.addItem(.separator()) }
+            previousGroup = item.group
+            let entry: NSMenuItem
+            if item.choice != nil {
+                entry = NSMenuItem(title: item.title, action: #selector(moreItemChosen(_:)), keyEquivalent: "")
+                entry.target = self
+                entry.representedObject = item.rawValue
+            } else if item == .selfTimer {
+                entry = NSMenuItem(title: item.title, action: nil, keyEquivalent: "")
+                entry.submenu = makeSelfTimerMenu()
+            } else if item == .aspectRatio {
+                let suffix = ratio.map { " (\($0.label))" } ?? ""
+                entry = NSMenuItem(title: item.title + suffix, action: nil, keyEquivalent: "")
+                entry.submenu = makeRatioMenu()
+            } else if item == .areaSize {
+                entry = NSMenuItem(title: "\(item.title): \(sizeFields.shownText)", action: nil, keyEquivalent: "")
+                entry.isEnabled = false
+            } else if item == .cancel {
+                entry = NSMenuItem(title: item.title, action: #selector(cancelClicked), keyEquivalent: "")
+                entry.target = self
+            } else {
+                continue
+            }
+            entry.image = NSImage(systemSymbolName: item.systemImage, accessibilityDescription: nil)
+            menu.addItem(entry)
+        }
+        menu.popUp(under: moreChip)
+    }
+
+    @objc private func moreItemChosen(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let item = AllInOneToolbarItem(rawValue: raw),
+              let choice = item.choice else { return }
+        onChoose?(choice)
     }
 
     @objc private func timerChosen(_ sender: NSMenuItem) {
@@ -587,6 +672,8 @@ final class AllInOneActionBar: CapsuleBar {
     ) {
         self.defaultSelfTimerDelay = max(defaultSelfTimerDelay, 1)
         super.init()
+        sizeFields.onSize = { [weak self] width, height in self?.onSize?(width, height) }
+        sizeFields.onDone = { [weak self] in self?.onDoneTyping?() }
         if sizingOnly {
             let primaryTitle = annotates ? String(localized: "Annotate", bundle: .module) : String(localized: "Capture", bundle: .module)
             let help = annotates
@@ -596,28 +683,72 @@ final class AllInOneActionBar: CapsuleBar {
             let primary = add(.screenshot(nil), symbol: annotates ? "pencil.and.scribble" : "camera.viewfinder", title: primaryTitle, help: help)
             setTitle(primaryTitle, of: primary, emphasized: true)
             addDivider()
+            addSizeFieldsControl(track: false)
+            addAspectRatioControl(track: false)
+            setSpacing(6, after: sizeFields)
+            addDivider()
+            addCancelControl(track: false)
         } else {
             // Capture is what Return does, whether or not its chip shows.
             primaryActionTitle = AllInOneToolbarItem.capture.title
             let runs = AllInOneToolbarItem.runs(in: toolbar, offersUpload: offersUpload, showsCopy: showsCopy)
-            for run in runs {
-                for item in run { add(item, showsCopy: showsCopy) }
-                addDivider()
+            for (index, run) in runs.enumerated() {
+                if index > 0 { addDivider() }
+                for (itemIndex, item) in run.enumerated() {
+                    add(item, showsCopy: showsCopy)
+                    if item == .areaSize, itemIndex + 1 < run.count {
+                        setSpacing(6, after: sizeFields)
+                    }
+                }
+            }
+            overflowItems = AllInOneToolbarItem.menuItems(in: toolbar, offersUpload: offersUpload, showsCopy: showsCopy)
+            if !overflowItems.isEmpty {
+                if !arrangedViews.isEmpty { addDivider() }
+                let more = addChip(
+                    symbol: "ellipsis", title: nil, help: String(localized: "More tools", bundle: .module),
+                    target: self, action: #selector(moreClicked)
+                )
+                more.setAccessibilityLabel(String(localized: "More tools", bundle: .module))
+                moreChip = more
             }
         }
-        addView(sizeFields)
-        ratioChip = addChip(symbol: "aspectratio", title: nil, help: String(localized: "Keep a shape while resizing", bundle: .module), target: self, action: #selector(ratioClicked))
-        // The fields' pair set apart from the ratio chip, as from the divider before it.
-        setSpacing(6, after: sizeFields)
-        ratioChip.setAccessibilityLabel(String(localized: "Aspect Ratio", bundle: .module))
-        ratioChip.setAccessibilityValue(String(localized: "Any shape", bundle: .module))
-        squareRatioChip = ratioChip.constraints.first { $0.firstAttribute == .width && $0.secondItem == nil }
-        sizeFields.onSize = { [weak self] width, height in self?.onSize?(width, height) }
-        sizeFields.onDone = { [weak self] in self?.onDoneTyping?() }
-        addDivider()
-        let cancel = addChip(symbol: "xmark", title: nil, help: String(localized: "Cancel (Esc)", bundle: .module), target: self, action: #selector(cancelClicked))
-        cancel.setAccessibilityLabel(String(localized: "Cancel", bundle: .module))
         setAccessibilityLabel(sizingOnly ? String(localized: "Area size", bundle: .module) : String(localized: "All-In-One", bundle: .module))
+    }
+
+    private func addSizeFieldsControl(track: Bool = true) {
+        addView(sizeFields)
+        if track { itemViews[.areaSize] = sizeFields }
+    }
+
+    @discardableResult
+    private func addAspectRatioControl(track: Bool = true) -> BarButton {
+        let chip = addChip(
+            symbol: "aspectratio", title: nil, help: String(localized: "Keep a shape while resizing", bundle: .module),
+            target: self, action: #selector(ratioClicked)
+        )
+        chip.setAccessibilityLabel(String(localized: "Aspect Ratio", bundle: .module))
+        chip.setAccessibilityValue(String(localized: "Any shape", bundle: .module))
+        squareRatioChip = chip.constraints.first { $0.firstAttribute == .width && $0.secondItem == nil }
+        ratioChip = chip
+        if track {
+            items[.aspectRatio] = chip
+            itemViews[.aspectRatio] = chip
+        }
+        return chip
+    }
+
+    @discardableResult
+    private func addCancelControl(track: Bool = true) -> BarButton {
+        let chip = addChip(
+            symbol: "xmark", title: nil, help: String(localized: "Cancel (Esc)", bundle: .module),
+            target: self, action: #selector(cancelClicked)
+        )
+        chip.setAccessibilityLabel(String(localized: "Cancel", bundle: .module))
+        if track {
+            items[.cancel] = chip
+            itemViews[.cancel] = chip
+        }
+        return chip
     }
 
     @available(*, unavailable)
@@ -634,9 +765,21 @@ final class AllInOneActionBar: CapsuleBar {
         return chip
     }
 
-    /// All-In-One's chip for `item`: Capture titled and emphasized, the rest symbols named for VoiceOver; the
-    /// Self-Timer's opens its menu of delays.
+    /// All-In-One's chip for `item`: Capture titled and emphasized, Area Size inline fields, Aspect Ratio and Cancel
+    /// their own controls, Self-Timer its delay menu, and the rest symbol chips named for VoiceOver.
     private func add(_ item: AllInOneToolbarItem, showsCopy: Bool) {
+        if item == .areaSize {
+            addSizeFieldsControl()
+            return
+        }
+        if item == .aspectRatio {
+            addAspectRatioControl()
+            return
+        }
+        if item == .cancel {
+            addCancelControl()
+            return
+        }
         let chip: BarButton
         if let choice = item.choice {
             let titled = item == .capture
@@ -648,12 +791,23 @@ final class AllInOneActionBar: CapsuleBar {
             timerChip = chip
         }
         items[item] = chip
+        itemViews[item] = chip
     }
 
     #if DEBUG
     /// Clicks the chip for `item`, as the pointer would; for tests.
     func debugClick(_ item: AllInOneToolbarItem) {
         items[item]?.performClick(nil)
+    }
+
+    /// Triggers an item inside the More menu, for tests.
+    func debugClickMoreItem(_ item: AllInOneToolbarItem) {
+        guard overflowItems.contains(item) else { return }
+        if let choice = item.choice {
+            onChoose?(choice)
+        } else if item == .selfTimer {
+            onChoose?(.selfTimer(defaultSelfTimerDelay))
+        }
     }
     #endif
 

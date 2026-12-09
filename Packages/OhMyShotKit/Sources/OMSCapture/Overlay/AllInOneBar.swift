@@ -67,7 +67,7 @@ final class AllInOneBar: NSView {
         /// The mode that marks `purpose` on the bar; none for a plain capture.
         init?(purpose: AllInOneChoice) {
             switch purpose {
-            case .markUp: self = .markUp
+            case .markUp, .markUpTool: self = .markUp
             case .text: self = .text
             case .translate: self = .translate
             case .scroll: self = .scroll

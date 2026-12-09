@@ -110,9 +110,12 @@ class AreaSetupView<Bar: NSView>: NSView {
 
     // MARK: The frame and its bar
 
-    /// Under the frame, as `AreaFrame.barFrame` places it; out of the way while the frame is adjusted.
+    /// Where the bar stands beside the frame; subclasses may customize.
+    var barPlacement: ToolbarPlacement { .default }
+
+    /// Beside the frame, as `AreaFrame.barFrame` places it; out of the way while the frame is adjusted.
     func placeBar() {
-        bar.frame = AreaFrame.barFrame(size: bar.fittingSize, for: frameRect, in: bounds)
+        bar.frame = AreaFrame.barFrame(size: bar.fittingSize, for: frameRect, in: bounds, placement: barPlacement)
         bar.isHidden = adjustment != nil
         chrome.avoiding = bar.isHidden ? .null : bar.frame
         chrome.toolbarFrame = bar.isHidden ? .null : bar.frame

@@ -85,7 +85,7 @@ extension CaptureCoordinator {
         case .scroll:
             desktopHide?.release()
             startAllInOneScroll(area, windowID: windowID, context: context)
-        case .record, .markUp, .color:
+        case .record, .markUp, .markUpTool, .color:
             desktopHide?.release()
         }
     }

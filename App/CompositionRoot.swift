@@ -1249,6 +1249,9 @@ final class CompositionRoot {
                     modes: AllInOneModeItem.allCases.map { LayoutChoice(id: $0.rawValue, title: $0.title, systemImage: $0.systemImage) },
                     actions: AllInOneToolbarItem.allCases.map {
                         LayoutChoice(id: $0.rawValue, title: $0.title, systemImage: $0.systemImage, hiddenByDefault: $0.isHiddenByDefault)
+                    },
+                    inPlace: InPlaceToolbarItem.allCases.map {
+                        LayoutChoice(id: $0.rawValue, title: $0.title, systemImage: $0.systemImage, hiddenByDefault: $0.isHiddenByDefault)
                     }
                 )
             }

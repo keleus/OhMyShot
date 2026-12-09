@@ -75,6 +75,9 @@ extension OverlayController {
             case .markUp:
                 guard let area = visibleArea(of: target.frame, on: targetDisplay) else { return }
                 startAllInOneAnnotation(on: targetDisplay, area: area)
+            case .markUpTool(let toolID):
+                guard let area = visibleArea(of: target.frame, on: targetDisplay) else { return }
+                startAllInOneAnnotation(on: targetDisplay, area: area, initialTool: toolID)
             case .color:
                 turnToColor()
             case .selfTimer(let seconds):
@@ -117,6 +120,9 @@ extension OverlayController {
             case .markUp:
                 guard let area = visibleArea(of: unionFrame, on: targetDisplay) else { return }
                 startAllInOneAnnotation(on: targetDisplay, area: area)
+            case .markUpTool(let toolID):
+                guard let area = visibleArea(of: unionFrame, on: targetDisplay) else { return }
+                startAllInOneAnnotation(on: targetDisplay, area: area, initialTool: toolID)
             case .color:
                 turnToColor()
             case .selfTimer(let seconds):

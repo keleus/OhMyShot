@@ -15,6 +15,7 @@ final class InPlaceToolbar: NSView {
         case save
         case pin
         case upload
+        case copyAndClose
         case cancel
         case copy
     }
@@ -37,6 +38,9 @@ final class InPlaceToolbar: NSView {
     private let stack = NSStackView()
     private var toolChips: [AnnotationTool: RailChip] = [:]
     private var actionChips: [Action: RailChip] = [:]
+    private var itemChips: [InPlaceToolbarItem: RailChip] = [:]
+    private var overflowItems: [InPlaceToolbarItem] = []
+    private var moreChip: RailChip?
     private var selected: AnnotationTool? = .select
     private var isLocked = false
     private var displayOptions: NSObjectProtocol?
@@ -46,6 +50,12 @@ final class InPlaceToolbar: NSView {
     var shownActions: [Action] {
         stack.arrangedSubviews.compactMap { view in actionChips.first { $0.value === view }?.key }
     }
+    /// Every item shown directly on the bar, in order, for tests.
+    var shownItems: [InPlaceToolbarItem] {
+        stack.arrangedSubviews.compactMap { view in itemChips.first { $0.value === view }?.key }
+    }
+    /// Every item tucked into the More menu, in order, for tests.
+    var shownMenuItems: [InPlaceToolbarItem] { overflowItems }
     var selectedTool: AnnotationTool? { selected }
 
     var canUndo = false {
@@ -56,9 +66,14 @@ final class InPlaceToolbar: NSView {
     }
 
     /// - Parameters:
-    ///   - offersPin: whether Pin stands after Save.
-    ///   - offersUpload: whether Upload stands after it, which it does only while a destination is set up.
-    init(offersPin: Bool = false, offersUpload: Bool = false) {
+    ///   - offersPin: whether Pin is available.
+    ///   - offersUpload: whether Upload is available (only while a destination is set up).
+    ///   - offersCopyAndClose: whether Copy & Close is available.
+    ///   - layout: user customization of item order, visibility, and More menu level.
+    init(
+        offersPin: Bool = false, offersUpload: Bool = false, offersCopyAndClose: Bool = false,
+        layout: ItemLayout = ItemLayout()
+    ) {
         super.init(frame: .zero)
         wantsLayer = true
         layer?.masksToBounds = false
@@ -72,17 +87,38 @@ final class InPlaceToolbar: NSView {
         stack.spacing = 2
         stack.alignment = .centerY
         stack.edgeInsets = NSEdgeInsets(top: Self.inset, left: Self.inset, bottom: Self.inset, right: Self.inset)
-        for group in Self.toolGroups {
+        let runs = InPlaceToolbarItem.runs(
+            in: layout, offersPin: offersPin, offersUpload: offersUpload, offersCopyAndClose: offersCopyAndClose
+        )
+        for run in runs {
             if !stack.arrangedSubviews.isEmpty { addDivider() }
-            for tool in group { stack.addArrangedSubview(makeToolChip(tool)) }
+            for item in run {
+                let chip: RailChip
+                if let tool = item.annotationTool {
+                    chip = makeToolChip(tool)
+                } else if let action = item.action {
+                    chip = makeActionChip(action)
+                } else {
+                    continue
+                }
+                itemChips[item] = chip
+                stack.addArrangedSubview(chip)
+            }
         }
-        addDivider()
-        for action in [Action.undo, .redo] { stack.addArrangedSubview(makeActionChip(action)) }
-        addDivider()
-        var finishing: [Action] = [.openInEditor, .save]
-        if offersPin { finishing.append(.pin) }
-        if offersUpload { finishing.append(.upload) }
-        for action in finishing + [.cancel, .copy] { stack.addArrangedSubview(makeActionChip(action)) }
+        overflowItems = InPlaceToolbarItem.menuItems(
+            in: layout, offersPin: offersPin, offersUpload: offersUpload, offersCopyAndClose: offersCopyAndClose
+        )
+        if !overflowItems.isEmpty {
+            if !stack.arrangedSubviews.isEmpty { addDivider() }
+            let more = makeChip(
+                symbol: "ellipsis",
+                name: String(localized: "More tools", bundle: .module),
+                help: String(localized: "More tools", bundle: .module)
+            )
+            more.setButtonType(.momentaryChange)
+            moreChip = more
+            stack.addArrangedSubview(more)
+        }
         backing.wantsLayer = true
         installContainer()
         setAccessibilityElement(true)
@@ -200,6 +236,11 @@ final class InPlaceToolbar: NSView {
                 chip.contentTintColor = !enabled ? .tertiaryLabelColor : action == .copy ? .controlAccentColor : .labelColor
                 chip.layer?.backgroundColor = enabled && chip.isHovered ? hover : .clear
             }
+            if let moreChip {
+                let hasSelectedOverflowTool = overflowItems.contains { $0.annotationTool == selected && selected != .select }
+                moreChip.contentTintColor = hasSelectedOverflowTool ? .controlAccentColor : .labelColor
+                moreChip.layer?.backgroundColor = hasSelectedOverflowTool ? highlight : moreChip.isHovered ? hover : .clear
+            }
         }
     }
 
@@ -232,6 +273,7 @@ final class InPlaceToolbar: NSView {
         case .save: ("square.and.arrow.down", String(localized: "Save", bundle: .module), String(localized: "Save to the export folder (⌘S)", bundle: .module))
         case .pin: ("pin", String(localized: "Pin to Screen", bundle: .module), String(localized: "Pin over the selection (⇧⌘P)", bundle: .module))
         case .upload: ("icloud.and.arrow.up", String(localized: "Upload", bundle: .module), String(localized: "Upload to the default destination (⇧⌘U)", bundle: .module))
+        case .copyAndClose: ("arrow.right.doc.on.clipboard", String(localized: "Copy & Close", bundle: .module), String(localized: "Copy and finish, without a Quick Access card (⇧⌘C)", bundle: .module))
         case .cancel: ("xmark", String(localized: "Cancel", bundle: .module), String(localized: "Cancel (Esc)", bundle: .module))
         case .copy: ("checkmark", String(localized: "Copy", bundle: .module), String(localized: "Copy and finish (Return)", bundle: .module))
         }
@@ -260,7 +302,9 @@ final class InPlaceToolbar: NSView {
     }
 
     @objc private func clicked(_ sender: NSButton) {
-        if let tool = toolChips.first(where: { $0.value === sender })?.key {
+        if let moreChip, sender === moreChip {
+            openMoreMenu(from: moreChip)
+        } else if let tool = toolChips.first(where: { $0.value === sender })?.key {
             // The chip toggles itself; the session decides what is in hand.
             applyAppearance()
             onTool?(tool)
@@ -269,10 +313,62 @@ final class InPlaceToolbar: NSView {
         }
     }
 
+    private func openMoreMenu(from button: NSButton) {
+        guard !overflowItems.isEmpty else { return }
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        var previousGroup: InPlaceToolbarItem.Group?
+        for item in overflowItems {
+            if let previousGroup, previousGroup != item.group { menu.addItem(.separator()) }
+            previousGroup = item.group
+            let entry = NSMenuItem(title: item.title, action: #selector(moreItemChosen(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.representedObject = item.rawValue
+            entry.image = NSImage(systemSymbolName: item.systemImage, accessibilityDescription: nil)
+            if let tool = item.annotationTool {
+                entry.state = tool == selected ? .on : .off
+            } else if let action = item.action {
+                switch action {
+                case .undo: entry.isEnabled = canUndo
+                case .redo: entry.isEnabled = canRedo
+                default: entry.isEnabled = true
+                }
+            }
+            menu.addItem(entry)
+        }
+        let window = button.window
+        let level = window?.level
+        if let window, window.level >= .popUpMenu {
+            window.level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue - 1)
+        }
+        let origin = CGPoint(x: 0, y: button.isFlipped ? button.bounds.maxY + 6 : -6)
+        menu.popUp(positioning: nil, at: origin, in: button)
+        if let window, let level { window.level = level }
+    }
+
+    @objc private func moreItemChosen(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let item = InPlaceToolbarItem(rawValue: raw) else { return }
+        if let tool = item.annotationTool {
+            onTool?(tool)
+        } else if let action = item.action {
+            onAction?(action)
+        }
+    }
+
     #if DEBUG
     /// Presses a chip as a click would, for scripted checks.
     func press(_ action: Action) {
         onAction?(action)
+    }
+
+    /// Triggers an item inside the More menu, for tests.
+    func debugClickMoreItem(_ item: InPlaceToolbarItem) {
+        guard overflowItems.contains(item) else { return }
+        if let tool = item.annotationTool {
+            onTool?(tool)
+        } else if let action = item.action {
+            onAction?(action)
+        }
     }
     #endif
 }

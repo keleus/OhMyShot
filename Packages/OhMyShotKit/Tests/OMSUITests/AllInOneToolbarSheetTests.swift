@@ -11,7 +11,10 @@ struct AllInOneToolbarSheetTests {
 
     @Test func eachBarsPartGoesBackToItsOwnLayout() {
         let modesLayout = ItemLayout(order: ["measure", "markUp", "text", "record"], hidden: ["text"])
-        let actionsLayout = ItemLayout(order: ["record", "capture", "copy", "markUp"], hidden: ["markUp"], shown: ["copyAndClose"])
+        let actionsLayout = ItemLayout(
+            order: ["record", "capture", "copy", "markUp"], hidden: ["markUp"],
+            shown: ["copyAndClose"], collapsed: ["record"]
+        )
         let joined = AllInOneToolbarSheet.joined(modes: modesLayout, actions: actionsLayout)
         #expect(AllInOneToolbarSheet.modes(of: joined, ownOrder: modes) == modesLayout)
         #expect(AllInOneToolbarSheet.actions(of: joined, ownOrder: actions) == actionsLayout)
@@ -44,5 +47,39 @@ struct AllInOneToolbarSheetTests {
         #expect(AllInOneToolbarSheet.joined(modes: ItemLayout(), actions: ItemLayout()).isDefault)
         #expect(AllInOneToolbarSheet.modes(of: ItemLayout(), ownOrder: modes).isDefault)
         #expect(AllInOneToolbarSheet.actions(of: ItemLayout(), ownOrder: actions).isDefault)
+    }
+
+    /// Visual drag-and-drop transitions between the candidate palette, current toolbar, and More menu preserve order
+    /// accurately for left-to-right, right-to-left, and cross-level drops.
+    @Test func dragAndDropMovesItemsAcrossLevelsAndPositions() {
+        let choices = [
+            LayoutChoice(id: "capture", title: "Capture", systemImage: nil),
+            LayoutChoice(id: "save", title: "Save", systemImage: nil),
+            LayoutChoice(id: "areaSize", title: "Area Size", systemImage: nil),
+            LayoutChoice(id: "rect", title: "Rectangle", systemImage: nil, hiddenByDefault: true),
+        ]
+        var layout = ItemLayout()
+
+        // Drag hidden candidate "rect" before "save" on the bar.
+        AllInOneToolbarSheet.moveItem("rect", to: .bar, before: "save", in: &layout, choices: choices)
+        #expect(layout.arranged(choices, id: \.id, hiddenByDefault: \.hiddenByDefault).map(\.id) == ["capture", "rect", "save", "areaSize"])
+
+        // Drag "areaSize" left onto "capture" (moves before "capture").
+        AllInOneToolbarSheet.moveItem("areaSize", to: .bar, before: "capture", in: &layout, choices: choices)
+        #expect(layout.arranged(choices, id: \.id, hiddenByDefault: \.hiddenByDefault).map(\.id) == ["areaSize", "capture", "rect", "save"])
+
+        // Drag "areaSize" right onto "capture" (same-level left-to-right lands after "capture").
+        AllInOneToolbarSheet.moveItem("areaSize", to: .bar, before: "capture", in: &layout, choices: choices)
+        #expect(layout.arranged(choices, id: \.id, hiddenByDefault: \.hiddenByDefault).map(\.id) == ["capture", "areaSize", "rect", "save"])
+
+        // Move "save" into the More menu, and hide "rect".
+        AllInOneToolbarSheet.moveItem("save", to: .menu, in: &layout, choices: choices)
+        AllInOneToolbarSheet.moveItem("rect", to: .hidden, in: &layout, choices: choices)
+        #expect(layout.arranged(choices, id: \.id, hiddenByDefault: \.hiddenByDefault).map(\.id) == ["capture", "areaSize"])
+        #expect(layout.arrangedInMenu(choices, id: \.id, hiddenByDefault: \.hiddenByDefault).map(\.id) == ["save"])
+
+        // Stepping "areaSize" left swaps it with its visible bar neighbor "capture", skipping hidden/menu items.
+        AllInOneToolbarSheet.stepItem("areaSize", by: -1, in: &layout, choices: choices)
+        #expect(layout.arranged(choices, id: \.id, hiddenByDefault: \.hiddenByDefault).map(\.id) == ["areaSize", "capture"])
     }
 }

@@ -2589,6 +2589,40 @@
         }
       }
     },
+    "Above selection" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encima de la selección"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Au-dessus de la sélection"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択範囲の上"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选区上方"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選區上方"
+          }
+        }
+      }
+    },
     "Accent rings" : {
       "localizations" : {
         "es" : {
@@ -3305,6 +3339,74 @@
         }
       }
     },
+    "Add to More Menu" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir al menú Más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter au menu Plus"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「その他」メニューに追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加到更多菜单"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入更多選單"
+          }
+        }
+      }
+    },
+    "Add to Toolbar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Añadir a la barra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter à la barre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツールバーに追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加到工具栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入工具列"
+          }
+        }
+      }
+    },
     "Address" : {
       "localizations" : {
         "es" : {
@@ -3719,6 +3821,40 @@
         }
       }
     },
+    "Alignment" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alineación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alignement"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "配置"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对齐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對齊"
+          }
+        }
+      }
+    },
     "All" : {
       "localizations" : {
         "es" : {
@@ -3817,6 +3953,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有按鍵"
+          }
+        }
+      }
+    },
+    "All tools are placed. Drag any tool here to hide it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todas las herramientas están colocadas. Arrastra cualquiera aquí para ocultarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les outils sont placés. Glissez un outil ici pour le masquer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのツールが配置されています。非表示にするにはここへドラッグします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有工具均已放置。将任意工具拖到这里即可隐藏。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有工具均已放置。將任意工具拖曳至此即可隱藏。"
           }
         }
       }
@@ -5059,6 +5229,40 @@
         }
       }
     },
+    "Area" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Área"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zone"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "範囲"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "区域"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "區域"
+          }
+        }
+      }
+    },
     "Arrangement" : {
       "localizations" : {
         "es" : {
@@ -5405,13 +5609,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auto"
+            "value" : "Automático"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auto"
+            "value" : "Automatique"
           }
         },
         "ja" : {
@@ -5464,6 +5668,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自動 (%lld)"
+          }
+        }
+      }
+    },
+    "Auto, Area, Window, and Screen always show first before an area is chosen." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automático, Área, Ventana y Pantalla siempre aparecen primero antes de elegir un área."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatique, Zone, Fenêtre et Écran apparaissent toujours en premier avant de choisir une zone."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「自動」「範囲」「ウインドウ」「画面」は範囲を選ぶ前に常に先頭に表示されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择区域前，“自动”“区域”“窗口”和“屏幕”始终显示在最前。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇區域前，「自動」「區域」「視窗」和「螢幕」始終顯示在最前面。"
           }
         }
       }
@@ -5706,6 +5944,40 @@
         }
       }
     },
+    "Available Tools" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herramientas disponibles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outils disponibles"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候補ツール"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候选工具"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "候選工具"
+          }
+        }
+      }
+    },
     "Back" : {
       "localizations" : {
         "es" : {
@@ -5910,6 +6182,40 @@
         }
       }
     },
+    "Before selecting" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de seleccionar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avant la sélection"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "範囲選択前"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选区前"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選區前"
+          }
+        }
+      }
+    },
     "Below selection" : {
       "localizations" : {
         "es" : {
@@ -5933,13 +6239,13 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "所选区域下方"
+            "value" : "选区下方"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選取範圍下方"
+            "value" : "選區下方"
           }
         }
       }
@@ -7821,6 +8127,40 @@
         }
       }
     },
+    "Center" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Centré"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中央揃え"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "居中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "置中"
+          }
+        }
+      }
+    },
     "Change the shortcut for %@ in Settings" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8539,6 +8879,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇選單列顯示的磚塊，並拖移它們排成你想要的順序。隱藏的指令仍保留其快速鍵。"
+          }
+        }
+      }
+    },
+    "Choose where All-In-One’s toolbar sits around the selection, and customize the order, hierarchy (on the toolbar, in its More menu, or hidden) of its modes, under-area buttons, direct annotation tools, and in-place annotation toolbar. Copy & Close copies and finishes without a Quick Access card (⇧⌘C). Hidden items keep their keys." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige dónde se coloca la barra de Todo en uno respecto a la selección y personaliza el orden y el nivel (en la barra, en el menú Más u oculto) de sus modos, botones bajo el área, herramientas de anotación directa y la barra de anotación en el lugar. Copiar y cerrar copia y termina sin tarjeta de Acceso rápido (⇧⌘C). Los elementos ocultos conservan sus teclas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez l’emplacement de la barre Tout-en-un autour de la sélection et personnalisez l’ordre et le niveau (dans la barre, dans le menu Plus ou masqué) des modes, boutons sous la zone, outils d’annotation directe et barre d’annotation sur place. Copier et fermer copie et termine sans carte Accès rapide (⇧⌘C). Les éléments masqués conservent leur touche."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択範囲に対するオールインワンツールバーの位置を選び、モード、範囲下のボタン、直接マークアップツール、その場でマークアップ用ツールバーの順序と階層（ツールバー／その他メニュー／非表示）をカスタマイズします。「コピーして閉じる」はクイックアクセスカードを出さずにコピーして終了します (⇧⌘C)。非表示の項目もキーはそのまま使えます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择多合一工具栏相对选区的位置与对齐方式，并自定义选区前模式、区域下方按钮、直接标注工具及原地标记工具栏的排序与层级（显示在工具栏、收纳到“更多”菜单或隐藏）。“拷贝并关闭”会拷贝后直接结束，不显示快速访问卡片 (⇧⌘C)。隐藏的项目仍保留其按键。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇多合一工具列相對選區的位置與對齊方式，並自訂選區前模式、區域下方按鈕、直接標註工具與原地標記工具列的排序與層級（顯示在工具列、收納到「更多」選單或隱藏）。「拷貝並關閉」會拷貝後直接結束，不顯示快速存取卡片 (⇧⌘C)。隱藏的項目仍保留其按鍵。"
           }
         }
       }
@@ -9715,6 +10089,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拼貼…"
+          }
+        }
+      }
+    },
+    "Collapsed under the ⋯ button on the toolbar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrupado bajo el botón ⋯ de la barra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regroupé sous le bouton ⋯ de la barre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツールバーの ⋯ ボタン内に収納"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收纳在工具栏的 ⋯ 按钮下（二级菜单）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收納在工具列的 ⋯ 按鈕下（二級選單）"
           }
         }
       }
@@ -12139,6 +12547,74 @@
         }
       }
     },
+    "Copy shows only while screenshots aren’t copied after capture, and Upload once a destination is set up." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar solo aparece si las capturas no se copian automáticamente, y Subir cuando haya un destino configurado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier n’apparaît que si les captures ne sont pas copiées automatiquement, et Téléverser dès qu’une destination est configurée."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「コピー」はキャプチャ後に自動コピーしない場合のみ表示され、「アップロード」はアップロード先を設定すると表示されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅当截图后不自动拷贝时显示“拷贝”；配置上传目标后显示“上传”。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅在截圖後不自動拷貝時顯示「拷貝」；設定上傳目的地後顯示「上傳」。"
+          }
+        }
+      }
+    },
+    "Copy shows only while screenshots aren’t copied after capture, and Upload once a destination is set up. Area Size, Aspect Ratio, and Cancel can be freely moved or hidden." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar solo aparece si las capturas no se copian automáticamente, y Subir cuando haya un destino configurado. Tamaño del área, Relación de aspecto y Cancelar pueden moverse u ocultarse libremente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier n’apparaît que si les captures ne sont pas copiées automatiquement, et Téléverser dès qu’une destination est configurée. Taille de la zone, Proportions et Annuler peuvent être déplacés ou masqués librement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「コピー」は自動コピーがオフの場合のみ、「アップロード」は送信先がある場合のみ表示されます。「範囲サイズ」「縦横比」「キャンセル」も自由に移動・非表示にできます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅当截图后不自动拷贝时显示“拷贝”；配置上传目标后显示“上传”。区域尺寸、纵横比和取消按钮均可自由拖拽排序或隐藏。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅在截圖後不自動拷貝時顯示「拷貝」；設定上傳目的地後顯示「上傳」。區域尺寸、長寬比和取消按鈕皆可自由拖曳排序或隱藏。"
+          }
+        }
+      }
+    },
     "Copy the recording (⌘C)" : {
       "localizations" : {
         "es" : {
@@ -13267,6 +13743,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前時間"
+          }
+        }
+      }
+    },
+    "Current Toolbar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barra actual"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barre actuelle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在のツールバー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前工具栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前工具列"
           }
         }
       }
@@ -15729,6 +16239,142 @@
         }
       }
     },
+    "Drag chips to reorder, or drag out to hide" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra para reordenar o saca para ocultar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glissez pour réorganiser ou sortez pour masquer"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドラッグして並べ替え、外へ出して非表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左右拖拽排序，拖回候选区隐藏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左右拖曳排序，拖回候選區隱藏"
+          }
+        }
+      }
+    },
+    "Drag into the toolbar below, or click to add" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra a la barra inferior o haz clic para añadir"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glissez vers la barre ci-dessous ou cliquez pour ajouter"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下のツールバーへドラッグ、またはクリックして追加"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖入下方工具栏，或点击快速添加"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖曳至下方工具列，或點一下快速加入"
+          }
+        }
+      }
+    },
+    "Drag items to reorder them and choose whether each appears on the toolbar, in its More menu, or stays hidden. Direct annotation tools start in-place annotation right away. Hidden items keep their keys." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra los elementos para reordenarlos y elige si cada uno aparece en la barra de herramientas, en el menú Más o queda oculto. Las herramientas de anotación inician la anotación en el lugar al instante. Los elementos ocultos conservan sus teclas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites glisser les éléments pour les réorganiser et choisissez si chacun apparaît dans la barre d’outils, dans le menu Plus ou reste masqué. Les outils d’annotation lancent l’annotation sur place immédiatement. Les éléments masqués conservent leur touche."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "項目をドラッグして並べ替え、ツールバーに直接表示するか、「その他」メニューにまとめるか、非表示にするかを選べます。注釈ツールはその場でマークアップをすぐ開始します。非表示の項目もキーはそのまま使えます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖动项目以重新排序，并选择每一项是直接显示在工具栏、收纳到“更多”菜单还是隐藏。标注工具点击后会直接进入原地标记。隐藏的项目仍保留其快捷键。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖曳項目以重新排序，並選擇每一項是直接顯示在工具列、收納到「更多」選單還是隱藏。標註工具點一下就會直接進入原地標記。隱藏的項目仍保留其快捷鍵。"
+          }
+        }
+      }
+    },
+    "Drag less-used tools here to collapse them into the More menu" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra aquí herramientas poco usadas para agruparlas en el menú Más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glissez ici les outils peu utilisés pour les regrouper dans le menu Plus"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あまり使わないツールをここにドラッグして「その他」メニューへ収納"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将不常用的工具拖到这里，收纳进“更多”菜单"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將不常用的工具拖曳至此，收納進「更多」選單"
+          }
+        }
+      }
+    },
     "Drag over any part of the screen, then let go. Press Esc to cancel." : {
       "localizations" : {
         "en" : {
@@ -15873,6 +16519,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拖移以移動。按兩下以填滿錄影畫面。"
+          }
+        }
+      }
+    },
+    "Drag tools from the palette into the toolbar or More menu, drag within a bar to reorder, or drag back to the palette to hide. Click any palette tool to add it right away. Hidden tools keep their keys." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra herramientas desde la paleta a la barra o al menú Más, arrastra dentro de una barra para reordenar, o devuelve a la paleta para ocultar. Haz clic en una herramienta de la paleta para añadirla al instante. Las herramientas ocultas conservan sus teclas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites glisser les outils de la palette vers la barre ou le menu Plus, réorganisez-les par glisser-déposer ou ramenez-les dans la palette pour les masquer. Cliquez sur un outil de la palette pour l’ajouter immédiatement. Les outils masqués conservent leurs touches."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "パレットからツールバーや「その他」メニューへドラッグして配置し、バー内でドラッグして並べ替え、パレットへ戻して非表示にできます。パレットの項目をクリックするとすぐ追加されます。非表示のツールもキーはそのまま使えます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从上方候选区将工具拖入工具栏或“更多”菜单，在栏内拖拽调整顺序，或拖回候选区隐藏。点击候选工具可直接加入工具栏；隐藏的工具仍保留快捷键。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從上方候選區將工具拖曳至工具列或「更多」選單，在列內拖曳調整順序，或拖回候選區隱藏。點一下候選工具即可直接加入工具列；隱藏的工具仍保留快捷鍵。"
+          }
+        }
+      }
+    },
+    "Drag tools here to place them on the toolbar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra herramientas aquí para colocarlas en la barra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glissez des outils ici pour les placer dans la barre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツールをここにドラッグしてツールバーへ配置"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将工具拖到这里放到工具栏上"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將工具拖曳至此放到工具列上"
           }
         }
       }
@@ -20121,6 +20835,40 @@
         }
       }
     },
+    "Hidden" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oculto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masqué"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隐藏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "隱藏"
+          }
+        }
+      }
+    },
     "Hide" : {
       "localizations" : {
         "es" : {
@@ -23306,6 +24054,40 @@
         }
       }
     },
+    "Left" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izquierda"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À gauche"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左揃え"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左对齐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "靠左"
+          }
+        }
+      }
+    },
     "Lets Auto-scroll scroll the page for you during a scrolling capture, and lets Capture Text read the text an app shows instead of recognizing it in the picture. Without it, you scroll yourself and text is recognized from the picture." : {
       "localizations" : {
         "es" : {
@@ -25048,6 +25830,40 @@
         }
       }
     },
+    "More Menu" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menú Más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu Plus"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他メニュー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多菜单"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多選單"
+          }
+        }
+      }
+    },
     "More actions" : {
       "localizations" : {
         "es" : {
@@ -25861,6 +26677,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移到右下角"
+          }
+        }
+      }
+    },
+    "Move to More Menu" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover al menú Más"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer vers le menu Plus"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「その他」メニューへ移動"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移到更多菜单"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移至更多選單"
+          }
+        }
+      }
+    },
+    "Move to Toolbar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover a la barra"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer vers la barre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツールバーへ移動"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移到工具栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移至工具列"
           }
         }
       }
@@ -30015,6 +30899,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "釘選翻譯後的影像"
+          }
+        }
+      }
+    },
+    "Pin and Upload show when available. Copy & Close copies and finishes without a Quick Access card (⇧⌘C)." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fijar y Subir aparecen cuando están disponibles. Copiar y cerrar copia y termina sin tarjeta de Acceso rápido (⇧⌘C)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Épingler et Téléverser apparaissent lorsqu’ils sont disponibles. Copier et fermer copie et termine sans carte Accès rapide (⇧⌘C)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「ピン留め」と「アップロード」は利用可能なときに表示されます。「コピーして閉じる」はクイックアクセスカードを出さずにコピーして終了します (⇧⌘C)。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "贴图与上传在可用时显示。“拷贝并关闭”会直接拷贝并结束，不显示快速访问卡片 (⇧⌘C)。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "釘選與上傳在可用時顯示。「拷貝並關閉」會直接拷貝並結束，不顯示快速存取卡片 (⇧⌘C)。"
           }
         }
       }
@@ -34987,6 +35905,40 @@
         }
       }
     },
+    "Right" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derecha"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À droite"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右揃え"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右对齐"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "靠右"
+          }
+        }
+      }
+    },
     "Rotate 90° clockwise and re-recognize" : {
       "localizations" : {
         "es" : {
@@ -39324,6 +40276,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "縮放為 1×"
+          }
+        }
+      }
+    },
+    "Screen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écran"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "屏幕"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "螢幕"
           }
         }
       }
@@ -45924,6 +46910,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "對文字而言過低"
+          }
+        }
+      }
+    },
+    "Toolbar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barra de herramientas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barre d’outils"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツールバー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工具栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工具列"
           }
         }
       }

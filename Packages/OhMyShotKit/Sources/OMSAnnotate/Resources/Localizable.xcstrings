@@ -4357,6 +4357,40 @@
         }
       }
     },
+    "Copy and finish, without a Quick Access card (⇧⌘C)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar y finalizar, sin tarjeta de Acceso rápido (⇧⌘C)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier et terminer, sans carte Accès rapide (⇧⌘C)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コピーして終了（クイックアクセスカードなし）(⇧⌘C)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷贝并完成，不显示快速访问卡片 (⇧⌘C)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷貝並完成，不顯示快速存取卡片 (⇧⌘C)"
+          }
+        }
+      }
+    },
     "Copy the capture with its marks (⌘C)" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8266,6 +8300,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更多動作"
+          }
+        }
+      }
+    },
+    "More tools" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más herramientas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus d’outils"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他のツール"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多工具"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多工具"
           }
         }
       }

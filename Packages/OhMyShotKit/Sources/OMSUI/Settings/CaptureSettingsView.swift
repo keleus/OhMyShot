@@ -68,7 +68,7 @@ struct CaptureSettingsView: View {
             }
             if let allInOneToolbar {
                 SettingsRow(String(localized: "All-In-One", bundle: .module), help: [
-                    HelpTopic(String(localized: "Customize Toolbar…", bundle: .module), Text("Choose the buttons on All-In-One’s two bars, and their order: the modes at the foot of the screen before an area is chosen, and the buttons under the area. Copy & Close, left out until you choose it, copies the capture and ends there, without a Quick Access card. A button left out keeps its key.", bundle: .module)),
+                    HelpTopic(String(localized: "Customize Toolbar…", bundle: .module), Text("Choose where All-In-One’s toolbar sits around the selection, and customize the order, hierarchy (on the toolbar, in its More menu, or hidden) of its modes, under-area buttons, direct annotation tools, and in-place annotation toolbar. Copy & Close copies and finishes without a Quick Access card (⇧⌘C). Hidden items keep their keys.", bundle: .module)),
                 ]) {
                     Button {
                         customizesToolbar = true

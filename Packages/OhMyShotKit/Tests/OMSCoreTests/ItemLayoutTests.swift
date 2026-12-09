@@ -135,4 +135,59 @@ struct ItemLayoutTests {
         #expect(settings.allInOneModes.isDefault)
         #expect(SettingsStore(defaults: defaults).allInOneModes.isDefault)
     }
+
+    /// Items can stand directly on the bar, collapse into a secondary More menu, or stay hidden; only differences from
+    /// each item's default level are stored.
+    @Test func levelsPlaceItemsOnBarInMenuOrHidden() {
+        var layout = ItemLayout()
+        #expect(layout.level(of: "a") == .bar)
+        #expect(layout.level(of: "extra", hiddenByDefault: true) == .hidden)
+
+        layout.setLevel(.menu, for: "a")
+        layout.setLevel(.menu, for: "extra", hiddenByDefault: true)
+        #expect(layout.level(of: "a") == .menu)
+        #expect(layout.level(of: "extra", hiddenByDefault: true) == .menu)
+        #expect(!layout.shows("a"))
+        #expect(!layout.shows("extra", hiddenByDefault: true))
+        #expect(!layout.isDefault)
+
+        let all = [Item(name: "a"), Item(name: "b"), Item(name: "extra", hiddenByDefault: true), Item(name: "c")]
+        #expect(layout.arranged(all, id: \.name, hiddenByDefault: \.hiddenByDefault).map(\.name) == ["b", "c"])
+        #expect(layout.arrangedInMenu(all, id: \.name, hiddenByDefault: \.hiddenByDefault).map(\.name) == ["a", "extra"])
+        #expect(layout.arranged(all, includingHidden: true, id: \.name, hiddenByDefault: \.hiddenByDefault).map(\.name) == ["a", "b", "extra", "c"])
+
+        // Putting items back to their default levels restores `isDefault`.
+        layout.setLevel(.bar, for: "a")
+        layout.setLevel(.hidden, for: "extra", hiddenByDefault: true)
+        #expect(layout.isDefault)
+    }
+
+    @MainActor
+    @Test func settingsKeepPlacementCollapsedAndInPlaceToolbarAndResetPutsThemBack() throws {
+        let suite = "OMSCoreTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsStore(defaults: defaults)
+        #expect(settings.allInOneToolbarPlacement == .default)
+        #expect(settings.inPlaceToolbar.isDefault)
+
+        let placement = ToolbarPlacement(edge: .above, alignment: .leading)
+        let toolbar = ItemLayout(order: ["annotateArrow", "capture"], hidden: ["pin"], shown: ["annotateArrow"], collapsed: ["record", "scroll"])
+        let inPlace = ItemLayout(order: ["rectangle", "copyAndClose"], hidden: ["magnifier"], shown: ["copyAndClose"], collapsed: ["spotlight"])
+        settings.allInOneToolbarPlacement = placement
+        settings.allInOneToolbar = toolbar
+        settings.inPlaceToolbar = inPlace
+
+        let reloaded = SettingsStore(defaults: defaults)
+        #expect(reloaded.allInOneToolbarPlacement == placement)
+        #expect(reloaded.allInOneToolbar == toolbar)
+        #expect(reloaded.inPlaceToolbar == inPlace)
+
+        settings.resetToDefaults()
+        #expect(settings.allInOneToolbarPlacement == .default)
+        #expect(settings.allInOneToolbar.isDefault)
+        #expect(settings.inPlaceToolbar.isDefault)
+        #expect(SettingsStore(defaults: defaults).allInOneToolbarPlacement == .default)
+        #expect(SettingsStore(defaults: defaults).inPlaceToolbar.isDefault)
+    }
 }

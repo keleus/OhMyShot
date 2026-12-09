@@ -98,6 +98,9 @@ public final class OverlayController {
         public let showEdgeLoupe: (CGPoint?) -> Void
         /// Finds the codes in the selection, for chips over them.
         public let codes: CodeFinder?
+        /// Optional `AnnotationTool.rawValue` selected right away when entering in-place annotation (e.g. from a direct
+        /// annotation button on All-In-One's toolbar).
+        public let initialTool: String?
     }
 
     /// Capture Area changed between choosing an area and pointing at windows (Space, or the bar's Area and Window),
@@ -188,13 +191,15 @@ public final class OverlayController {
         /// Which modes the bar at the foot of the screen shows before an area is chosen, and in what order, after Auto,
         /// Area, Window, and Screen (Customize Toolbar… too).
         public var modes: ItemLayout
+        /// Where the bar under/above the area stands relative to the selection (Customize Toolbar… too).
+        public var toolbarPlacement: ToolbarPlacement
         /// A click on a window in Auto captures it at once, as Capture on the bar would, instead of framing it.
         public var capturesClickedWindow: Bool
 
         public init(
             offersUpload: Bool = false, showsCopy: Bool = true, windowSnapshots: WindowSnapshotOptions? = nil,
             selfTimerDelay: Int = 5, toolbar: ItemLayout = ItemLayout(), modes: ItemLayout = ItemLayout(),
-            capturesClickedWindow: Bool = false
+            toolbarPlacement: ToolbarPlacement = .default, capturesClickedWindow: Bool = false
         ) {
             self.offersUpload = offersUpload
             self.showsCopy = showsCopy
@@ -202,6 +207,7 @@ public final class OverlayController {
             self.selfTimerDelay = max(selfTimerDelay, 1)
             self.toolbar = toolbar
             self.modes = modes
+            self.toolbarPlacement = toolbarPlacement
             self.capturesClickedWindow = capturesClickedWindow
         }
     }
@@ -391,7 +397,7 @@ public final class OverlayController {
     /// would scroll what is behind them.
     var windowsExcluded: pid_t? { purpose == .scroll ? getpid() : nil }
     /// An area chosen for annotation before its display's frame arrived.
-    private var pendingAnnotation: (display: CGDirectDisplayID, area: CGRect)?
+    private var pendingAnnotation: (display: CGDirectDisplayID, area: CGRect, initialTool: String?)?
     /// The display in-place annotation was handed, once it was: a frame set up there with its bar is not annotation.
     private var annotatedDisplay: CGDirectDisplayID?
     /// The frame with its bar hosted over a display (`host`), while its view holds it.
@@ -1941,7 +1947,7 @@ public final class OverlayController {
         findTextBlocks(in: frame, on: display, session: session)
         if let pending = pendingAnnotation, pending.display == display.id {
             pendingAnnotation = nil
-            startAnnotating(on: display.id, area: pending.area)
+            startAnnotating(on: display.id, area: pending.area, initialTool: pending.initialTool)
         }
     }
 
@@ -2246,10 +2252,10 @@ public final class OverlayController {
     }
 
     /// Hands the chosen area to in-place annotation, once its display's frozen frame is there.
-    func startAnnotating(on displayID: CGDirectDisplayID, area: CGRect) {
+    func startAnnotating(on displayID: CGDirectDisplayID, area: CGRect, initialTool: String? = nil) {
         guard let entry = entries[displayID] else { return }
         guard let frame = entry.view.frame(), let onAnnotate else {
-            pendingAnnotation = (displayID, area)
+            pendingAnnotation = (displayID, area, initialTool)
             return
         }
         keepOnly(entry)
@@ -2257,7 +2263,7 @@ public final class OverlayController {
         onAnnotate(AnnotationRequest(
             host: entry.view, display: entry.view.display, area: area, frame: frame,
             showEdgeLoupe: { [weak view = entry.view] point in view?.showEdgeLoupe(at: point) },
-            codes: codes
+            codes: codes, initialTool: initialTool
         ))
     }
 
@@ -2793,7 +2799,7 @@ extension OverlayController {
                 return
             }
             end(.allInOneWindows(choice, allInOneCaptureWindows, area, display: display, frozen: frame))
-        case .markUp, .selfTimer, .color, .scroll, .record:
+        case .markUp, .markUpTool, .selfTimer, .color, .scroll, .record:
             break
         }
     }
@@ -2902,7 +2908,7 @@ extension OverlayController {
     static func snap(_ snap: TextSnap?, whileChoosing choice: AllInOneChoice?) -> TextSnap? {
         switch choice {
         case .record?, .scroll?: nil
-        case .screenshot?, .copyAndClose?, .markUp?, .selfTimer?, .text?, .translate?, .color?, nil: snap
+        case .screenshot?, .copyAndClose?, .markUp?, .markUpTool?, .selfTimer?, .text?, .translate?, .color?, nil: snap
         }
     }
 
@@ -3519,7 +3525,7 @@ extension OverlayController: OverlayViewDelegate {
     private var allInOneSelectionAnnouncement: String {
         switch allInOneMode {
         case nil where allInOneAreaOnly: String(localized: "Area only. Press Space or click Auto for automatic selection.", bundle: .module)
-        case .markUp?: String(localized: "Mark Up. Drag over an area to mark it up in place.", bundle: .module)
+        case .markUp?, .markUpTool?: String(localized: "Mark Up. Drag over an area to mark it up in place.", bundle: .module)
         case .text?: String(localized: "Text. Drag over text to copy it.", bundle: .module)
         case .translate?: String(localized: "Translate. Drag over text to translate it.", bundle: .module)
         case .selfTimer?: String(localized: "Self-Timer. Choose an area or window to capture after the countdown.", bundle: .module)

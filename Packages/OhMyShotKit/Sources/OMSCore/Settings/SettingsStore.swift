@@ -568,13 +568,36 @@ public final class SettingsStore {
         }
     }
 
-    /// Which buttons the toolbar under All-In-One's area shows, and in what order (Settings › Capture › All-In-One ›
-    /// Customize Toolbar…): every button in its own order, Copy & Close left out, until chosen.
+    /// Which buttons the toolbar under All-In-One's area shows, at what level (bar, More menu, or hidden), and in what
+    /// order (Settings › Capture › All-In-One › Customize Toolbar…): every button in its own order, Copy & Close and
+    /// direct annotation tools left out until chosen.
     public var allInOneToolbar: ItemLayout {
         didSet {
             defaults.set(allInOneToolbar.order, forKey: Key.allInOneToolbarOrder)
             defaults.set(allInOneToolbar.hidden.sorted(), forKey: Key.allInOneToolbarHidden)
             defaults.set(allInOneToolbar.shown.sorted(), forKey: Key.allInOneToolbarShown)
+            defaults.set(allInOneToolbar.collapsed.sorted(), forKey: Key.allInOneToolbarCollapsed)
+        }
+    }
+
+    /// Where All-In-One's under-area toolbar and in-place annotation's toolbar stand relative to the selection: below
+    /// or above it, and left-, center-, or right-aligned.
+    public var allInOneToolbarPlacement: ToolbarPlacement {
+        didSet {
+            defaults.set(allInOneToolbarPlacement.edge.rawValue, forKey: Key.allInOneToolbarEdge)
+            defaults.set(allInOneToolbarPlacement.alignment.rawValue, forKey: Key.allInOneToolbarAlignment)
+        }
+    }
+
+    /// Which tools and actions the in-place annotation toolbar shows, at what level (bar, More menu, or hidden), and in
+    /// what order (Customize Toolbar… › Mark Up in Place): every drawing tool and action in its own order, Copy & Close
+    /// left out until chosen.
+    public var inPlaceToolbar: ItemLayout {
+        didSet {
+            defaults.set(inPlaceToolbar.order, forKey: Key.inPlaceToolbarOrder)
+            defaults.set(inPlaceToolbar.hidden.sorted(), forKey: Key.inPlaceToolbarHidden)
+            defaults.set(inPlaceToolbar.shown.sorted(), forKey: Key.inPlaceToolbarShown)
+            defaults.set(inPlaceToolbar.collapsed.sorted(), forKey: Key.inPlaceToolbarCollapsed)
         }
     }
 
@@ -782,6 +805,13 @@ public final class SettingsStore {
             .allInOneToolbarOrder: [String](),
             .allInOneToolbarHidden: [String](),
             .allInOneToolbarShown: [String](),
+            .allInOneToolbarCollapsed: [String](),
+            .allInOneToolbarEdge: ToolbarPlacement.default.edge.rawValue,
+            .allInOneToolbarAlignment: ToolbarPlacement.default.alignment.rawValue,
+            .inPlaceToolbarOrder: [String](),
+            .inPlaceToolbarHidden: [String](),
+            .inPlaceToolbarShown: [String](),
+            .inPlaceToolbarCollapsed: [String](),
             .allInOneModesOrder: [String](),
             .allInOneModesHidden: [String](),
             .remembersCaptureMethod: false,
@@ -907,7 +937,18 @@ public final class SettingsStore {
         allInOneToolbar = ItemLayout(
             order: defaults.stringArray(forKey: Key.allInOneToolbarOrder) ?? [],
             hidden: Set(defaults.stringArray(forKey: Key.allInOneToolbarHidden) ?? []),
-            shown: Set(defaults.stringArray(forKey: Key.allInOneToolbarShown) ?? [])
+            shown: Set(defaults.stringArray(forKey: Key.allInOneToolbarShown) ?? []),
+            collapsed: Set(defaults.stringArray(forKey: Key.allInOneToolbarCollapsed) ?? [])
+        )
+        allInOneToolbarPlacement = ToolbarPlacement(
+            edge: defaults.string(forKey: Key.allInOneToolbarEdge).flatMap(ToolbarPlacement.Edge.init(rawValue:)) ?? ToolbarPlacement.default.edge,
+            alignment: defaults.string(forKey: Key.allInOneToolbarAlignment).flatMap(ToolbarPlacement.Alignment.init(rawValue:)) ?? ToolbarPlacement.default.alignment
+        )
+        inPlaceToolbar = ItemLayout(
+            order: defaults.stringArray(forKey: Key.inPlaceToolbarOrder) ?? [],
+            hidden: Set(defaults.stringArray(forKey: Key.inPlaceToolbarHidden) ?? []),
+            shown: Set(defaults.stringArray(forKey: Key.inPlaceToolbarShown) ?? []),
+            collapsed: Set(defaults.stringArray(forKey: Key.inPlaceToolbarCollapsed) ?? [])
         )
         allInOneModes = ItemLayout(
             order: defaults.stringArray(forKey: Key.allInOneModesOrder) ?? [],
@@ -1096,6 +1137,8 @@ public final class SettingsStore {
         allInOneCapturesClickedWindow = fresh.allInOneCapturesClickedWindow
         allInOneRemembersArea = fresh.allInOneRemembersArea
         allInOneToolbar = fresh.allInOneToolbar
+        allInOneToolbarPlacement = fresh.allInOneToolbarPlacement
+        inPlaceToolbar = fresh.inPlaceToolbar
         allInOneModes = fresh.allInOneModes
         remembersCaptureMethod = fresh.remembersCaptureMethod
         screenshotsHideMenuBar = fresh.screenshotsHideMenuBar
@@ -1227,6 +1270,13 @@ public final class SettingsStore {
         case allInOneToolbarOrder
         case allInOneToolbarHidden
         case allInOneToolbarShown
+        case allInOneToolbarCollapsed
+        case allInOneToolbarEdge
+        case allInOneToolbarAlignment
+        case inPlaceToolbarOrder
+        case inPlaceToolbarHidden
+        case inPlaceToolbarShown
+        case inPlaceToolbarCollapsed
         case allInOneModesOrder
         case allInOneModesHidden
         case remembersCaptureMethod

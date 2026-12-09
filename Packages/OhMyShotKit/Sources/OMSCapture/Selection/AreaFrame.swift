@@ -300,17 +300,25 @@ enum AreaFrame {
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
 
-    /// Where a bar of `size` goes for `frame` in `bounds` (flipped points): under the frame, centered on it;
-    /// above it when there is no room below; inside its bottom edge when neither has room (a whole display, a
-    /// window filling the screen). Always on the display.
-    static func barFrame(size: CGSize, for frame: CGRect, in bounds: CGRect) -> CGRect {
+    /// Where a bar of `size` goes for `frame` in `bounds` (flipped points), following `placement`'s preferred edge
+    /// (below or above, flipping when there is no room, then stepping inside) and horizontal alignment (leading,
+    /// centered, or trailing). Always on the display.
+    static func barFrame(size: CGSize, for frame: CGRect, in bounds: CGRect, placement: ToolbarPlacement = .default) -> CGRect {
         let drawn = SelectionChromeView.drawnFrame(for: frame, in: bounds)
         let room = bounds.insetBy(dx: 8, dy: 8)
-        let x = min(max(drawn.midX - size.width / 2, room.minX), max(room.minX, room.maxX - size.width))
+        let idealX: CGFloat = switch placement.alignment {
+        case .leading: drawn.minX
+        case .center: drawn.midX - size.width / 2
+        case .trailing: drawn.maxX - size.width
+        }
+        let x = min(max(idealX, room.minX), max(room.minX, room.maxX - size.width))
         let below = CGRect(x: x, y: drawn.maxY + 12, width: size.width, height: size.height)
         let above = CGRect(x: x, y: drawn.minY - 12 - size.height, width: size.width, height: size.height)
-        let inside = CGRect(x: x, y: drawn.maxY - 40 - size.height, width: size.width, height: size.height)
-        var placed = [below, above].first { $0.minY >= room.minY && $0.maxY <= room.maxY } ?? inside
+        let insideBottom = CGRect(x: x, y: drawn.maxY - 40 - size.height, width: size.width, height: size.height)
+        let insideTop = CGRect(x: x, y: drawn.minY + 12, width: size.width, height: size.height)
+        let candidates = placement.edge == .above ? [above, below] : [below, above]
+        let fallback = placement.edge == .above ? insideTop : insideBottom
+        var placed = candidates.first { $0.minY >= room.minY && $0.maxY <= room.maxY } ?? fallback
         placed.origin.x = min(max(placed.minX, room.minX), max(room.minX, room.maxX - size.width))
         placed.origin.y = min(max(placed.minY, room.minY), max(room.minY, room.maxY - size.height))
         return placed.integral

@@ -294,6 +294,7 @@ final class CaptureCoordinator {
                 windowSnapshots: .init(shadow: effective.windowShadow, showsCursor: effective.showsPointer),
                 selfTimerDelay: effective.selfTimerDelay,
                 toolbar: settings.allInOneToolbar, modes: settings.allInOneModes,
+                toolbarPlacement: settings.allInOneToolbarPlacement,
                 capturesClickedWindow: settings.allInOneCapturesClickedWindow
             ),
             overrides: sessionOverrides(for: captureOptions)
@@ -408,6 +409,7 @@ final class CaptureCoordinator {
 
     private enum InPlaceFinish {
         case copy
+        case copyAndClose
         case save
         case openInEditor
         case pin
@@ -431,7 +433,12 @@ final class CaptureCoordinator {
             copiesToClipboard: copiesToClipboard, options: options, remembersAllInOneArea: remembersAllInOneArea
         )
         let actions = makeInPlaceActions(context: context)
-        let view = InPlaceAnnotationView(frame: request.frame.image, scale: scale, size: host.bounds.size, selection: area, actions: actions)
+        let initialTool = request.initialTool.flatMap(AnnotationTool.init(rawValue:))
+        let view = InPlaceAnnotationView(
+            frame: request.frame.image, scale: scale, size: host.bounds.size, selection: area, actions: actions,
+            initialTool: initialTool, toolbarLayout: settings.inPlaceToolbar,
+            toolbarPlacement: settings.allInOneToolbarPlacement
+        )
         view.frame = host.bounds
         view.codeFinder = request.codes
         // Only the lens closure, not the request: that holds the whole frozen frame.
@@ -455,6 +462,7 @@ final class CaptureCoordinator {
         // Pin as Capture Area and Pin does (kept with the marks, no card, nothing copied), and Upload as the URL API's
         // upload does, offered only while there is somewhere to upload to.
         actions.pin = { [weak self] in self?.finishInPlace($0, mode: .pin, context: context) }
+        actions.copyAndClose = { [weak self] in self?.finishInPlace($0, mode: .copyAndClose, context: context) }
         if canUpload?() == true {
             actions.upload = { [weak self] in self?.finishInPlace($0, mode: .upload, context: context) }
         }
@@ -474,6 +482,14 @@ final class CaptureCoordinator {
                     captured, appName: context.appName, windowTitle: context.windowTitle,
                     copiesToClipboard: context.copiesToClipboard, marks: result.document, copy: .always, area: captured.frame,
                     followUp: CaptureFollowUp(options: context.options)
+                )
+            case .copyAndClose:
+                var followUp = CaptureFollowUp(action: .copy, options: context.options)
+                followUp.copiesAndCloses = true
+                await deliver(
+                    captured, appName: context.appName, windowTitle: context.windowTitle,
+                    copiesToClipboard: context.copiesToClipboard, marks: result.document, copy: .always, area: captured.frame,
+                    followUp: followUp
                 )
             case .save:
                 await deliver(

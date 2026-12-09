@@ -34,10 +34,12 @@ struct AllInOneToolbarTests {
             [.capture],
             [.copy, .save, .markUp, .pin, .upload],
             [.selfTimer, .text, .translate, .color, .scroll, .record],
+            [.areaSize, .aspectRatio],
+            [.cancel],
         ])
         #expect(view.barChoiceCount == 12)
         #expect(view.primaryActionTitle == "Capture")
-        #expect(AllInOneToolbarItem.allCases.filter(\.isHiddenByDefault) == [.copyAndClose])
+        #expect(AllInOneToolbarItem.allCases.filter(\.isHiddenByDefault) == [.copyAndClose] + AllInOneToolbarItem.annotationItems)
     }
 
     /// Copy shows only while Settings leave copying to it, and Upload once a destination is set up, wherever they were
@@ -45,15 +47,18 @@ struct AllInOneToolbarTests {
     @Test func copyAndUploadShowOnlyWhereTheyCan() {
         #expect(setup(offersUpload: false, showsCopy: false).view.barRuns == [
             [.capture], [.save, .markUp, .pin], [.selfTimer, .text, .translate, .color, .scroll, .record],
+            [.areaSize, .aspectRatio], [.cancel],
         ])
         let chosen = ItemLayout(order: [
             "upload", "copy", "copyAndClose", "capture", "save", "markUp", "pin", "selfTimer", "text", "translate", "color",
-            "scroll", "record",
+            "scroll", "record", "areaSize", "aspectRatio", "cancel",
         ], shown: ["copyAndClose"])
         let otherWays: [AllInOneToolbarItem] = [.selfTimer, .text, .translate, .color, .scroll, .record]
-        #expect(setup(chosen).view.barRuns == [[.upload, .copy, .copyAndClose], [.capture], [.save, .markUp, .pin], otherWays])
+        #expect(setup(chosen).view.barRuns == [
+            [.upload, .copy, .copyAndClose], [.capture], [.save, .markUp, .pin], otherWays, [.areaSize, .aspectRatio], [.cancel],
+        ])
         #expect(setup(chosen, offersUpload: false, showsCopy: false).view.barRuns == [
-            [.copyAndClose], [.capture], [.save, .markUp, .pin], otherWays,
+            [.copyAndClose], [.capture], [.save, .markUp, .pin], otherWays, [.areaSize, .aspectRatio], [.cancel],
         ])
     }
 
@@ -64,7 +69,8 @@ struct AllInOneToolbarTests {
             "record", "scroll", "color", "translate", "text", "selfTimer", "upload", "pin", "markUp", "save", "copy", "capture",
         ]
         #expect(setup(ItemLayout(order: order, shown: ["copyAndClose"])).view.barRuns == [
-            [.record, .scroll, .color, .translate, .text, .selfTimer], [.upload, .pin, .markUp, .save, .copy], [.capture], [.copyAndClose],
+            [.record, .scroll, .color, .translate, .text, .selfTimer], [.upload, .pin, .markUp, .save, .copy], [.capture],
+            [.copyAndClose], [.areaSize, .aspectRatio], [.cancel],
         ])
     }
 
@@ -76,6 +82,8 @@ struct AllInOneToolbarTests {
             [.capture],
             [.copy, .copyAndClose, .save, .markUp, .pin, .upload],
             [.selfTimer, .text, .translate, .color, .scroll, .record],
+            [.areaSize, .aspectRatio],
+            [.cancel],
         ])
         view.debugClick(.copyAndClose)
         #expect(chose() == [.copyAndClose])
@@ -105,20 +113,42 @@ struct AllInOneToolbarTests {
     @Test func anOrderChosenSetsNeighboursOfDifferentGroupsApart() {
         let order = [
             "record", "capture", "save", "copy", "copyAndClose", "text", "markUp", "pin", "upload", "selfTimer", "translate",
-            "color", "scroll",
+            "color", "scroll", "areaSize", "aspectRatio", "cancel",
         ]
         #expect(setup(ItemLayout(order: order)).view.barRuns == [
             [.record], [.capture], [.save, .copy], [.text], [.markUp, .pin, .upload], [.selfTimer, .translate, .color, .scroll],
+            [.areaSize, .aspectRatio], [.cancel],
         ])
     }
 
     /// A chip left out keeps its key: Return still captures, and the letters and Command-C take the area as before.
     @Test func aChipLeftOutKeepsItsKey() {
         let (view, chose) = setup(ItemLayout(hidden: ["capture", "copy", "markUp", "pin", "selfTimer", "record"]))
-        #expect(view.barRuns == [[.save, .upload], [.text, .translate, .color, .scroll]])
+        #expect(view.barRuns == [[.save, .upload], [.text, .translate, .color, .scroll], [.areaSize, .aspectRatio], [.cancel]])
         for key in ["return", "cmd-c", "e", "p", "d", "r"] { _ = view.debugAct(key) }
         #expect(chose() == [.screenshot(nil), .screenshot(.copy), .markUp, .screenshot(.pin), .selfTimer(nil), .record])
         #expect(view.primaryActionTitle == "Capture")
+    }
+
+    /// Area Size, Aspect Ratio, and Cancel can be freely moved anywhere on the bar, collapsed into More, or hidden.
+    @Test func sizingControlsAndCancelCanBeMovedCollapsedOrHidden() {
+        let reordered = ItemLayout(order: ["areaSize", "aspectRatio", "cancel", "capture"])
+        let view = setup(reordered).view
+        #expect(view.barRuns.prefix(3) == [[.areaSize, .aspectRatio], [.cancel], [.capture]])
+        #expect(view.bar.showsSizeFields)
+
+        let hidden = ItemLayout(hidden: ["areaSize", "cancel"], collapsed: ["aspectRatio"])
+        let compact = setup(hidden).view
+        #expect(!compact.bar.showsSizeFields)
+        #expect(compact.bar.sizeFieldFrames.isEmpty)
+        #expect(!compact.barRuns.joined().contains(.areaSize))
+        #expect(!compact.barRuns.joined().contains(.cancel))
+        #expect(compact.barMenuItems == [.aspectRatio])
+        // Escape still cancels even when Cancel is hidden.
+        var cancelled = false
+        compact.onCancel = { cancelled = true }
+        _ = compact.debugAct("escape")
+        #expect(cancelled)
     }
 
     /// With every chip left out, the bar keeps the size, the shape, and Cancel, and Return still captures.
@@ -148,7 +178,46 @@ struct AllInOneToolbarTests {
             #expect(NSImage(systemSymbolName: item.systemImage, accessibilityDescription: nil) != nil, "\(item)")
         }
         #expect(Set(AllInOneToolbarItem.allCases.map(\.title)).count == AllInOneToolbarItem.allCases.count)
-        #expect(AllInOneToolbarItem.copyAndClose.help(showsCopy: true) == "Capture and copy, without a Quick Access card")
+        #expect(AllInOneToolbarItem.copyAndClose.help(showsCopy: true) == "Capture and copy, without a Quick Access card (⇧⌘C)")
+    }
+
+    /// Direct annotation tools can be promoted onto the primary toolbar or tucked into the More menu; clicking one
+    /// chooses `.markUpTool(...)` for that tool. Shift-Command-C triggers Copy & Close even when its chip is hidden.
+    @Test func directAnnotationToolsHierarchyAndCopyAndCloseShortcut() {
+        let layout = ItemLayout(
+            order: ["annotateRectangle", "annotateArrow", "capture", "copy", "save"],
+            hidden: ["pin", "upload"],
+            shown: ["annotateRectangle", "annotateArrow"],
+            collapsed: ["annotateSpotlight", "record", "text"]
+        )
+        let (view, chose) = setup(layout)
+        #expect(view.barRuns.first == [.annotateRectangle, .annotateArrow])
+        #expect(view.barMenuItems == [.text, .record, .annotateSpotlight])
+
+        view.debugClick(.annotateRectangle)
+        view.debugClickMoreItem(.annotateSpotlight)
+        view.debugClickMoreItem(.record)
+        _ = view.debugAct("shift-cmd-c")
+        #expect(chose() == [.markUpTool("rectangle"), .markUpTool("spotlight"), .record, .copyAndClose])
+    }
+
+    /// Toolbar placement aligns the bar horizontally (leading, center, trailing) and vertically (below or above).
+    @Test func toolbarPlacementControlsBarPosition() {
+        let bounds = CGRect(x: 0, y: 0, width: 1000, height: 700)
+        let frame = CGRect(x: 300, y: 250, width: 400, height: 200)
+        let size = CGSize(width: 200, height: 42)
+
+        let belowLeft = AreaFrame.barFrame(size: size, for: frame, in: bounds, placement: ToolbarPlacement(edge: .below, alignment: .leading))
+        let belowCenter = AreaFrame.barFrame(size: size, for: frame, in: bounds, placement: ToolbarPlacement(edge: .below, alignment: .center))
+        let belowRight = AreaFrame.barFrame(size: size, for: frame, in: bounds, placement: ToolbarPlacement(edge: .below, alignment: .trailing))
+        let aboveCenter = AreaFrame.barFrame(size: size, for: frame, in: bounds, placement: ToolbarPlacement(edge: .above, alignment: .center))
+
+        #expect(belowLeft.minX == 300)
+        #expect(belowCenter.midX == 500)
+        #expect(belowRight.maxX == 700)
+        #expect(belowLeft.minY > frame.maxY)
+        #expect(aboveCenter.maxY < frame.minY)
+        #expect(aboveCenter.midX == 500)
     }
 }
 
@@ -284,6 +353,26 @@ struct OverlayAllInOneToolbarTests: OverlayControllerTestSupport {
         #expect(snapshots.map(\.target.id) == [target.id])
         #expect(snapshots.first?.frame.image === pixels.image)
         #expect(attribution == target)
+    }
+
+    /// Clicking a direct annotation tool on All-In-One's under-area bar enters in-place annotation with `initialTool` set.
+    @Test func directAnnotationToolPassesInitialToolToInPlaceAnnotation() async throws {
+        let controller = try makeController()
+        defer { controller.cancel() }
+        controller.freezesScreen = false
+        let area = CGRect(x: 100_100, y: 120, width: 320, height: 200)
+        let frozen = try Self.solidFrame(on: Self.displayA, red: 0.2, green: 0.4, blue: 0.6)
+        var requestedTool: String?
+        controller.onAnnotate = { request in requestedTool = request.initialTool }
+        let options = OverlayController.SessionOptions(
+            allInOne: .init(toolbar: ItemLayout(shown: ["annotateRectangle"]))
+        )
+        controller.begin(mode: .area, purpose: .screenshot, options: options, choosing: area) { _ in }
+        let view = try #require(controller.overlayView(for: Self.displayA.id))
+        view.show(frozen, frozen: true)
+        let setup = try #require(controller.allInOneSetup)
+        setup.debugClick(.annotateRectangle)
+        #expect(requestedTool == "rectangle")
     }
 }
 #endif

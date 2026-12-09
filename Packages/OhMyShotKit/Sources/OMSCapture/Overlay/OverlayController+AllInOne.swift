@@ -31,7 +31,8 @@ extension OverlayController {
             ratio: (sizing ? ratio : nil) ?? options.overrides.lockedAspectRatio, windowFrames: targets.map(\.frame),
             annotates: sizing && purpose == .annotate,
             defaultSelfTimerDelay: options.allInOne?.selfTimerDelay ?? 5,
-            toolbar: options.allInOne?.toolbar ?? ItemLayout()
+            toolbar: options.allInOne?.toolbar ?? ItemLayout(),
+            placement: options.allInOne?.toolbarPlacement ?? .default
         )
         setup.onShapeKept = { [weak self] shape in self?.keepShapeIfUnlocked(shape) }
         setup.onAreaAdjusted = { [weak self, weak setup] _ in
@@ -82,6 +83,10 @@ extension OverlayController {
                 setup?.removeFromSuperview()
                 self.setup = nil
                 startAllInOneAnnotation(on: display, area: area)
+            } else if case .markUpTool(let toolID) = choice {
+                setup?.removeFromSuperview()
+                self.setup = nil
+                startAllInOneAnnotation(on: display, area: area, initialTool: toolID)
             } else if choice == .color {
                 turnToColor()
             } else if choice == .record {
@@ -113,6 +118,7 @@ extension OverlayController {
         switch allInOneMode {
         case .record?: setUpRecording(on: display, target: rect == display.frame ? .display : .area(rect))
         case .markUp?: startAllInOneAnnotation(on: display, area: rect)
+        case .markUpTool(let toolID)?: startAllInOneAnnotation(on: display, area: rect, initialTool: toolID)
         case .color?: turnToColor()
         case .selfTimer(let seconds)?:
             endAllInOne(
@@ -132,14 +138,14 @@ extension OverlayController {
 
     /// Transitions an All-In-One area into in-place annotation over the overlay, freezing the display first if the
     /// session started live so marks always stay aligned with the pixels underneath.
-    func startAllInOneAnnotation(on display: DisplayInfo, area: CGRect) {
+    func startAllInOneAnnotation(on display: DisplayInfo, area: CGRect, initialTool: String? = nil) {
         allInOneCaptureWindows = []
         clearAllInOneSetupSnapshots()
         updateSecondaryWindowOutlines([], excluding: display.id)
         guard let entry = entries[display.id] else { return }
         purpose = .annotate
         if entry.view.isFrozen, entry.view.frame() != nil {
-            startAnnotating(on: display.id, area: area)
+            startAnnotating(on: display.id, area: area, initialTool: initialTool)
             return
         }
         // When running live (freezeScreen == false), capture a fresh display frame now so the frozen backdrop matches
@@ -151,12 +157,12 @@ extension OverlayController {
             if let fresh = try? await self.captureOverlayDisplay(display, showsCursor: showsCursor, includingOwnWindowID: nil) {
                 guard self.isActive, self.session == currentSession else { return }
                 entry.view.show(fresh, frozen: true)
-                self.startAnnotating(on: display.id, area: area)
+                self.startAnnotating(on: display.id, area: area, initialTool: initialTool)
             } else if let existing = entry.view.frame() {
                 entry.view.show(existing, frozen: true)
-                self.startAnnotating(on: display.id, area: area)
+                self.startAnnotating(on: display.id, area: area, initialTool: initialTool)
             } else {
-                self.startAnnotating(on: display.id, area: area)
+                self.startAnnotating(on: display.id, area: area, initialTool: initialTool)
             }
         }
     }
