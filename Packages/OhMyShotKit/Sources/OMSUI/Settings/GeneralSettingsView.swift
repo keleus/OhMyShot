@@ -267,6 +267,7 @@ struct SaveFolderRow: View {
 /// Settings › General › iCloud Sync: syncs portable settings and shortcuts through iCloud Drive.
 private struct ICloudSyncRow: View {
     @Bindable var sync: ICloudSettingsSync
+    @State private var showingEnableSheet = false
 
     var body: some View {
         SettingsRow(String(localized: "iCloud Sync", bundle: .module), help: [
@@ -278,11 +279,22 @@ private struct ICloudSyncRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 Toggle(isOn: Binding(
                     get: { sync.isEnabled },
-                    set: { sync.setEnabled($0) }
+                    set: { enabled in
+                        if enabled {
+                            if sync.refreshAvailability() {
+                                showingEnableSheet = true
+                            }
+                        } else {
+                            sync.disable()
+                        }
+                    }
                 )) {
                     Text("Sync settings via iCloud Drive", bundle: .module)
                 }
                 .disabled(!sync.isAvailable && !sync.isEnabled)
+                .sheet(isPresented: $showingEnableSheet) {
+                    ICloudSyncEnableSheet(sync: sync)
+                }
 
                 if !sync.isAvailable {
                     SettingsWarning(Text("iCloud Drive isn’t available on this Mac. Sign in to iCloud Drive in System Settings to sync.", bundle: .module))
@@ -361,6 +373,217 @@ private struct ICloudSyncRow: View {
         } else {
             try? fm.createDirectory(at: sync.syncFolderURL, withIntermediateDirectories: true)
             NSWorkspace.shared.open(sync.syncFolderURL)
+        }
+    }
+}
+
+/// Sheet shown when enabling iCloud Drive sync so the user picks the initial source of truth (cloud vs. local)
+/// before ongoing modification syncing starts from that baseline.
+private struct ICloudSyncEnableSheet: View {
+    @Bindable var sync: ICloudSettingsSync
+    @Environment(\.dismiss) private var dismiss
+    @State private var remoteStatus: ICloudSettingsSync.RemoteStatus = .none
+    @State private var selectedMode: ICloudSettingsSync.InitialSyncMode = .localFirst
+    @State private var initializedSelection = false
+    @State private var errorMessage: String?
+
+    private var canChooseCloudFirst: Bool {
+        switch remoteStatus {
+        case .available, .evictedPlaceholder: true
+        case .none, .unreadable: false
+        }
+    }
+
+    private var hasExistingCloudSnapshot: Bool {
+        canChooseCloudFirst
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Enable iCloud Sync", bundle: .module)
+                    .font(.headline)
+                Text("Choose which settings to use as the initial baseline. Subsequent changes will sync automatically from this baseline.", bundle: .module)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            VStack(spacing: 10) {
+                optionCard(
+                    mode: .cloudFirst,
+                    icon: "icloud.and.arrow.down",
+                    title: Text("Use iCloud Settings", bundle: .module),
+                    description: cloudDescription,
+                    metadata: cloudMetadata,
+                    isDisabled: !canChooseCloudFirst
+                )
+                optionCard(
+                    mode: .localFirst,
+                    icon: "icloud.and.arrow.up",
+                    title: Text("Use Local Settings", bundle: .module),
+                    description: localDescription,
+                    metadata: nil,
+                    isDisabled: false
+                )
+            }
+
+            if let errorMessage {
+                SettingsWarning(Text(errorMessage))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 8) {
+                Button {
+                    refreshRemoteStatus(resetSelection: false)
+                } label: {
+                    Text("Check iCloud Again", bundle: .module)
+                }
+                Spacer()
+                Button {
+                    dismiss()
+                } label: {
+                    Text("Cancel", bundle: .module)
+                }
+                .keyboardShortcut(.cancelAction)
+
+                Button {
+                    confirmEnable()
+                } label: {
+                    Text("Enable Sync", bundle: .module)
+                }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
+                .disabled(selectedMode == .cloudFirst && !canChooseCloudFirst)
+            }
+            .padding(.top, 2)
+        }
+        .padding(20)
+        .frame(width: 460)
+        .onAppear {
+            refreshRemoteStatus(resetSelection: !initializedSelection)
+            initializedSelection = true
+        }
+    }
+
+    private var cloudDescription: Text {
+        switch remoteStatus {
+        case .available:
+            Text("Replace this Mac’s settings with the settings stored in iCloud Drive, then sync future changes from that baseline.", bundle: .module)
+        case .evictedPlaceholder:
+            Text("Download the settings stored in iCloud Drive to replace this Mac’s settings, then sync future changes from that baseline.", bundle: .module)
+        case .none:
+            Text("No synced settings file found in iCloud Drive yet.", bundle: .module)
+        case .unreadable(let reason):
+            Text("The iCloud settings file couldn’t be read: \(reason)", bundle: .module)
+        }
+    }
+
+    private var cloudMetadata: Text? {
+        switch remoteStatus {
+        case .available(let info):
+            Text("Cloud copy: \(info.deviceName) · \(info.updatedAt, format: .relative(presentation: .named))", bundle: .module)
+        case .evictedPlaceholder:
+            Text("Found in iCloud Drive (downloading…)", bundle: .module)
+        case .none, .unreadable:
+            nil
+        }
+    }
+
+    private var localDescription: Text {
+        if hasExistingCloudSnapshot {
+            Text("Upload this Mac’s current settings to iCloud Drive (overwriting the cloud copy), then sync future changes from that baseline.", bundle: .module)
+        } else {
+            Text("Upload this Mac’s current settings to iCloud Drive as the initial baseline, then sync future changes automatically.", bundle: .module)
+        }
+    }
+
+    @ViewBuilder
+    private func optionCard(
+        mode: ICloudSettingsSync.InitialSyncMode,
+        icon: String,
+        title: Text,
+        description: Text,
+        metadata: Text?,
+        isDisabled: Bool
+    ) -> some View {
+        let isSelected = selectedMode == mode && !isDisabled
+        Button {
+            guard !isDisabled else { return }
+            selectedMode = mode
+            errorMessage = nil
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 16))
+                    .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                    .padding(.top, 2)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Image(systemName: icon)
+                            .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                        title
+                            .font(.body.weight(.medium))
+                            .foregroundStyle(.primary)
+                    }
+                    description
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let metadata {
+                        metadata
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(isSelected ? Color.accentColor.opacity(0.08) : Color.primary.opacity(0.03))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(isSelected ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: isSelected ? 1.5 : 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
+        .disabled(isDisabled)
+        .opacity(isDisabled ? 0.55 : 1)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func refreshRemoteStatus(resetSelection: Bool) {
+        errorMessage = nil
+        remoteStatus = sync.inspectRemoteSnapshot()
+        if resetSelection {
+            selectedMode = canChooseCloudFirst ? .cloudFirst : .localFirst
+        } else if selectedMode == .cloudFirst && !canChooseCloudFirst {
+            selectedMode = .localFirst
+        }
+    }
+
+    private func confirmEnable() {
+        errorMessage = nil
+        if sync.enable(mode: selectedMode) {
+            dismiss()
+        } else {
+            switch sync.state {
+            case .failed(let message):
+                errorMessage = message
+            case .unavailable:
+                errorMessage = String(localized: "iCloud Drive isn’t available on this Mac. Sign in to iCloud Drive in System Settings to sync.", bundle: .module)
+            default:
+                errorMessage = String(localized: "Couldn’t enable iCloud Sync. Try again.", bundle: .module)
+            }
+            remoteStatus = sync.inspectRemoteSnapshot()
+            if selectedMode == .cloudFirst && !canChooseCloudFirst {
+                selectedMode = .localFirst
+            }
         }
     }
 }

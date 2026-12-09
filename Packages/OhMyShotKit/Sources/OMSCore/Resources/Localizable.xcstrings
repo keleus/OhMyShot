@@ -3772,6 +3772,40 @@
         }
       }
     },
+    "No synced settings file found in iCloud Drive." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró ningún archivo de ajustes sincronizado en iCloud Drive."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun fichier de réglages synchronisé n’a été trouvé dans iCloud Drive."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive に同期済みの設定ファイルが見つかりませんでした。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 iCloud 云盘中未找到已同步的设置文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 iCloud 雲碟中找不到已同步的設定檔。"
+          }
+        }
+      }
+    },
     "Noir" : {
       "localizations" : {
         "es" : {

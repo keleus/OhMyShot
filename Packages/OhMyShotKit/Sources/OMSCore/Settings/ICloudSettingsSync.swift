@@ -19,6 +19,37 @@ public final class ICloudSettingsSync {
         case failed(String)
     }
 
+    /// How the initial sync baseline is established when iCloud Drive sync is enabled.
+    public enum InitialSyncMode: String, CaseIterable, Equatable, Sendable {
+        /// Pull settings from iCloud Drive and overwrite local portable settings as the baseline.
+        case cloudFirst
+        /// Push local portable settings to iCloud Drive, overwriting any cloud copy, as the baseline.
+        case localFirst
+    }
+
+    /// Summary metadata of an existing iCloud Drive snapshot, shown before enabling sync.
+    public struct RemoteSnapshotInfo: Equatable, Sendable {
+        public let updatedAt: Date
+        public let deviceName: String
+        public let settingsCount: Int
+        public let customShortcutsCount: Int
+
+        public init(updatedAt: Date, deviceName: String, settingsCount: Int, customShortcutsCount: Int) {
+            self.updatedAt = updatedAt
+            self.deviceName = deviceName
+            self.settingsCount = settingsCount
+            self.customShortcutsCount = customShortcutsCount
+        }
+    }
+
+    /// Result of inspecting iCloud Drive prior to enabling sync.
+    public enum RemoteStatus: Equatable, Sendable {
+        case available(RemoteSnapshotInfo)
+        case evictedPlaceholder
+        case none
+        case unreadable(String)
+    }
+
     public enum SyncedValue: Codable, Equatable, Sendable {
         case bool(Bool)
         case int(Int)
@@ -117,6 +148,15 @@ public final class ICloudSettingsSync {
     private enum LocalKey {
         static let enabled = "icloudDriveSyncEnabled"
         static let deviceID = "icloudDriveSyncDeviceID"
+        static let baseline = "icloudDriveSyncBaseline"
+    }
+
+    /// Persisted sync baseline so incremental change detection survives app restarts.
+    private struct SyncBaseline: Codable, Equatable {
+        var localPayload: Payload
+        var remotePayload: Payload
+        var remoteUpdatedAt: Date
+        var remoteDeviceName: String
     }
 
     public static let defaultCloudDocsRoot: URL = FileManager.default.homeDirectoryForCurrentUser
@@ -152,6 +192,7 @@ public final class ICloudSettingsSync {
     @ObservationIgnored private var lastRemoteUpdatedAt: Date?
     @ObservationIgnored private var lastLocalChangeAt: Date = .distantPast
     @ObservationIgnored private var isApplyingRemote = false
+    @ObservationIgnored private var isSuppressingLocalObserver = false
     @ObservationIgnored private var started = false
     @ObservationIgnored private var defaultsObserver: NSObjectProtocol?
     @ObservationIgnored private var debouncePushTask: Task<Void, Never>?
@@ -189,6 +230,9 @@ public final class ICloudSettingsSync {
 
         self.isAvailable = FileManager.default.fileExists(atPath: cloudDocsRoot.path(percentEncoded: false))
         self.isEnabled = defaults.bool(forKey: LocalKey.enabled)
+        if self.isEnabled {
+            loadPersistedBaseline()
+        }
         if !self.isAvailable {
             self.state = .unavailable
         }
@@ -217,15 +261,22 @@ public final class ICloudSettingsSync {
     /// Stops all observers, file watchers, and pending debounced sync tasks.
     public func stop() {
         started = false
-        debouncePushTask?.cancel()
-        debouncePushTask = nil
-        debouncePullTask?.cancel()
-        debouncePullTask = nil
+        cancelPendingTasks()
         if let defaultsObserver {
             NotificationCenter.default.removeObserver(defaultsObserver)
             self.defaultsObserver = nil
         }
         stopWatchingFolder()
+    }
+
+    /// Flushes any pending debounced local changes immediately (for example before app termination).
+    public func flushPendingLocalChanges() {
+        guard isEnabled, !isApplyingRemote, refreshAvailability() else { return }
+        debouncePushTask?.cancel()
+        debouncePushTask = nil
+        let current = captureLocalPayload()
+        guard current != lastLocalPayload else { return }
+        reconcile(updateStateOnNoChange: false, logContext: "flush")
     }
 
     /// Re-checks whether iCloud Drive is present on this Mac.
@@ -241,101 +292,132 @@ public final class ICloudSettingsSync {
         return available
     }
 
-    /// Enables or disables iCloud Drive sync. Enabling pulls existing remote settings if present, or uploads local
-    /// settings if iCloud Drive does not have a file yet.
-    public func setEnabled(_ enabled: Bool) {
-        if enabled {
-            guard refreshAvailability() else {
-                isEnabled = false
-                defaults.set(false, forKey: LocalKey.enabled)
-                state = .unavailable
-                return
+    /// Inspects iCloud Drive without modifying local or remote settings so the UI can let the user choose an
+    /// initial sync baseline (cloud-first or local-first) before enabling sync.
+    public func inspectRemoteSnapshot() -> RemoteStatus {
+        guard refreshAvailability() else { return .none }
+        let fm = FileManager.default
+        let fileExists = fm.fileExists(atPath: syncFileURL.path(percentEncoded: false))
+        if !fileExists {
+            if hasEvictedPlaceholder() {
+                triggerDownloadIfEvicted()
+                return .evictedPlaceholder
             }
+            return .none
+        }
+        do {
+            guard let snapshot = try readRemoteSnapshot() else { return .none }
+            return .available(
+                RemoteSnapshotInfo(
+                    updatedAt: snapshot.updatedAt,
+                    deviceName: snapshot.deviceName,
+                    settingsCount: snapshot.payload.settings.count,
+                    customShortcutsCount: snapshot.payload.customShortcuts.count
+                )
+            )
+        } catch {
+            return .unreadable(error.localizedDescription)
+        }
+    }
+
+    /// Enables iCloud Drive sync using the user's chosen initial baseline (`cloudFirst` or `localFirst`).
+    /// Syncing and background change observation only become active once the chosen initial baseline succeeds.
+    @discardableResult
+    public func enable(mode: InitialSyncMode) -> Bool {
+        guard refreshAvailability() else {
+            setPersistedEnabled(false)
+            isEnabled = false
+            state = .unavailable
+            return false
+        }
+
+        cancelPendingTasks()
+        state = .syncing
+
+        do {
+            switch mode {
+            case .cloudFirst:
+                triggerDownloadIfEvicted()
+                guard let remote = try readRemoteSnapshot() else {
+                    setPersistedEnabled(false)
+                    isEnabled = false
+                    clearBaseline()
+                    state = .failed(String(localized: "No synced settings file found in iCloud Drive.", bundle: .module))
+                    return false
+                }
+                applyRemoteSnapshot(remote)
+            case .localFirst:
+                let local = captureLocalPayload()
+                try writeLocalSnapshot(payload: local)
+            }
+
+            lastLocalChangeAt = .distantPast
             isEnabled = true
-            defaults.set(true, forKey: LocalKey.enabled)
+            setPersistedEnabled(true)
             if started {
                 startWatchingFolder()
             }
-            syncOnEnable()
-        } else {
+            return true
+        } catch {
+            Log.app.error("iCloud Drive initial sync failed: \(error.localizedDescription, privacy: .public)")
+            setPersistedEnabled(false)
             isEnabled = false
-            defaults.set(false, forKey: LocalKey.enabled)
-            debouncePushTask?.cancel()
-            debouncePushTask = nil
-            debouncePullTask?.cancel()
-            debouncePullTask = nil
-            stopWatchingFolder()
-            state = isAvailable ? .idle : .unavailable
+            state = .failed(error.localizedDescription)
+            return false
+        }
+    }
+
+    /// Disables iCloud Drive sync and clears the local sync baseline without altering local or cloud settings.
+    public func disable() {
+        isEnabled = false
+        setPersistedEnabled(false)
+        cancelPendingTasks()
+        stopWatchingFolder()
+        clearBaseline()
+        state = isAvailable ? .idle : .unavailable
+    }
+
+    /// Enables or disables iCloud Drive sync. When enabling, uses `mode` (defaulting to `.cloudFirst`) to establish
+    /// the initial baseline before incremental syncing begins.
+    @discardableResult
+    public func setEnabled(_ enabled: Bool, mode: InitialSyncMode = .cloudFirst) -> Bool {
+        if enabled {
+            return enable(mode: mode)
+        } else {
+            disable()
+            return false
         }
     }
 
     /// Call when a shortcut or external synced store changed outside `defaults`'s normal observation path.
     public func notifyLocalChange() {
-        guard isEnabled, !isApplyingRemote else { return }
+        guard isEnabled, !isApplyingRemote, !isSuppressingLocalObserver else { return }
         scheduleDebouncedPushIfChanged()
     }
 
-    /// Reconciles local settings with the iCloud Drive file (pulling remote changes, pushing local changes, or
-    /// resolving concurrent edits with last-writer-wins).
+    /// Reconciles local settings with the iCloud Drive file relative to the established baseline (pulling remote
+    /// changes, pushing local changes, or three-way merging concurrent edits).
     public func syncNow() {
         guard isEnabled else { return }
         guard refreshAvailability() else {
             state = .unavailable
             return
         }
-        state = .syncing
-        triggerDownloadIfEvicted()
-
-        do {
-            let local = captureLocalPayload()
-            guard let remote = try readRemoteSnapshot() else {
-                try writeLocalSnapshot(payload: local)
-                return
-            }
-            if remote.payload == local || (remote.payload == lastRemotePayload && local == lastLocalPayload) {
-                lastLocalPayload = local
-                lastRemotePayload = remote.payload
-                lastRemoteUpdatedAt = remote.updatedAt
-                lastRemoteDeviceName = remote.deviceName
-                markSynced(at: Date())
-                return
-            }
-            if lastLocalPayload == nil || lastRemotePayload == nil {
-                applyRemoteSnapshot(remote)
-                return
-            }
-            let localChanged = local != lastLocalPayload
-            let remoteChanged = remote.payload != lastRemotePayload
-            switch (localChanged, remoteChanged) {
-            case (true, false):
-                try writeLocalSnapshot(payload: local)
-            case (false, true):
-                applyRemoteSnapshot(remote)
-            case (true, true):
-                if remote.updatedAt >= lastLocalChangeAt {
-                    applyRemoteSnapshot(remote)
-                } else {
-                    try writeLocalSnapshot(payload: local)
-                }
-            case (false, false):
-                markSynced(at: Date())
-            }
-        } catch {
-            Log.app.error("iCloud Drive sync failed: \(error.localizedDescription, privacy: .public)")
-            state = .failed(error.localizedDescription)
-        }
+        reconcile(updateStateOnNoChange: true, logContext: "sync")
     }
 
-    /// Forces local settings to be uploaded to iCloud Drive, overwriting the remote file.
+    /// Forces local settings to be uploaded to iCloud Drive, overwriting the remote file and resetting the baseline.
     public func pushToCloud() {
         guard refreshAvailability() else {
             state = .unavailable
             return
         }
+        cancelPendingTasks()
         state = .syncing
         do {
             let local = captureLocalPayload()
             try writeLocalSnapshot(payload: local)
+            lastLocalChangeAt = .distantPast
             if isEnabled, started {
                 startWatchingFolder()
             }
@@ -345,20 +427,22 @@ public final class ICloudSettingsSync {
         }
     }
 
-    /// Forces remote iCloud Drive settings to be loaded and applied locally.
+    /// Forces remote iCloud Drive settings to be loaded and applied locally, resetting the baseline.
     public func pullFromCloud() {
         guard refreshAvailability() else {
             state = .unavailable
             return
         }
+        cancelPendingTasks()
         state = .syncing
         triggerDownloadIfEvicted()
         do {
             guard let remote = try readRemoteSnapshot() else {
-                state = .failed("No synced settings file found in iCloud Drive.")
+                state = .failed(String(localized: "No synced settings file found in iCloud Drive.", bundle: .module))
                 return
             }
             applyRemoteSnapshot(remote)
+            lastLocalChangeAt = .distantPast
         } catch {
             Log.app.error("iCloud Drive pull failed: \(error.localizedDescription, privacy: .public)")
             state = .failed(error.localizedDescription)
@@ -382,22 +466,223 @@ public final class ICloudSettingsSync {
 
     // MARK: - Private Sync Mechanics
 
-    private func syncOnEnable() {
-        state = .syncing
+    private func reconcile(updateStateOnNoChange: Bool, logContext: String) {
+        if updateStateOnNoChange {
+            state = .syncing
+        }
         triggerDownloadIfEvicted()
+
         do {
-            if let remote = try readRemoteSnapshot() {
+            let local = captureLocalPayload()
+            guard let remote = try readRemoteSnapshot() else {
+                state = .syncing
+                try writeLocalSnapshot(payload: local)
+                return
+            }
+            if remote.payload == local || (remote.payload == lastRemotePayload && local == lastLocalPayload) {
+                recordBaseline(
+                    localPayload: local,
+                    remotePayload: remote.payload,
+                    remoteUpdatedAt: remote.updatedAt,
+                    remoteDeviceName: remote.deviceName
+                )
+                if updateStateOnNoChange {
+                    markSynced(at: Date())
+                }
+                return
+            }
+            guard let baseLocal = lastLocalPayload, let baseRemote = lastRemotePayload else {
+                state = .syncing
                 applyRemoteSnapshot(remote)
-            } else {
-                try writeLocalSnapshot(payload: captureLocalPayload())
+                return
+            }
+            let localChanged = local != baseLocal
+            let remoteChanged = remote.payload != baseRemote
+            switch (localChanged, remoteChanged) {
+            case (true, false):
+                state = .syncing
+                try writeLocalSnapshot(payload: local)
+            case (false, true):
+                state = .syncing
+                applyRemoteSnapshot(remote)
+            case (true, true):
+                state = .syncing
+                let preferRemote = remote.updatedAt >= lastLocalChangeAt
+                let merged = mergePayloads(
+                    baseLocal: baseLocal,
+                    baseRemote: baseRemote,
+                    local: local,
+                    remote: remote.payload,
+                    preferRemoteOnConflict: preferRemote
+                )
+                if merged == remote.payload {
+                    applyRemoteSnapshot(remote)
+                } else if merged == local {
+                    try writeLocalSnapshot(payload: local)
+                } else {
+                    applyPayloadLocally(merged)
+                    let refreshedLocal = captureLocalPayload()
+                    var finalCloudSettings = refreshedLocal.settings
+                    let syncableSet = Set(SettingsStore.syncableKeys)
+                    for (key, value) in merged.settings where !syncableSet.contains(key) {
+                        finalCloudSettings[key] = value
+                    }
+                    let finalPayload = Payload(
+                        settings: finalCloudSettings,
+                        customShortcuts: refreshedLocal.customShortcuts,
+                        shortcuts: refreshedLocal.shortcuts ?? merged.shortcuts
+                    )
+                    try writeLocalSnapshot(payload: finalPayload, localBaseline: refreshedLocal)
+                }
+            case (false, false):
+                if updateStateOnNoChange {
+                    markSynced(at: Date())
+                }
             }
         } catch {
-            Log.app.error("iCloud Drive initial sync failed: \(error.localizedDescription, privacy: .public)")
+            Log.app.error("iCloud Drive \(logContext, privacy: .public) failed: \(error.localizedDescription, privacy: .public)")
             state = .failed(error.localizedDescription)
         }
     }
 
-    private func writeLocalSnapshot(payload: Payload) throws {
+    private func mergePayloads(
+        baseLocal: Payload,
+        baseRemote: Payload,
+        local: Payload,
+        remote: Payload,
+        preferRemoteOnConflict: Bool
+    ) -> Payload {
+        let syncableSet = Set(SettingsStore.syncableKeys)
+        var mergedSettings: [String: SyncedValue] = [:]
+
+        for key in SettingsStore.syncableKeys {
+            let baseLocalVal = baseLocal.settings[key]
+            let baseRemoteVal = baseRemote.settings[key]
+            let localVal = local.settings[key]
+            let remoteVal = remote.settings[key]
+
+            let localChanged = localVal != baseLocalVal
+            let remoteChanged = remoteVal != baseRemoteVal && remoteVal != baseLocalVal
+
+            let chosen: SyncedValue? = switch (localChanged, remoteChanged) {
+            case (true, false): localVal
+            case (false, true): remoteVal
+            case (true, true):
+                if localVal == remoteVal {
+                    localVal
+                } else {
+                    preferRemoteOnConflict ? remoteVal : localVal
+                }
+            case (false, false): localVal
+            }
+
+            if let chosen {
+                mergedSettings[key] = chosen
+            }
+        }
+
+        // Preserve any keys from newer versions of the app that this build does not know about.
+        for (key, value) in remote.settings where !syncableSet.contains(key) {
+            mergedSettings[key] = value
+        }
+
+        let localCustomChanged = local.customShortcuts != baseLocal.customShortcuts
+        let remoteCustomChanged = remote.customShortcuts != baseRemote.customShortcuts && remote.customShortcuts != baseLocal.customShortcuts
+        let mergedCustomShortcuts: [CustomCaptureShortcut] = switch (localCustomChanged, remoteCustomChanged) {
+        case (true, false): local.customShortcuts
+        case (false, true): remote.customShortcuts
+        case (true, true): preferRemoteOnConflict ? remote.customShortcuts : local.customShortcuts
+        case (false, false): local.customShortcuts
+        }
+
+        let mergedShortcuts = mergeShortcuts(
+            baseLocal: baseLocal.shortcuts,
+            baseRemote: baseRemote.shortcuts,
+            local: local.shortcuts,
+            remote: remote.shortcuts,
+            preferRemoteOnConflict: preferRemoteOnConflict
+        )
+
+        return Payload(
+            settings: mergedSettings,
+            customShortcuts: mergedCustomShortcuts,
+            shortcuts: mergedShortcuts
+        )
+    }
+
+    private func mergeShortcuts(
+        baseLocal: SyncedShortcuts?,
+        baseRemote: SyncedShortcuts?,
+        local: SyncedShortcuts?,
+        remote: SyncedShortcuts?,
+        preferRemoteOnConflict: Bool
+    ) -> SyncedShortcuts? {
+        let localChanged = local != baseLocal
+        let remoteChanged = remote != baseRemote && remote != baseLocal
+        switch (localChanged, remoteChanged) {
+        case (true, false): return local
+        case (false, true): return remote
+        case (false, false): return local ?? remote
+        case (true, true):
+            guard let local, let remote else {
+                return preferRemoteOnConflict ? remote : local
+            }
+            let mergedKeys = mergeDictionary(
+                baseLocal: baseLocal?.keys ?? [:],
+                baseRemote: baseRemote?.keys ?? [:],
+                local: local.keys,
+                remote: remote.keys,
+                preferRemoteOnConflict: preferRemoteOnConflict
+            )
+            let mergedDoubleTaps = mergeDictionary(
+                baseLocal: baseLocal?.doubleTaps ?? [:],
+                baseRemote: baseRemote?.doubleTaps ?? [:],
+                local: local.doubleTaps,
+                remote: remote.doubleTaps,
+                preferRemoteOnConflict: preferRemoteOnConflict
+            )
+            return SyncedShortcuts(keys: mergedKeys, doubleTaps: mergedDoubleTaps)
+        }
+    }
+
+    private func mergeDictionary<Value: Equatable>(
+        baseLocal: [String: Value],
+        baseRemote: [String: Value],
+        local: [String: Value],
+        remote: [String: Value],
+        preferRemoteOnConflict: Bool
+    ) -> [String: Value] {
+        let allKeys = Set(baseLocal.keys).union(baseRemote.keys).union(local.keys).union(remote.keys)
+        var result: [String: Value] = [:]
+        for key in allKeys {
+            let baseLocalVal = baseLocal[key]
+            let baseRemoteVal = baseRemote[key]
+            let localVal = local[key]
+            let remoteVal = remote[key]
+
+            let localChanged = localVal != baseLocalVal
+            let remoteChanged = remoteVal != baseRemoteVal && remoteVal != baseLocalVal
+
+            let chosen: Value? = switch (localChanged, remoteChanged) {
+            case (true, false): localVal
+            case (false, true): remoteVal
+            case (true, true):
+                if localVal == remoteVal {
+                    localVal
+                } else {
+                    preferRemoteOnConflict ? remoteVal : localVal
+                }
+            case (false, false): localVal
+            }
+
+            if let chosen {
+                result[key] = chosen
+            }
+        }
+        return result
+    }
+
+    private func writeLocalSnapshot(payload: Payload, localBaseline: Payload? = nil) throws {
         try FileManager.default.createDirectory(at: syncFolderURL, withIntermediateDirectories: true)
         let now = Date()
         let snapshot = Snapshot(
@@ -424,10 +709,12 @@ public final class ICloudSettingsSync {
         if let coordinatorError { throw coordinatorError }
         if let writeError { throw writeError }
 
-        lastLocalPayload = payload
-        lastRemotePayload = payload
-        lastRemoteUpdatedAt = now
-        lastRemoteDeviceName = deviceName
+        recordBaseline(
+            localPayload: localBaseline ?? payload,
+            remotePayload: payload,
+            remoteUpdatedAt: now,
+            remoteDeviceName: deviceName
+        )
         markSynced(at: now)
         if isEnabled, started, folderWatchSource == nil {
             startWatchingFolder()
@@ -435,8 +722,14 @@ public final class ICloudSettingsSync {
     }
 
     private func readRemoteSnapshot() throws -> Snapshot? {
-        guard FileManager.default.fileExists(atPath: syncFileURL.path(percentEncoded: false)) else {
+        let fm = FileManager.default
+        let fileExists = fm.fileExists(atPath: syncFileURL.path(percentEncoded: false))
+        let placeholderExists = hasEvictedPlaceholder()
+        guard fileExists || placeholderExists else {
             return nil
+        }
+        if !fileExists && placeholderExists {
+            try? fm.startDownloadingUbiquitousItem(at: syncFileURL)
         }
         var coordinatorError: NSError?
         var readError: Error?
@@ -458,30 +751,103 @@ public final class ICloudSettingsSync {
         return try decoder.decode(Snapshot.self, from: rawData)
     }
 
-    private func applyRemoteSnapshot(_ snapshot: Snapshot) {
+    private func applyPayloadLocally(_ payload: Payload) {
         isApplyingRemote = true
         defer { isApplyingRemote = false }
 
         let syncableSet = Set(SettingsStore.syncableKeys)
         for key in syncableSet {
-            if let value = snapshot.payload.settings[key] {
+            if let value = payload.settings[key] {
                 defaults.set(value.plistValue, forKey: key)
             } else {
                 defaults.removeObject(forKey: key)
             }
         }
         settings.reloadFromDefaults()
-        customShortcuts.replaceAll(snapshot.payload.customShortcuts)
-        if let shortcuts = snapshot.payload.shortcuts {
+        customShortcuts.replaceAll(payload.customShortcuts)
+        if let shortcuts = payload.shortcuts {
             importShortcuts?(shortcuts)
         }
         onAfterRemoteApply?()
+    }
 
-        lastLocalPayload = captureLocalPayload()
-        lastRemotePayload = snapshot.payload
-        lastRemoteUpdatedAt = snapshot.updatedAt
-        lastRemoteDeviceName = snapshot.deviceName
+    private func applyRemoteSnapshot(_ snapshot: Snapshot) {
+        applyPayloadLocally(snapshot.payload)
+        recordBaseline(
+            localPayload: captureLocalPayload(),
+            remotePayload: snapshot.payload,
+            remoteUpdatedAt: snapshot.updatedAt,
+            remoteDeviceName: snapshot.deviceName
+        )
         markSynced(at: Date())
+    }
+
+    private func recordBaseline(
+        localPayload: Payload,
+        remotePayload: Payload,
+        remoteUpdatedAt: Date,
+        remoteDeviceName: String
+    ) {
+        lastLocalPayload = localPayload
+        lastRemotePayload = remotePayload
+        lastRemoteUpdatedAt = remoteUpdatedAt
+        lastRemoteDeviceName = remoteDeviceName
+
+        let baseline = SyncBaseline(
+            localPayload: localPayload,
+            remotePayload: remotePayload,
+            remoteUpdatedAt: remoteUpdatedAt,
+            remoteDeviceName: remoteDeviceName
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        if let encoded = try? encoder.encode(baseline) {
+            withSuppressedLocalObserver {
+                defaults.set(encoded, forKey: LocalKey.baseline)
+            }
+        }
+    }
+
+    private func loadPersistedBaseline() {
+        guard let data = defaults.data(forKey: LocalKey.baseline) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let baseline = try? decoder.decode(SyncBaseline.self, from: data) else { return }
+        lastLocalPayload = baseline.localPayload
+        lastRemotePayload = baseline.remotePayload
+        lastRemoteUpdatedAt = baseline.remoteUpdatedAt
+        lastRemoteDeviceName = baseline.remoteDeviceName
+    }
+
+    private func clearBaseline() {
+        lastLocalPayload = nil
+        lastRemotePayload = nil
+        lastRemoteUpdatedAt = nil
+        lastRemoteDeviceName = nil
+        lastLocalChangeAt = .distantPast
+        withSuppressedLocalObserver {
+            defaults.removeObject(forKey: LocalKey.baseline)
+        }
+    }
+
+    private func setPersistedEnabled(_ enabled: Bool) {
+        withSuppressedLocalObserver {
+            defaults.set(enabled, forKey: LocalKey.enabled)
+        }
+    }
+
+    private func withSuppressedLocalObserver(_ body: () -> Void) {
+        let previous = isSuppressingLocalObserver
+        isSuppressingLocalObserver = true
+        defer { isSuppressingLocalObserver = previous }
+        body()
+    }
+
+    private func cancelPendingTasks() {
+        debouncePushTask?.cancel()
+        debouncePushTask = nil
+        debouncePullTask?.cancel()
+        debouncePullTask = nil
     }
 
     private func markSynced(at date: Date) {
@@ -489,10 +855,14 @@ public final class ICloudSettingsSync {
         state = .synced(date)
     }
 
-    private func triggerDownloadIfEvicted() {
+    private func hasEvictedPlaceholder() -> Bool {
         let placeholderName = ".\(syncFileURL.lastPathComponent).icloud"
         let placeholderURL = syncFolderURL.appending(path: placeholderName, directoryHint: .notDirectory)
-        if FileManager.default.fileExists(atPath: placeholderURL.path(percentEncoded: false)) {
+        return FileManager.default.fileExists(atPath: placeholderURL.path(percentEncoded: false))
+    }
+
+    private func triggerDownloadIfEvicted() {
+        if hasEvictedPlaceholder() {
             try? FileManager.default.startDownloadingUbiquitousItem(at: syncFileURL)
         }
     }
@@ -501,16 +871,22 @@ public final class ICloudSettingsSync {
         defaultsObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification,
             object: defaults,
-            queue: .main
+            queue: nil
         ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                self?.handleLocalDefaultsChange()
+            if Thread.isMainThread {
+                MainActor.assumeIsolated {
+                    self?.handleLocalDefaultsChange()
+                }
+            } else {
+                Task { @MainActor [weak self] in
+                    self?.handleLocalDefaultsChange()
+                }
             }
         }
     }
 
     private func handleLocalDefaultsChange() {
-        guard isEnabled, !isApplyingRemote else { return }
+        guard isEnabled, !isApplyingRemote, !isSuppressingLocalObserver else { return }
         scheduleDebouncedPushIfChanged()
     }
 
@@ -533,13 +909,7 @@ public final class ICloudSettingsSync {
     private func pushIfLocalChanged() {
         let current = captureLocalPayload()
         guard current != lastLocalPayload else { return }
-        do {
-            state = .syncing
-            try writeLocalSnapshot(payload: current)
-        } catch {
-            Log.app.error("iCloud Drive auto-push failed: \(error.localizedDescription, privacy: .public)")
-            state = .failed(error.localizedDescription)
-        }
+        reconcile(updateStateOnNoChange: false, logContext: "auto-push")
     }
 
     private func startWatchingFolder() {
@@ -596,25 +966,6 @@ public final class ICloudSettingsSync {
     }
 
     private func handleRemoteFileChange() {
-        triggerDownloadIfEvicted()
-        do {
-            guard let remote = try readRemoteSnapshot() else { return }
-            let local = captureLocalPayload()
-            if remote.payload == local || remote.payload == lastRemotePayload {
-                lastLocalPayload = local
-                lastRemotePayload = remote.payload
-                lastRemoteUpdatedAt = remote.updatedAt
-                lastRemoteDeviceName = remote.deviceName
-                return
-            }
-            if remote.deviceID == deviceID && remote.updatedAt == lastRemoteUpdatedAt {
-                return
-            }
-            if remote.updatedAt >= lastLocalChangeAt {
-                applyRemoteSnapshot(remote)
-            }
-        } catch {
-            Log.app.debug("iCloud Drive remote check skipped: \(error.localizedDescription, privacy: .public)")
-        }
+        reconcile(updateStateOnNoChange: false, logContext: "remote check")
     }
 }

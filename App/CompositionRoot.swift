@@ -843,6 +843,8 @@ final class CompositionRoot {
     }
 
     func prepareForTermination() {
+        iCloudSync.flushPendingLocalChanges()
+        iCloudSync.stop()
         usageTelemetry?.stop()
         clearOnboardingEscapeMonitor()
         onboardingWindow?.preserveProgress()

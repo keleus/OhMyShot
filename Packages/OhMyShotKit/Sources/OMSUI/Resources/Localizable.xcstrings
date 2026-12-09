@@ -8298,6 +8298,40 @@
         }
       }
     },
+    "Check iCloud Again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobar iCloud de nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifier iCloud à nouveau"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud を再確認"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新检查云端"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新檢查雲端"
+          }
+        }
+      }
+    },
     "Checked before it’s used and kept on this Mac; nothing you capture is sent. Remove it any time in Settings › Text." : {
       "localizations" : {
         "es" : {
@@ -8913,6 +8947,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇多合一工具列相對選區的位置與對齊方式，並自訂選區前模式、區域下方按鈕、直接標註工具與原地標記工具列的排序與層級（顯示在工具列、收納到「更多」選單或隱藏）。「拷貝並關閉」會拷貝後直接結束，不顯示快速存取卡片 (⇧⌘C)。隱藏的項目仍保留其按鍵。"
+          }
+        }
+      }
+    },
+    "Choose which settings to use as the initial baseline. Subsequent changes will sync automatically from this baseline." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige qué ajustes usar como punto de partida. Los cambios posteriores se sincronizarán automáticamente a partir de esa base."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez les réglages à utiliser comme base initiale. Les modifications suivantes se synchroniseront automatiquement à partir de cette base."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "初回同期の基準とする設定を選択してください。以降の変更はこの基準から自動的に同期されます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请选择首次同步以哪一端为准。开启后，后续对设置的修改将基于此基准自动同步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請選擇首次同步以哪一端為準。開啟後，後續對設定的修改將以此為基準自動同步。"
           }
         }
       }
@@ -9816,6 +9884,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在拷貝、儲存、釘選、列印、分享或拖出卡片後將其關閉。關閉此選項可讓卡片保持開啟以進行多項操作，或在按一下「拷貝」或「儲存」時按住 Option 鍵。"
+          }
+        }
+      }
+    },
+    "Cloud copy: %@ · %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia en iCloud: %@ · %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copie iCloud : %@ · %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クラウドのコピー：%@ · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "云端配置：%@ · %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "雲端設定：%@ · %@"
           }
         }
       }
@@ -12995,6 +13097,40 @@
         }
       }
     },
+    "Couldn’t enable iCloud Sync. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo activar la sincronización con iCloud. Inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’activer la synchronisation iCloud. Réessayez."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 同期を有効にできませんでした。もう一度お試しください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法开启 iCloud 同步，请重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法開啟 iCloud 同步，請再試一次。"
+          }
+        }
+      }
+    },
     "Couldn’t export the table." : {
       "localizations" : {
         "es" : {
@@ -16103,6 +16239,40 @@
         }
       }
     },
+    "Download the settings stored in iCloud Drive to replace this Mac’s settings, then sync future changes from that baseline." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarga los ajustes de iCloud Drive para reemplazar los de este Mac y sincroniza los cambios futuros a partir de ellos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Télécharge les réglages depuis iCloud Drive pour remplacer ceux de ce Mac, puis synchronise les modifications suivantes à partir de cette base."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive から設定をダウンロードしてこの Mac の設定を置き換え、以降の変更を同期します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 iCloud 云盘下载设置以覆盖本机设置，然后基于此同步后续修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從 iCloud 雲碟下載設定以覆蓋本機設定，然後以此為基準同步後續修改。"
+          }
+        }
+      }
+    },
     "Download “%@”?" : {
       "localizations" : {
         "es" : {
@@ -17233,6 +17403,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "啟用 %@"
+          }
+        }
+      }
+    },
+    "Enable Sync" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar sincronización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer la synchronisation"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同期を有効にする"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启同步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟同步"
+          }
+        }
+      }
+    },
+    "Enable iCloud Sync" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar sincronización con iCloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer la synchronisation iCloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 同期を有効にする"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启 iCloud 同步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 iCloud 同步"
           }
         }
       }
@@ -19471,6 +19709,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在影像中找到"
+          }
+        }
+      }
+    },
+    "Found in iCloud Drive (downloading…)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontrado en iCloud Drive (descargando…)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouvé dans iCloud Drive (téléchargement…)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive で見つかりました（ダウンロード中…）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 iCloud 云盘中发现配置（正在下载…）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在 iCloud 雲碟中發現設定（正在下載…）"
           }
         }
       }
@@ -28247,6 +28519,40 @@
         }
       }
     },
+    "No synced settings file found in iCloud Drive yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay ningún archivo de ajustes sincronizado en iCloud Drive."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun fichier de réglages synchronisé n’existe encore dans iCloud Drive."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive にはまだ同期済みの設定ファイルがありません。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 云盘中暂无已同步的设置文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 雲碟中尚無已同步的設定檔。"
+          }
+        }
+      }
+    },
     "No text found" : {
       "localizations" : {
         "es" : {
@@ -34825,6 +35131,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要取代已編輯的文字嗎？"
+          }
+        }
+      }
+    },
+    "Replace this Mac’s settings with the settings stored in iCloud Drive, then sync future changes from that baseline." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplaza los ajustes de este Mac con los guardados en iCloud Drive y sincroniza los cambios futuros a partir de ellos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplace les réglages de ce Mac par ceux enregistrés dans iCloud Drive, puis synchronise les modifications suivantes à partir de cette base."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive に保存されている設定でこの Mac の設定を置き換え、以降の変更を同期します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用 iCloud 云盘中的设置覆盖本机设置，然后基于此同步后续修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 iCloud 雲碟中的設定覆蓋本機設定，然後以此為基準同步後續修改。"
           }
         }
       }
@@ -45703,6 +46043,40 @@
         }
       }
     },
+    "The iCloud settings file couldn’t be read: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer el archivo de ajustes de iCloud: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire le fichier de réglages iCloud : %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud の設定ファイルを読み込めませんでした：%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取 iCloud 设置文件：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讀取 iCloud 設定檔：%@"
+          }
+        }
+      }
+    },
     "The image being read" : {
       "localizations" : {
         "es" : {
@@ -49448,6 +49822,74 @@
         }
       }
     },
+    "Upload this Mac’s current settings to iCloud Drive (overwriting the cloud copy), then sync future changes from that baseline." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sube los ajustes actuales de este Mac a iCloud Drive (sobrescribiendo la copia en la nube) y sincroniza los cambios futuros a partir de ellos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoie les réglages actuels de ce Mac vers iCloud Drive (en remplaçant la copie dans le nuage), puis synchronise les modifications suivantes à partir de cette base."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac の現在の設定を iCloud Drive にアップロードしてクラウドのコピーを上書きし、以降の変更を同期します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将本机当前设置上传并覆盖 iCloud 云盘中的配置，然后基于此同步后续修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將本機目前設定上傳並覆蓋 iCloud 雲碟中的設定，然後以此為基準同步後續修改。"
+          }
+        }
+      }
+    },
+    "Upload this Mac’s current settings to iCloud Drive as the initial baseline, then sync future changes automatically." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sube los ajustes actuales de este Mac a iCloud Drive como base inicial y sincroniza automáticamente los cambios futuros."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoie les réglages actuels de ce Mac vers iCloud Drive comme base initiale, puis synchronise automatiquement les modifications suivantes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac の現在の設定を初期基準として iCloud Drive にアップロードし、以降の変更を自動的に同期します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将本机当前设置上传到 iCloud 云盘作为初始基准，然后自动同步后续修改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將本機目前設定上傳至 iCloud 雲碟作為初始基準，然後自動同步後續修改。"
+          }
+        }
+      }
+    },
     "Upload to %@" : {
       "localizations" : {
         "es" : {
@@ -49756,6 +50198,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仍要使用"
+          }
+        }
+      }
+    },
+    "Use Local Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar los ajustes locales"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser les réglages locaux"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルの設定を優先"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地为主"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以本機為主"
+          }
+        }
+      }
+    },
+    "Use iCloud Settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar los ajustes de iCloud"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser les réglages iCloud"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud の設定を優先"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "云端为主"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以雲端為主"
           }
         }
       }
