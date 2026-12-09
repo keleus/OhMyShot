@@ -268,13 +268,40 @@ struct CaptureLauncherTests {
         host.sizingOptions = [.preferredContentSize]
         host.view.layoutSubtreeIfNeeded()
         let short = host.preferredContentSize
-        #expect(short.width == 420 && short.height > 0 && short.height < 300)
+        #expect(short.width == CaptureLauncherView.width && short.height > 0 && short.height < 300)
         host.rootView = launcher(40)
         host.view.layoutSubtreeIfNeeded()
-        #expect(host.preferredContentSize == CGSize(width: 420, height: 300))
+        #expect(host.preferredContentSize == CGSize(width: CaptureLauncherView.width, height: 300))
         host.rootView = launcher(2)
         host.view.layoutSubtreeIfNeeded()
         #expect(host.preferredContentSize == short)
+    }
+
+    @Test func compactTilesAdaptToTitleLinesWithoutReservingShortcutSpace() {
+        func height(for tiles: [StatusItemController.Entry]) -> CGSize {
+            let view = CaptureLauncherView(model: model(tiles), perform: { _ in }, showMenu: { _, _ in })
+            let host = NSHostingController(rootView: view)
+            host.sizingOptions = [.preferredContentSize]
+            host.view.layoutSubtreeIfNeeded()
+            return host.preferredContentSize
+        }
+
+        let singleLine = height(for: [
+            .init(title: "Area", systemImage: "rectangle.dashed", shortcut: .captureArea) {},
+            .init(title: "Window", systemImage: "macwindow", shortcut: .captureWindow) {},
+            .init(title: "Full", systemImage: "display", shortcut: .captureFullscreen) {},
+            .init(title: "Scroll", systemImage: "arrow.up.and.down.text.horizontal", shortcut: .scrollingCapture) {},
+        ])
+        let wrappedLine = height(for: [
+            .init(title: "Area", systemImage: "rectangle.dashed", shortcut: .captureArea) {},
+            .init(title: "Capture Fullscreen", systemImage: "display", shortcut: .captureFullscreen) {},
+            .init(title: "Scrolling Capture", systemImage: "arrow.up.and.down.text.horizontal", shortcut: .scrollingCapture) {},
+            .init(title: "Capture Area and Pin", systemImage: "pin", shortcut: .pinArea) {},
+        ])
+
+        #expect(singleLine.width == CaptureLauncherView.width)
+        #expect(wrappedLine.width == CaptureLauncherView.width)
+        #expect(wrappedLine.height > singleLine.height)
     }
 
     @Test func activeStatusEntriesWithShortcutsSurfaceAtTopWithoutDuplication() {

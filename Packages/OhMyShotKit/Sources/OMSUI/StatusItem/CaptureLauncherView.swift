@@ -5,8 +5,7 @@ import OMSDesign
 import SwiftUI
 
 /// The status menu's own entries, laid out for the launcher. One rule throughout: a command that takes a global
-/// shortcut is a tile, its keys a button that changes them in Settings; every other command is a row. Every
-/// route keeps its validation and action.
+/// shortcut is a tile; every other command is a row. Every route keeps its validation and action.
 struct CaptureLauncherModel {
     typealias Entry = StatusItemController.Entry
     let captureEntries: [Entry]
@@ -204,6 +203,8 @@ struct CaptureLauncherView: View {
     typealias Cell = CaptureLauncherModel.Cell
     /// The launcher's coordinate space, origin at its top left: where a row's menu is placed from.
     nonisolated static let space = "CaptureLauncher"
+    /// Compact popover width: wide enough for 4 tiles and 2-column rows without extra horizontal gaps.
+    static let width: CGFloat = 376
 
     let model: CaptureLauncherModel
     var highlight = LauncherHighlight()
@@ -231,7 +232,7 @@ struct CaptureLauncherView: View {
                             row(entry, at: Cell(row: index, column: 0), emphasized: true)
                         }
                     }
-                    Divider().padding(.horizontal, 8).padding(.vertical, 8)
+                    Divider().padding(.horizontal, 4).padding(.vertical, 6)
                 }
                 tiles(capture, firstRow: active.count)
                 if !tools.isEmpty {
@@ -242,12 +243,12 @@ struct CaptureLauncherView: View {
                 section(nil, model.appRows, firstRow: appRow)
             }
             .padding(8)
-            .frame(width: 420)
+            .frame(width: Self.width)
             .fixedSize(horizontal: false, vertical: true)
             ScrollViewReader { proxy in
                 ScrollView(.vertical) { content }
                     .scrollBounceBehavior(.basedOnSize)
-                    .frame(width: 420)
+                    .frame(width: Self.width)
                     .frame(maxHeight: maxHeight)
                     .onChange(of: highlight.fromKeys ? highlight.cell : nil) { _, cell in
                         if let cell { proxy.scrollTo(cell) }
@@ -270,29 +271,29 @@ struct CaptureLauncherView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            Image(nsImage: AppActivation.appIcon).resizable().interpolation(.high).frame(width: 20, height: 20)
+        HStack(spacing: 6) {
+            Image(nsImage: AppActivation.appIcon).resizable().interpolation(.high).frame(width: 18, height: 18)
                 .accessibilityHidden(true)
             Text(verbatim: AppIdentity.displayName).font(.system(size: 13, weight: .semibold))
             Spacer(minLength: 0)
             Button {
                 perform(.init(title: String(localized: "Settings…", bundle: .module), perform: model.openSettings))
             } label: {
-                Image(systemName: "gearshape").font(.system(size: 14)).foregroundStyle(.secondary)
-                    .frame(width: 26, height: 26).contentShape(Rectangle())
+                Image(systemName: "gearshape").font(.system(size: 13)).foregroundStyle(.secondary)
+                    .frame(width: 24, height: 24).contentShape(Rectangle())
             }
             .buttonStyle(LauncherButtonStyle(cornerRadius: 6))
             .help(Text("Settings…", bundle: .module))
             .accessibilityLabel(Text("Settings…", bundle: .module))
             .keyboardShortcut(",", modifiers: .command)
         }
-        .padding(.leading, 6)
-        .padding(.bottom, 8)
+        .padding(.leading, 4)
+        .padding(.bottom, 6)
     }
 
     private func tiles(_ entries: [Entry], firstRow: Int) -> some View {
         let columns = CaptureLauncherModel.tileColumns
-        return Grid(horizontalSpacing: 6, verticalSpacing: 6) {
+        return Grid(horizontalSpacing: 5, verticalSpacing: 5) {
             ForEach(Array(entries.chunked(columns).enumerated()), id: \.offset) { rowIndex, row in
                 GridRow {
                     ForEach(Array(row.enumerated()), id: \.offset) { column, entry in
@@ -311,7 +312,7 @@ struct CaptureLauncherView: View {
 
     private func sectionTitle(_ title: Text) -> some View {
         title.font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-            .padding(.horizontal, 8).padding(.top, 10).padding(.bottom, 6)
+            .padding(.horizontal, 4).padding(.top, 8).padding(.bottom, 4)
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -319,16 +320,16 @@ struct CaptureLauncherView: View {
     @ViewBuilder
     private func section(_ title: Text?, _ entries: [Entry], firstRow: Int) -> some View {
         if !entries.isEmpty {
-            Divider().padding(.horizontal, 8).padding(.top, 8).padding(.bottom, title == nil ? 4 : 6)
+            Divider().padding(.horizontal, 4).padding(.top, 6).padding(.bottom, title == nil ? 4 : 5)
             if let title {
                 title.font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-                    .padding(.horizontal, 8).padding(.bottom, 2)
+                    .padding(.horizontal, 4).padding(.bottom, 2)
                     .accessibilityAddTraits(.isHeader)
             }
             // Eager pairs, not a lazy grid: the popover takes this view's ideal height, which must be exact.
-            VStack(spacing: 0) {
+            VStack(spacing: 1) {
                 ForEach(Array(entries.chunked(CaptureLauncherModel.rowColumns).enumerated()), id: \.offset) { rowIndex, pair in
-                    HStack(alignment: .top, spacing: 4) {
+                    HStack(alignment: .center, spacing: 4) {
                         ForEach(Array(pair.enumerated()), id: \.offset) { column, entry in
                             row(entry, at: Cell(row: firstRow + rowIndex, column: column)).frame(maxWidth: .infinity)
                         }
@@ -340,8 +341,8 @@ struct CaptureLauncherView: View {
     }
 }
 
-/// A tile for a primary capture or tool command: its symbol, name, and a subtle read-only shortcut hint when one is
-/// assigned. Unassigned commands stay clean without a "Set Shortcut" prompt.
+/// A compact tile for a primary capture or tool command: its symbol and name only (shortcuts stay out of the tile
+/// layout to keep the popover tight, and remain available via hover tooltip and VoiceOver).
 private struct LauncherTile: View {
     let entry: StatusItemController.Entry
     let isHighlighted: Bool
@@ -355,32 +356,24 @@ private struct LauncherTile: View {
         let isEnabled = entry.isEnabled?() != false
         let keys = entry.shortcut.flatMap { HotkeyCenter.displayKeys(for: $0.name) }
         Button { perform(entry) } label: {
-            VStack(spacing: 3) {
+            VStack(spacing: 4) {
                 Image(systemName: entry.currentSystemImage?() ?? entry.systemImage ?? "viewfinder")
-                    .font(.system(size: 18))
-                    .frame(height: 22)
+                    .font(.system(size: 17))
+                    .frame(height: 20)
                 // A long name in another language is drawn a little smaller before it is cut short.
                 Text(verbatim: title)
                     .font(.system(size: 11, weight: .medium))
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .minimumScaleFactor(0.85)
-                    .frame(height: 26, alignment: .top)
-                Text(verbatim: keys ?? "")
-                    .font(.system(size: 10, weight: .regular))
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .frame(height: 12)
-                    .accessibilityHidden(keys == nil)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, 4)
-            .padding(.top, 9)
-            .padding(.bottom, 7)
-            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(LauncherButtonStyle(cornerRadius: 10, filled: true, highlighted: isHighlighted, ringed: isRinged))
+        .buttonStyle(LauncherButtonStyle(cornerRadius: 8, filled: true, highlighted: isHighlighted, ringed: isRinged))
         .disabled(!isEnabled)
         .help(keys.map { "\(title) (\($0))" } ?? title)
         .accessibilityLabel(Text(verbatim: title))
@@ -432,11 +425,11 @@ private struct LauncherRow: View {
         let title = entry.currentTitle?() ?? entry.title
         let isEnabled = entry.isEnabled?() != false
         Button(action: press) {
-            HStack(spacing: 7) {
+            HStack(spacing: 6) {
                 if let symbol = entry.currentSystemImage?() ?? entry.systemImage {
-                    Image(systemName: symbol).font(.system(size: 13))
+                    Image(systemName: symbol).font(.system(size: 12.5))
                         .foregroundStyle(emphasized ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.secondary))
-                        .frame(width: 18)
+                        .frame(width: 16)
                 }
                 // A long name in another language takes a second line; a command is never cut short.
                 Text(verbatim: title).font(.system(size: 12)).lineLimit(2)
@@ -448,9 +441,9 @@ private struct LauncherRow: View {
                     Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 7)
-            .padding(.vertical, 5)
-            .frame(minHeight: 26)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .frame(minHeight: 24)
             .contentShape(Rectangle())
         }
         .buttonStyle(LauncherButtonStyle(cornerRadius: 6, filled: emphasized, highlighted: isHighlighted, ringed: isRinged))
