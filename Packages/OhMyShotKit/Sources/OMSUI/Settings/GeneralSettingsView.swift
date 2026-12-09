@@ -12,6 +12,8 @@ struct GeneralSettingsView: View {
     let retention: RetentionSelection
     /// The updater's state, in builds that look for updates.
     let updates: UpdateStatus?
+    /// iCloud Drive settings sync controller, when available.
+    var iCloudSync: ICloudSettingsSync? = nil
     /// Additional cleanup (such as resetting the automatic screenshot background preset) after `resetToDefaults()`.
     var onReset: (() -> Void)? = nil
     /// The menu bar launcher's tiles, for Customize Tiles…; nil leaves the button out.
@@ -148,6 +150,12 @@ struct GeneralSettingsView: View {
                 }
             }
 
+            if let iCloudSync {
+                SettingsDivider()
+
+                ICloudSyncRow(sync: iCloudSync)
+            }
+
             SettingsDivider()
 
             SettingsRow(String(localized: "Usage Data", bundle: .module), help: [
@@ -252,6 +260,107 @@ struct SaveFolderRow: View {
         panel.prompt = String(localized: "Choose", bundle: .module)
         if panel.runModal() == .OK, let url = panel.url {
             settings.exportDirectory = url
+        }
+    }
+}
+
+/// Settings › General › iCloud Sync: syncs portable settings and shortcuts through iCloud Drive.
+private struct ICloudSyncRow: View {
+    @Bindable var sync: ICloudSettingsSync
+
+    var body: some View {
+        SettingsRow(String(localized: "iCloud Sync", bundle: .module), help: [
+            HelpTopic(
+                String(localized: "Sync settings via iCloud Drive", bundle: .module),
+                Text("Keeps your preferences, toolbar layouts, and shortcuts in sync across Macs using a file in iCloud Drive. Machine-specific paths, audio/camera devices, and upload credentials stay on this Mac.", bundle: .module)
+            ),
+        ]) {
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle(isOn: Binding(
+                    get: { sync.isEnabled },
+                    set: { sync.setEnabled($0) }
+                )) {
+                    Text("Sync settings via iCloud Drive", bundle: .module)
+                }
+                .disabled(!sync.isAvailable && !sync.isEnabled)
+
+                if !sync.isAvailable {
+                    SettingsWarning(Text("iCloud Drive isn’t available on this Mac. Sign in to iCloud Drive in System Settings to sync.", bundle: .module))
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if sync.isEnabled {
+                    HStack(spacing: 8) {
+                        statusText
+                            .font(.callout)
+                            .foregroundStyle(isErrorState ? .red : .secondary)
+                        Spacer(minLength: 8)
+                        Button {
+                            sync.syncNow()
+                        } label: {
+                            Text("Sync Now", bundle: .module)
+                        }
+                        .controlSize(.small)
+                        .disabled(sync.state == .syncing)
+
+                        Menu {
+                            Button {
+                                sync.pushToCloud()
+                            } label: {
+                                Text("Push Local Settings to iCloud", bundle: .module)
+                            }
+                            Button {
+                                sync.pullFromCloud()
+                            } label: {
+                                Text("Pull Settings from iCloud", bundle: .module)
+                            }
+                            Divider()
+                            Button {
+                                revealSyncFile()
+                            } label: {
+                                Text("Show in Finder", bundle: .module)
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                        }
+                        .menuStyle(.borderlessButton)
+                        .fixedSize()
+                    }
+                }
+            }
+        }
+        .onAppear {
+            sync.refreshAvailability()
+        }
+    }
+
+    private var isErrorState: Bool {
+        if case .failed = sync.state { return true }
+        return false
+    }
+
+    @ViewBuilder
+    private var statusText: some View {
+        switch sync.state {
+        case .idle:
+            Text("Ready to sync", bundle: .module)
+        case .syncing:
+            Text("Syncing…", bundle: .module)
+        case .synced(let date):
+            Text("Last synced \(date, format: .relative(presentation: .named))", bundle: .module)
+        case .unavailable:
+            Text("iCloud Drive unavailable", bundle: .module)
+        case .failed(let message):
+            Text(message)
+                .lineLimit(2)
+        }
+    }
+
+    private func revealSyncFile() {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: sync.syncFileURL.path(percentEncoded: false)) {
+            NSWorkspace.shared.activateFileViewerSelecting([sync.syncFileURL])
+        } else {
+            try? fm.createDirectory(at: sync.syncFolderURL, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(sync.syncFolderURL)
         }
     }
 }

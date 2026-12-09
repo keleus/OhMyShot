@@ -24,6 +24,18 @@ public final class CustomCaptureShortcutStore {
             .flatMap { try? JSONDecoder().decode([CustomCaptureShortcut].self, from: $0) } ?? []
     }
 
+    /// Replaces the in-memory and persisted custom shortcuts list (used when applying a synced snapshot).
+    public func replaceAll(_ updated: [CustomCaptureShortcut]) {
+        shortcuts = updated
+        persist()
+    }
+
+    /// Re-reads the persisted list from `defaults`.
+    public func reloadFromDefaults() {
+        shortcuts = defaults.data(forKey: Key.shortcuts)
+            .flatMap { try? JSONDecoder().decode([CustomCaptureShortcut].self, from: $0) } ?? []
+    }
+
     public func shortcut(id: UUID) -> CustomCaptureShortcut? {
         shortcuts.first { $0.id == id }
     }

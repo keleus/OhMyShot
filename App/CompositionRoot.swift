@@ -18,6 +18,28 @@ final class CompositionRoot {
     private let onboardingProgress = OnboardingProgress()
     let settings = SettingsStore()
     let customShortcuts = CustomCaptureShortcutStore()
+    /// Syncs portable settings and shortcuts across Macs through iCloud Drive.
+    lazy var iCloudSync: ICloudSettingsSync = {
+        #if DEBUG
+        let fileName = "settings-dev.json"
+        #else
+        let fileName = "settings.json"
+        #endif
+        let sync = ICloudSettingsSync(settings: settings, customShortcuts: customShortcuts, fileName: fileName)
+        sync.exportShortcuts = { [weak self] in
+            guard let self else { return .init() }
+            return self.hotkeys.exportSyncedShortcuts(customShortcuts: self.customShortcuts.shortcuts)
+        }
+        sync.importShortcuts = { [weak self] synced in
+            guard let self else { return }
+            self.hotkeys.applySyncedShortcuts(synced, customShortcuts: self.customShortcuts.shortcuts)
+        }
+        sync.onAfterRemoteApply = { [weak self] in
+            guard let self else { return }
+            self.hotkeys.syncCustomShortcuts(self.customShortcuts.shortcuts.map(\.id))
+        }
+        return sync
+    }()
     /// Resolved overrides belong to the capture, not the card showing it.
     var captureOutputProfiles: [UUID: ScreenshotFiles.OutputProfile] = [:]
     var originatingPins: [UUID: UUID] = [:]
@@ -366,6 +388,7 @@ final class CompositionRoot {
         automation?.runPreset = { [weak self] in self?.runAutomationPreset($0) }
 
         startHotkeys()
+        startICloudSettingsSync()
 
         let settings = settings
         observeOverlaySettings(settings)
@@ -1198,6 +1221,21 @@ final class CompositionRoot {
         })
     }
 
+    /// Starts iCloud Drive settings synchronization and refreshes on activation and double-tap shortcut edits.
+    private func startICloudSettingsSync() {
+        iCloudSync.start()
+        observations.append(Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: NSApplication.didBecomeActiveNotification) {
+                self?.iCloudSync.syncNow()
+            }
+        })
+        observations.append(Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: .modifierDoubleTapShortcutsDidChange) {
+                self?.iCloudSync.notifyLocalChange()
+            }
+        })
+    }
+
     /// Schedules the updater's daily look while Settings › General says so; runs once now.
     private func observeUpdateSetting() {
         observations.append(Task { [weak self, settings] in
@@ -1242,6 +1280,7 @@ final class CompositionRoot {
             modelPacks: readerPacks.center,
             cloudModels: shownCloudModels,
             updates: updates?.status,
+            iCloudSync: iCloudSync,
             acknowledgments: Bundle.main.url(forResource: "Acknowledgments", withExtension: "md"),
             launcherTiles: { [weak self] in self?.statusItem?.launcherTileChoices() ?? .none },
             allInOneToolbar: {

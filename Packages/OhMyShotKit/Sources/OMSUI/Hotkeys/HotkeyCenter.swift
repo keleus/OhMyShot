@@ -364,6 +364,49 @@ public final class HotkeyCenter {
         CaptureShortcut.allCases.map(\.name) + customShortcuts.map(\.keyboardShortcutName)
     }
 
+    /// Exports all built-in and custom shortcut assignments (regular key combinations and modifier double-taps) for
+    /// cross-Mac settings synchronization.
+    public func exportSyncedShortcuts(customShortcuts: [CustomCaptureShortcut]) -> ICloudSettingsSync.SyncedShortcuts {
+        let encoder = JSONEncoder()
+        var keys: [String: Data] = [:]
+        var doubleTaps: [String: String] = [:]
+        for name in Self.allShortcutNames(customShortcuts: customShortcuts) {
+            if let shortcut = KeyboardShortcuts.getShortcut(for: name),
+               let encoded = try? encoder.encode(shortcut) {
+                keys[name.rawValue] = encoded
+            }
+            if let tap = Self.doubleTap(for: name, in: defaults) {
+                doubleTaps[name.rawValue] = tap.rawValue
+            }
+        }
+        return ICloudSettingsSync.SyncedShortcuts(keys: keys, doubleTaps: doubleTaps)
+    }
+
+    /// Applies synced shortcut assignments live, re-registering Carbon hot keys and double-tap monitoring without
+    /// requiring a restart.
+    public func applySyncedShortcuts(
+        _ synced: ICloudSettingsSync.SyncedShortcuts,
+        customShortcuts: [CustomCaptureShortcut]
+    ) {
+        let decoder = JSONDecoder()
+        var doubleTapsChanged = false
+        for name in Self.allShortcutNames(customShortcuts: customShortcuts) {
+            let keyData = synced.keys[name.rawValue]
+            let decodedShortcut = keyData.flatMap { try? decoder.decode(KeyboardShortcuts.Shortcut.self, from: $0) }
+            if KeyboardShortcuts.getShortcut(for: name) != decodedShortcut {
+                KeyboardShortcuts.setShortcut(decodedShortcut, for: name)
+            }
+            let decodedTap = synced.doubleTaps[name.rawValue].flatMap(ModifierDoubleTap.init(rawValue:))
+            if Self.writeDoubleTap(decodedTap, for: name, in: defaults, notify: false) {
+                doubleTapsChanged = true
+            }
+        }
+        if doubleTapsChanged {
+            NotificationCenter.default.post(name: .modifierDoubleTapShortcutsDidChange, object: nil)
+        }
+        updateDoubleTapMonitorState()
+    }
+
     /// Unregisters and clears any persisted key or double-tap binding for a removed custom capture shortcut.
     public static func removeCustomShortcutKeys(
         for id: UUID,

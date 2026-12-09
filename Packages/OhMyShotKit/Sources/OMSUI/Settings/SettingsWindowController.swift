@@ -70,6 +70,8 @@ public struct SettingsDependencies {
     public let cloudModels: CloudModelStore?
     /// The updater, which only the General tab shows, and only in builds that look for updates.
     public let updates: UpdateStatus?
+    /// iCloud Drive settings synchronization, shown in General when configured.
+    public let iCloudSync: ICloudSettingsSync?
     /// The notices of OhMyShot and of the software it is built with (App/Acknowledgments.md), which About shows.
     public let acknowledgments: URL?
     /// The menu bar launcher's tiles, for Settings › General › Menu bar › Customize Tiles…; nil leaves the button out.
@@ -151,6 +153,7 @@ public struct SettingsDependencies {
         modelPacks: ModelPackCenter? = nil,
         cloudModels: CloudModelStore? = nil,
         updates: UpdateStatus? = nil,
+        iCloudSync: ICloudSettingsSync? = nil,
         acknowledgments: URL? = nil,
         launcherTiles: (() -> LauncherTileChoices)? = nil,
         allInOneToolbar: (() -> AllInOneToolbarChoices)? = nil
@@ -170,6 +173,7 @@ public struct SettingsDependencies {
         self.modelPacks = modelPacks
         self.cloudModels = cloudModels
         self.updates = updates
+        self.iCloudSync = iCloudSync
         self.acknowledgments = acknowledgments
         self.launcherTiles = launcherTiles
         self.allInOneToolbar = allInOneToolbar
@@ -315,6 +319,9 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
         if dependencies.updates == nil {
             hidden.insert(String(localized: "Updates", bundle: .module))
         }
+        if dependencies.iCloudSync == nil {
+            hidden.insert(String(localized: "iCloud Sync", bundle: .module))
+        }
         if dependencies.uploadRecords.records.isEmpty {
             hidden.insert(String(localized: "Recent uploads", bundle: .module))
         }
@@ -367,6 +374,7 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
                 showOnboarding: dependencies.showOnboarding,
                 retention: retention,
                 updates: dependencies.updates,
+                iCloudSync: dependencies.iCloudSync,
                 onReset: { dependencies.backgrounds.setAutomatic(nil) },
                 launcherTiles: dependencies.launcherTiles
             ))

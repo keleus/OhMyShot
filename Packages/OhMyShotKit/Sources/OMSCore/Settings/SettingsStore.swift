@@ -1047,7 +1047,12 @@ public final class SettingsStore {
         for key in Key.allCases where !kept.contains(key) {
             defaults.removeObject(forKey: key)
         }
-        // Read back as a launch reads them; each value is set here so whatever observes it hears the change.
+        reloadFromDefaults()
+    }
+
+    /// Re-reads every setting from `defaults` and assigns each property so observers (SwiftUI panes, controllers) hear
+    /// changes made underneath them—for example after `resetToDefaults()` or applying an iCloud Drive sync snapshot.
+    public func reloadFromDefaults() {
         let fresh = SettingsStore(defaults: defaults)
         showMenuBarIcon = fresh.showMenuBarIcon
         launcherTiles = fresh.launcherTiles
@@ -1055,6 +1060,7 @@ public final class SettingsStore {
         sendsUsageData = fresh.sendsUsageData
         checksForUpdates = fresh.checksForUpdates
         automationEnabled = fresh.automationEnabled
+        approvedAutomationCallers = fresh.approvedAutomationCallers
         copyAfterCapture = fresh.copyAfterCapture
         uploadAfterCapture = fresh.uploadAfterCapture
         copyLinkAfterUpload = fresh.copyLinkAfterUpload
@@ -1158,6 +1164,25 @@ public final class SettingsStore {
         quickAccessUndoTime = fresh.quickAccessUndoTime
         quickAccessButtons = fresh.quickAccessButtons
     }
+
+    /// Preference keys that are portable across Macs and included in iCloud Drive sync.
+    /// Machine-specific paths, hardware device IDs, transient capture states, security approvals, and counters stay local.
+    public static let syncableKeys: [String] = {
+        let localOnly: Set<Key> = [
+            .exportDirectory,
+            .recordingMicrophoneID,
+            .recordingCameraID,
+            .allInOneArea,
+            .lastCaptureMethod,
+            .nextFileNumber,
+            .hidesDesktopIcons,
+            .approvedAutomationCallers,
+            .sendsUsageData,
+            .checksForUpdates,
+            .disabledModelPacks,
+        ]
+        return Key.allCases.filter { !localOnly.contains($0) }.map(\.rawValue)
+    }()
 
     /// A recording's choice: its own once it has one, else the choice for screenshots as it stands now, kept from then
     /// on. It is not registered as a default, since a default would stand in for the screenshots' value.

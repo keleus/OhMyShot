@@ -368,6 +368,6 @@ final class ModifierDoubleTapMonitor {
     }
 }
 
-extension Notification.Name {
+public extension Notification.Name {
     static let modifierDoubleTapShortcutsDidChange = Self("OMSModifierDoubleTapShortcutsDidChange")
 }

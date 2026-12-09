@@ -8,6 +8,11 @@
 #   Scripts/package-local.sh --install --launch    build, sign, install into /Applications, and launch
 #   Scripts/package-local.sh --dmg                 also package a local DMG in build/local/
 #   Scripts/package-local.sh --zip                 also package a local ZIP in build/local/
+#   Scripts/package-local.sh --publish-release     package DMG and publish a GitHub Release via gh
+#   Scripts/package-local.sh --tag "<tag>"         GitHub Release tag (default: v<version>-<shortsha>)
+#   Scripts/package-local.sh --title "<title>"     GitHub Release title (default: OhMyShot <tag>)
+#   Scripts/package-local.sh --notes "<text>"      GitHub Release notes (default: generated install notes)
+#   Scripts/package-local.sh --draft               publish GitHub Release as draft
 #   Scripts/package-local.sh --identity "<name>"   override signing identity (or set SIGN_IDENTITY)
 #   Scripts/package-local.sh --team "<id>"         set Apple Team ID (enables Hardened Runtime unless overridden)
 #   Scripts/package-local.sh --config Debug        build Debug instead of Release
@@ -20,6 +25,7 @@
 #   ENABLE_HARDENED_RUNTIME  YES or NO (defaults to NO when SIGN_TEAM is empty, YES otherwise)
 #   SIGNING_KEYCHAIN         Optional keychain path to search for the signing identity
 #   INSTALL_DIR              Install destination directory for --install (default: /Applications)
+#   GITHUB_REPO              Optional owner/repo for --publish-release (defaults to current git remote)
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -29,7 +35,7 @@ fail() {
 }
 
 usage() {
-  sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,28p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 read_local_xcconfig() {
@@ -68,6 +74,12 @@ DO_INSTALL=0
 DO_LAUNCH=0
 DO_DMG=0
 DO_ZIP=0
+DO_PUBLISH=0
+RELEASE_TAG=""
+RELEASE_TITLE=""
+RELEASE_NOTES=""
+RELEASE_DRAFT=0
+GITHUB_REPO=${GITHUB_REPO:-}
 WRITE_CONFIG=0
 
 while [ $# -gt 0 ]; do
@@ -101,6 +113,30 @@ while [ $# -gt 0 ]; do
       ;;
     --zip)
       DO_ZIP=1
+      shift
+      ;;
+    --publish-release)
+      DO_PUBLISH=1
+      DO_DMG=1
+      shift
+      ;;
+    --tag)
+      [ $# -ge 2 ] || fail "--tag requires a value"
+      RELEASE_TAG=$2
+      shift 2
+      ;;
+    --title)
+      [ $# -ge 2 ] || fail "--title requires a value"
+      RELEASE_TITLE=$2
+      shift 2
+      ;;
+    --notes)
+      [ $# -ge 2 ] || fail "--notes requires a value"
+      RELEASE_NOTES=$2
+      shift 2
+      ;;
+    --draft)
+      RELEASE_DRAFT=1
       shift
       ;;
     --write-config)
@@ -266,6 +302,36 @@ fi
 if [ "$DO_DMG" = 1 ]; then
   DMG_PATH="$OUT_DIR/$NAME-$VERSION-local.dmg"
   Scripts/make-dmg.sh "$APP" "$DMG_PATH"
+fi
+
+if [ "$DO_PUBLISH" = 1 ]; then
+  command -v gh >/dev/null 2>&1 || fail "gh CLI not found; install with: brew install gh"
+  SHORT_SHA=$(git rev-parse --short HEAD 2>/dev/null || date +%Y%m%d%H%M)
+  TAG=${RELEASE_TAG:-v$VERSION-$SHORT_SHA}
+  TITLE=${RELEASE_TITLE:-$NAME $TAG}
+  if [ -z "$RELEASE_NOTES" ]; then
+    RELEASE_NOTES="Signed with fixed local certificate \`$SIGN_IDENTITY\` (upstream auto-updates disabled).
+
+### Install
+1. Download \`$(basename "$DMG_PATH")\` and drag \`$NAME.app\` to \`/Applications\`.
+2. If macOS Gatekeeper blocks a browser-downloaded build, clear quarantine once:
+\`\`\`sh
+xattr -cr \"/Applications/$NAME.app\"
+\`\`\`"
+  fi
+  set -- release create "$TAG" "$DMG_PATH"
+  if [ "$DO_ZIP" = 1 ] && [ -f "$ZIP_PATH" ]; then
+    set -- "$@" "$ZIP_PATH"
+  fi
+  if [ -n "$GITHUB_REPO" ]; then
+    set -- "$@" --repo "$GITHUB_REPO"
+  fi
+  if [ "$RELEASE_DRAFT" = 1 ]; then
+    set -- "$@" --draft
+  fi
+  set -- "$@" --title "$TITLE" --notes "$RELEASE_NOTES"
+  echo "Publishing GitHub Release $TAG..."
+  gh "$@"
 fi
 
 TARGET_APP="$APP"

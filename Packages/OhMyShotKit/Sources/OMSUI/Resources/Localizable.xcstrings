@@ -23542,6 +23542,22 @@
         }
       }
     },
+    "Keeps your preferences, toolbar layouts, and shortcuts in sync across Macs using a file in iCloud Drive. Machine-specific paths, audio/camera devices, and upload credentials stay on this Mac." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 iCloud 云盘中的配置文件，在多台 Mac 之间同步偏好设置、工具栏布局和快捷键。本机保存路径、麦克风/摄像头设备以及上传凭据仅保留在当前 Mac 上。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過 iCloud 雲碟中的設定檔，在多台 Mac 之間同步偏好設定、工具列佈局和快捷鍵。本機儲存路徑、麥克風/相機裝置以及上傳憑證僅保留在目前 Mac 上。"
+          }
+        }
+      }
+    },
     "Keyboard Reference" : {
       "comment" : "A link at the foot of Settings › Shortcuts to the document listing every key OhMyShot answers (the capture overlay, the editor, Quick Access, pins, History).",
       "localizations" : {
@@ -23982,6 +23998,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上次檢查：%@"
+          }
+        }
+      }
+    },
+    "Last synced %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次同步：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上次同步：%@"
           }
         }
       }
@@ -31942,6 +31974,38 @@
         }
       }
     },
+    "Pull Settings from iCloud" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从 iCloud 拉取设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從 iCloud 拉取設定"
+          }
+        }
+      }
+    },
+    "Push Local Settings to iCloud" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将本机设置上传到 iCloud"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將本機設定上傳至 iCloud"
+          }
+        }
+      }
+    },
     "Put the table back as it was read (⌘Z undoes it)" : {
       "localizations" : {
         "es" : {
@@ -33122,6 +33186,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在這台 Mac 讀不好的地方（手寫、密集的表格、複雜的版面），用你有帳號的模型讀取圖片，例如 Claude、GPT 或通義千問，也可以是這台 Mac 上用 Ollama 執行的模型。圖片會直接從這台 Mac 傳送到該服務，服務可能會為此收費：在「辨識出的文字」視窗中按「用…讀取」時傳送，或在下方開啟自動讀取的地方自動傳送。密鑰保留在鑰匙圈中。"
+          }
+        }
+      }
+    },
+    "Ready to sync" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "准备就绪"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "準備就緒"
           }
         }
       }
@@ -37770,6 +37850,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隱藏選單列, 隱藏 Dock, 乾淨桌面, 狀態列, 工作列"
+          }
+        }
+      }
+    },
+    "SEARCH_KEYWORDS_ICLOUD_SYNC" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "icloud, icloud 云盘, 云同步, 备份, 偏好设置同步, 多设备"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "icloud, icloud 雲碟, 雲端同步, 備份, 偏好設定同步, 多裝置"
           }
         }
       }
@@ -44697,6 +44793,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要切換到 %@ 嗎？"
+          }
+        }
+      }
+    },
+    "Sync Now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即同步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即同步"
+          }
+        }
+      }
+    },
+    "Sync settings via iCloud Drive" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 iCloud 云盘同步设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過 iCloud 雲碟同步設定"
+          }
+        }
+      }
+    },
+    "Syncing…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在同步…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在同步…"
           }
         }
       }
@@ -51931,6 +52075,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "縮放至適當大小（⌘0）"
+          }
+        }
+      }
+    },
+    "iCloud Drive isn’t available on this Mac. Sign in to iCloud Drive in System Settings to sync." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Mac 未启用 iCloud 云盘。请在“系统设置”中登录并开启 iCloud 云盘以进行同步。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Mac 未啟用 iCloud 雲碟。請在「系統設定」中登入並開啟 iCloud 雲碟以進行同步。"
+          }
+        }
+      }
+    },
+    "iCloud Drive unavailable" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 云盘不可用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 雲碟無法使用"
+          }
+        }
+      }
+    },
+    "iCloud Sync" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 同步"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud 同步"
           }
         }
       }
