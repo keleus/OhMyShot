@@ -42,6 +42,7 @@ struct ShortcutListTests {
 
     private static let newShortcuts: [CaptureShortcut] = [
         .captureAreaAndCopy, .captureAreaAndSave, .captureAreaAndAnnotate, .annotateLatestCapture, .openFromClipboard, .captureFormula,
+        .captureTextInWindow, .liveTranslate,
         .pinFromClipboard, .recognizeClipboard, .togglePins, .restoreRecentlyClosed, .toggleDesktopIcons,
         .pauseRecording, .toggleRecordingMicrophone, .screenGuides,
     ]
@@ -111,7 +112,7 @@ struct ShortcutListTests {
         #expect(kept.contains(.captureFormula))
         // Beside Capture Text, in the text group.
         let textGroup = ShortcutsSettingsView.groups(hasDestination: true, hasFormulaPack: true, hasKey: Self.noKey).first { $0.contains(.captureText) }
-        #expect(textGroup == [.captureText, .captureTextJoined, .captureFormula, .translateArea])
+        #expect(textGroup == [.captureText, .captureTextJoined, .captureTextInWindow, .captureFormula, .translateArea, .liveTranslate])
     }
 
     @Test func thePinShortcutsSitWithTheToolsAndRestoreWithTheHistory() throws {

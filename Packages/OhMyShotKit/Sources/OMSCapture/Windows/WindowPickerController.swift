@@ -66,7 +66,7 @@ final class WindowPickerController: NSWindowController, NSWindowDelegate, NSSear
         self.load = load
         self.preview = preview
         choices = recording
-        recordingBar = recording.map { RecordingBar(choices: $0, recordsWindow: true, compact: true) }
+        recordingBar = recording.map { RecordingBar(choices: $0, recordsWindow: true, showsResolution: true, compact: true) }
         back = NSButton(title: offersBack ? String(localized: "Back", bundle: .module) : String(localized: "Cancel", bundle: .module), target: nil, action: nil)
         // The title sits on the content's own background: no separate title bar band above the preview.
         let panel = WindowPickerPanel(
@@ -325,6 +325,12 @@ final class WindowPickerController: NSWindowController, NSWindowDelegate, NSSear
         bar.onCameraStyle = { [weak self] style in
             self?.change { $0.cameraStyle = style }
         }
+        bar.onResolution = { [weak self] resolution in
+            self?.change { $0.resolution = resolution }
+        }
+        bar.onTargetSize = { [weak self] mb, stops in
+            self?.change { $0.targetSizeMB = RecordingSizeTarget.clampedMB(mb); $0.stopsAtTargetSize = stops }
+        }
         bar.onCameraCommand = { [weak self] command in
             self?.onCameraCommand?(command)
         }
@@ -445,7 +451,14 @@ final class WindowPickerController: NSWindowController, NSWindowDelegate, NSSear
             showStatus(message, busy: isLoading, canRetry: model.query.isEmpty)
             return Task {}
         }
-        if let choices { onRecordingChange?(selected.target, choices) }
+        if let choices {
+            let scale = selected.target.display(in: layout)?.pixelsPerPoint ?? 2
+            let width = Int((selected.target.frame.width * scale).rounded())
+            let height = Int((selected.target.frame.height * scale).rounded())
+            let pixelSize = CGSize(width: max(2, width - width % 2), height: max(2, height - height % 2))
+            recordingBar?.update(choices, showsResolution: true, sourcePixelSize: pixelSize)
+            onRecordingChange?(selected.target, choices)
+        }
         showStatus(String(localized: "Loading preview…", bundle: .module), busy: true)
         appButtons[selected.processID]?.scrollToVisible(appButtons[selected.processID]?.bounds ?? .zero)
         let target = selected.target

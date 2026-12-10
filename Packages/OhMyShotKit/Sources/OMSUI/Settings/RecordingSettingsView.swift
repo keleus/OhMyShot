@@ -9,7 +9,41 @@ struct RecordingSettingsView: View {
     let destinations: UploadDestinationStore
     var permissions: PermissionCenter? = nil
     @State private var permissionTick = 0
+    @State private var customSizeText = ""
+    @State private var isEditingCustomSize = false
     private var hasDestination: Bool { destinations.defaultDestination != nil }
+
+    private var targetSizeSelection: Binding<Int> {
+        Binding(
+            get: {
+                if isEditingCustomSize { return -1 }
+                let value = settings.recordingTargetSizeMB
+                return RecordingSizeTarget.presetsMB.contains(value) ? value : -1
+            },
+            set: { chosen in
+                if chosen == -1 {
+                    isEditingCustomSize = true
+                    let current = settings.recordingTargetSizeMB > 0 ? settings.recordingTargetSizeMB : 15
+                    customSizeText = "\(current)"
+                    settings.recordingTargetSizeMB = current
+                } else {
+                    isEditingCustomSize = false
+                    settings.recordingTargetSizeMB = chosen
+                }
+            }
+        )
+    }
+
+    private func commitCustomSize() {
+        let digits = customSizeText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let parsed = Int(digits), parsed > 0 {
+            let clamped = RecordingSizeTarget.clampedMB(parsed)
+            settings.recordingTargetSizeMB = clamped
+            customSizeText = "\(clamped)"
+        } else if settings.recordingTargetSizeMB > 0 {
+            customSizeText = "\(settings.recordingTargetSizeMB)"
+        }
+    }
 
     private var hasInputMonitoring: Bool {
         _ = permissionTick
@@ -126,7 +160,9 @@ struct RecordingSettingsView: View {
 
             SettingsRow(String(localized: "Frame rate", bundle: .module), help: [
                 HelpTopic(String(localized: "Frame rate", bundle: .module), Text("Low Power Mode records at 30.", bundle: .module)),
-                HelpTopic(String(localized: "Video format", bundle: .module), Text("Recordings are MP4 files at the screen’s own resolution. H.264 plays everywhere; recordings wider or taller than 4096 pixels use HEVC, which H.264 can’t encode in hardware. HEVC makes smaller files, but some players, browsers, and upload forms can’t play it.", bundle: .module)),
+                HelpTopic(String(localized: "Resolution", bundle: .module), Text("Caps the pixel size of window and full-screen recordings without ever upscaling. You can also change this on the recording bar before starting.", bundle: .module)),
+                HelpTopic(String(localized: "Target file size", bundle: .module), Text("Tracks the live file size while recording and reports whether the finished recording met your target size. Turn on automatic stop to end the recording before exceeding the limit.", bundle: .module)),
+                HelpTopic(String(localized: "Video format", bundle: .module), Text("Recordings are MP4 files. H.264 plays everywhere; recordings wider or taller than 4096 pixels use HEVC, which H.264 can’t encode in hardware. HEVC makes smaller files, but some players, browsers, and upload forms can’t play it.", bundle: .module)),
                 HelpTopic(String(localized: "GIF", bundle: .module), Text("Choose GIF on the recording bar to keep a recording as an animated GIF, which shows wherever pictures do. GIFs have no sound and are made as large as things were on screen, at most 1920 pixels on their longer side. More frames move more smoothly and make larger files.", bundle: .module)),
             ]) {
                 Picker(selection: $settings.recordingFrameRate) {
@@ -138,6 +174,59 @@ struct RecordingSettingsView: View {
                 }
                 .labelsHidden()
                 .fixedSize()
+            }
+            SettingsRow(String(localized: "Resolution", bundle: .module)) {
+                Picker(selection: $settings.recordingResolution) {
+                    Text("Original", bundle: .module).tag(RecordingResolution.native)
+                    Text("4K (2160p)", bundle: .module).tag(RecordingResolution.p2160)
+                    Text("1440p", bundle: .module).tag(RecordingResolution.p1440)
+                    Text("1080p", bundle: .module).tag(RecordingResolution.p1080)
+                    Text("720p", bundle: .module).tag(RecordingResolution.p720)
+                } label: {
+                    Text("Resolution", bundle: .module)
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            SettingsRow(String(localized: "Target file size", bundle: .module)) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Picker(selection: targetSizeSelection) {
+                            Text("Off", bundle: .module).tag(0)
+                            ForEach(RecordingSizeTarget.presetsMB.filter { $0 > 0 }, id: \.self) { megabytes in
+                                Text(RecordingSizeTarget.formatTargetMB(megabytes)).tag(megabytes)
+                            }
+                            Text("Custom…", bundle: .module).tag(-1)
+                        } label: {
+                            Text("Target file size", bundle: .module)
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+
+                        if targetSizeSelection.wrappedValue == -1 {
+                            TextField(text: $customSizeText) {
+                                Text("Custom target file size", bundle: .module)
+                            }
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                            .frame(width: 68)
+                                .onSubmit { commitCustomSize() }
+                                .onChange(of: customSizeText) { _, newValue in
+                                    if let parsed = Int(newValue.trimmingCharacters(in: .whitespaces)), parsed > 0 {
+                                        settings.recordingTargetSizeMB = RecordingSizeTarget.clampedMB(parsed)
+                                    }
+                                }
+                            Text("MB", bundle: .module)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    if settings.recordingTargetSizeMB > 0 {
+                        Toggle(isOn: $settings.recordingStopsAtTargetSize) {
+                            Text("Stop recording automatically when limit is reached", bundle: .module)
+                        }
+                    }
+                }
             }
             SettingsRow(String(localized: "Video format", bundle: .module)) {
                 Picker(selection: $settings.recordingPrefersHEVC) {
@@ -175,7 +264,13 @@ struct RecordingSettingsView: View {
                 )
             }
         }
-        .onAppear { refreshInputMonitoring() }
+        .onAppear {
+            refreshInputMonitoring()
+            if settings.recordingTargetSizeMB > 0, !RecordingSizeTarget.presetsMB.contains(settings.recordingTargetSizeMB) {
+                isEditingCustomSize = true
+                customSizeText = "\(settings.recordingTargetSizeMB)"
+            }
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshInputMonitoring()
         }

@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
+### Barras personalizables, Acceso rápido y captura de ventana en un clic
+
+- **Personaliza las barras de Todo en uno y añade Copiar y cerrar.** Elige qué modos y botones mostrar —y en qué orden— en Ajustes › Captura › Todo en uno › Personalizar barra…. Activa **Copiar y cerrar** para copiar la captura y terminar al instante sin tarjeta de Acceso rápido ni acciones posteriores.
+- **Personaliza los botones de Acceso rápido y el tiempo de Deshacer.** Reordena u oculta Copiar, Guardar y los botones laterales en Ajustes › Acceso rápido › Personalizar botones…, con botones opcionales de **AirDrop** y **Compartir…**. También puedes ajustar cuánto dura Deshacer tras eliminar una tarjeta (`Desactivado`, `2 segundos` o `5 segundos`).
+- **Captura de ventana en un clic.** Activa esta opción en Ajustes › Captura › Ventanas para capturar al instante la ventana resaltada en modo Automático con un clic o Intro (incluyendo selecciones múltiples con Mayúsculas).
+
+### Traducción en la nube, mediciones fijadas y borrado en HTTP personalizado
+
+- **Traduce capturas con un modelo en la nube.** Selecciona un modelo de lectura en la nube en Ajustes › Texto › Traducción en la nube para traducir el texto reconocido en Traducir área y en la ventana de Texto reconocido (solo se envía el texto, nunca la imagen), con respaldo automático en Traducción de Apple si falla.
+- **Fija mediciones en pantalla.** Pulsa `P` o elige *Fijar medición* en el nuevo menú contextual de Medir para mantener las cotas sobre las ventanas activas sin bloquear clics y sin aparecer en las capturas. Pulsa de nuevo el atajo de Medir o elige *Borrar mediciones fijadas* para quitarlas.
+- **Elimina cargas en servidores HTTP personalizados.** Configura una solicitud de eliminación opcional (`DELETE`, `GET` o `POST` con `{key}` y ruta JSON de la respuesta) para que *Eliminar del almacenamiento…* y *Probar carga* borren archivos en el servidor.
+
+### Correcciones para Organizador Visual, macOS 15 e interacción
+
+- **Captura de ventanas en Organizador Visual (Stage Manager).** Se corrigió el fallo por el que las capturas de ventana mostraban directamente el fondo de pantalla: ahora se mantienen sincronizadas las instantáneas de pantallas y ventanas, se detecta el fondo de pantalla colado para conservar la imagen aislada de la ventana y se excluyen las capas auxiliares y ventanas ocultas fuera de pantalla de Stage Manager.
+- **Lanzador, gestos en tarjetas y encuadre en macOS 15.** Hacer clic en otra app ahora cierra siempre el panel de la barra de menús; los gestos lentos con dos dedos permanecen en la tarjeta donde empezaron sin atascarse ni cerrar tarjetas vecinas; y las capturas de ventana en macOS 15 quedan centradas dentro de su sombra.
+
 ## [0.8.0] - 2026-12-08
 
 ### Compatibilidad con macOS 15 Sequoia y más herramientas

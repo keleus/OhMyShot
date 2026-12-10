@@ -110,8 +110,10 @@ Shift-Command-C triggers Copy & Close, copying the capture and ending without a 
 
 ## Capture Text
 
-As the capture overlay: drag over text, or Space to choose a window. Option held as the drag ends opens the
-area in the OCR panel. Escape cancels.
+As the capture overlay: drag over text, or Space to choose a window. By default, recognized text is copied to the
+clipboard; turn on **Open in Recognized Text window** in Settings › Text to open the full window by default instead
+(or bind **Capture Text in Window** in Settings › Shortcuts). Holding Option while selecting flips whichever mode is
+active. Escape cancels.
 
 ### The OCR panel (the Recognized Text window)
 
@@ -136,6 +138,14 @@ The translation lies over the area and takes the keys without bringing OhMyShot 
 | Command-C | Copies the translation; it stays open. |
 | Return | Opens the area in the OCR panel, translated. |
 | Escape | Closes the translation. |
+
+### Live Translate
+
+Press the **Live Translate** shortcut (or choose it from the menu bar) to continuously watch and translate text on
+your screen—including vertical manga speech bubbles—without re-selecting each page. Use the floating toolbar to switch
+between **Replace** (in-place) and **Beside** (adjacent callouts), change the watched scope (whole screen, area, or
+window), pick a target language, toggle whether translations appear in screen recordings, pause, or stop. Pressing
+the shortcut again stops Live Translate.
 
 ## Pick Color
 
@@ -180,7 +190,10 @@ See [measurement-snapping.md](measurement-snapping.md) for how boxes fit.
 
 Choosing is the capture overlay's: drag an area, click for the whole display, Space or W for a window. Once
 the area is framed, Return (or a double-click inside) records and Escape ends an adjustment, then cancels.
-While recording, press the Record Screen shortcut again to stop.
+For window and full-screen recordings, choose a resolution cap (Original, 4K, 1440p, 1080p, or 720p) or a target
+file size on the recording bar. During the countdown, click inside the countdown circle to skip the remaining
+seconds and start immediately, or click the `×` badge / press Escape to cancel. While recording, press the Record
+Screen shortcut again to stop.
 
 ## Scrolling Capture
 

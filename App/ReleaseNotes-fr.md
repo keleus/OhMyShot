@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
+### Barres personnalisables, Accès rapide et capture de fenêtre en un clic
+
+- **Personnalisez les barres Tout-en-un et utilisez Copier et fermer.** Choisissez les modes et boutons affichés — ainsi que leur ordre — dans Réglages › Capture › Tout-en-un › Personnaliser la barre…. Ajoutez **Copier et fermer** pour copier la capture et terminer aussitôt sans carte Accès rapide ni enregistrement/envoi.
+- **Personnalisez les boutons d’Accès rapide et la durée d’Annuler.** Réorganisez ou masquez Copier, Enregistrer et les boutons latéraux dans Réglages › Accès rapide › Personnaliser les boutons…, avec **AirDrop** et **Partager…** en option directement sur les cartes. Choisissez aussi la durée d’Annuler après suppression (`Désactivé`, `2 secondes` ou `5 secondes`).
+- **Capture de fenêtre en un clic.** Activez cette option dans Réglages › Capture › Fenêtres pour capturer immédiatement la fenêtre surlignée en mode Automatique d’un clic ou avec Retour (y compris les sélections multiples avec Maj).
+
+### Traduction dans le cloud, mesures épinglées et suppression HTTP personnalisée
+
+- **Traduisez vos captures avec un modèle cloud.** Choisissez un modèle configuré sous Lecture cloud dans Réglages › Texte › Traduction cloud pour traduire le texte reconnu dans Traduire la zone et la fenêtre Texte reconnu (seul le texte reconnu est envoyé, jamais l’image), avec bascule automatique sur Apple Traduction en cas d’échec.
+- **Épinglez des mesures à l’écran.** Appuyez sur `P` ou choisissez *Épingler la mesure* dans le nouveau menu contextuel de Mesurer pour garder vos repères affichés au-dessus des fenêtres, cliquables au travers et absents des captures. Répétez le raccourci de Mesurer ou cliquez sur *Effacer les mesures épinglées* pour tout effacer.
+- **Supprimez les envois HTTP personnalisés.** Configurez une requête de suppression optionnelle (`DELETE`, `GET` ou `POST` avec `{key}` et un chemin JSON dans la réponse) afin que *Supprimer du stockage…* et *Tester l’envoi* puissent effacer les fichiers distants.
+
+### Correctifs Stage Manager, macOS 15 et ergonomie
+
+- **Correction des captures de fenêtres sous Stage Manager.** Les captures de fenêtres ne laissent plus apparaître le fond d’écran à la place de la fenêtre : les instantanés d’écrans et de fenêtres restent synchronisés, la transparence involontaire du fond d’écran déclenche un repli automatique vers l’image isolée de la fenêtre et les calques auxiliaires ainsi que les fenêtres hors écran de Stage Manager sont filtrés.
+- **Lanceur, glissements sur cartes et cadrage sous macOS 15.** Cliquer dans une autre app ferme désormais systématiquement le panneau de la barre des menus ; les glissements lents à deux doigts restent verrouillés sur la carte d’origine sans se bloquer ni fermer la voisine ; et les captures de fenêtres sur macOS 15 sont correctement centrées dans leur ombre.
+
 ## [0.8.0] - 2026-12-08
 
 ### Prise en charge de macOS 15 Sequoia et outils enrichis

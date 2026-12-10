@@ -65,13 +65,14 @@ public final class RecordingControlBar {
 
     /// Shows the bar by `area` (global points): centered under it, above it without room there, inside its
     /// bottom edge when neither has room (a whole display), above `clearing` points at its foot. Always on a
-    /// display. After the time, what `microphone` says.
-    public func show(by area: CGRect, displays: [CGRect], clearing: CGFloat = 0, microphone: Microphone = .none) {
+    /// display. After the time, what `microphone` says. When `targetBytes` > 0, shows a live file size readout.
+    public func show(by area: CGRect, displays: [CGRect], clearing: CGFloat = 0, microphone: Microphone = .none, targetBytes: Int = 0) {
         hide()
         var resolved = actions
         if let onDrawOnScreen { resolved.drawOnScreen = onDrawOnScreen }
         let view = ControlBarView(actions: resolved, showsMicrophone: microphone != .none)
         if microphone == .denied { view.showMicrophoneDenied() }
+        if targetBytes > 0 { view.update(fileBytes: 0, targetBytes: targetBytes) }
         let size = view.fittingSize
         let frame = Self.frame(for: size, by: area, inset: max(32, clearing + 12), displays: displays)
         let panel = ControlBarPanel(frame: frame.insetBy(dx: -Self.shadowRoom, dy: -Self.shadowRoom))
@@ -118,11 +119,22 @@ public final class RecordingControlBar {
         bar?.updateDrawing(drawing)
     }
 
+    /// Updates the live recording file size against `targetBytes` (pass `nil` or `0` to hide the size readout).
+    public func update(fileBytes: Int, targetBytes: Int?) {
+        guard let bar, let panel else { return }
+        bar.update(fileBytes: fileBytes, targetBytes: targetBytes)
+        resizePanelIfNeeded(bar: bar, panel: panel)
+    }
+
     /// The time so far and whether recording is paused. The bar grows when the time does (an hour in),
     /// keeping its middle where it is.
     public func update(elapsed: Duration, paused: Bool) {
         guard let bar, let panel else { return }
         bar.update(elapsed: elapsed, paused: paused)
+        resizePanelIfNeeded(bar: bar, panel: panel)
+    }
+
+    private func resizePanelIfNeeded(bar: ControlBarView, panel: ControlBarPanel) {
         let width = bar.fittingSize.width + Self.shadowRoom * 2
         guard width > panel.frame.width + 0.5 else { return }
         var frame = panel.frame
@@ -239,6 +251,10 @@ final class ControlBarView: NSView {
     /// In the dot's place while recording is paused.
     private let pauseMark = NSImageView()
     private let time = NSTextField(labelWithString: "0:00")
+    /// Live file-size readout shown beside the time when a target file size is set (e.g. "4.2 / 10 MB").
+    private let sizeLabel = NSTextField(labelWithString: "")
+    private var lastFileBytes = 0
+    private var lastTargetBytes = 0
     /// The microphone chip: shows the live meter, a slashed icon when muted, or a warning when stalled/denied.
     private let meter = MicrophoneChip()
     private let showsMicrophone: Bool
@@ -300,15 +316,22 @@ final class ControlBarView: NSView {
         time.textColor = .labelColor
         time.wantsLayer = true
         time.setAccessibilityElement(false)
+        sizeLabel.font = Theme.Typeface.reading(size: 11.5, weight: .medium)
+        sizeLabel.textColor = .secondaryLabelColor
+        sizeLabel.isHidden = true
+        sizeLabel.setAccessibilityElement(false)
 
         stack.orientation = .horizontal
         stack.alignment = .centerY
         stack.spacing = 2
+        stack.detachesHiddenViews = true
         stack.edgeInsets = NSEdgeInsets(top: 6, left: 14, bottom: 6, right: 6)
         stack.addArrangedSubview(dot)
         stack.addArrangedSubview(time)
+        stack.addArrangedSubview(sizeLabel)
         stack.setCustomSpacing(6, after: dot)
         stack.setCustomSpacing(8, after: time)
+        stack.setCustomSpacing(8, after: sizeLabel)
         if showsMicrophone {
             meter.target = self
             meter.action = #selector(microphoneClicked)
@@ -514,6 +537,35 @@ final class ControlBarView: NSView {
         }
     }
 
+    func update(fileBytes: Int, targetBytes: Int?) {
+        let target = targetBytes ?? 0
+        lastFileBytes = max(0, fileBytes)
+        lastTargetBytes = max(0, target)
+        guard target > 0 else {
+            sizeLabel.isHidden = true
+            sizeLabel.stringValue = ""
+            needsLayout = true
+            return
+        }
+        let currentText = RecordingSizeTarget.formatBytes(lastFileBytes)
+        let targetText = RecordingSizeTarget.formatBytes(target)
+        let text = "\(currentText) / \(targetText)"
+        if sizeLabel.stringValue != text {
+            sizeLabel.stringValue = text
+            needsLayout = true
+        }
+        sizeLabel.isHidden = false
+        let fraction = Double(lastFileBytes) / Double(target)
+        if fraction >= 1.0 {
+            sizeLabel.textColor = .systemRed
+        } else if fraction >= 0.8 {
+            sizeLabel.textColor = .systemOrange
+        } else {
+            sizeLabel.textColor = .secondaryLabelColor
+        }
+        sizeLabel.toolTip = String(localized: "Recording size: \(currentText) of \(targetText) target", bundle: .module)
+    }
+
     func update(elapsed: Duration, paused: Bool) {
         let text = RecordingControlBar.format(elapsed)
         shownTime = text
@@ -577,6 +629,7 @@ final class ControlBarView: NSView {
 
     var debugMicrophoneMuted: Bool { muted }
     var debugHasDrawButton: Bool { drawButton != nil }
+    var debugSizeText: String? { sizeLabel.isHidden ? nil : sizeLabel.stringValue }
     func debugClickMicrophone() { microphoneClicked() }
     #endif
 

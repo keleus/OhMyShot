@@ -1629,6 +1629,74 @@
         }
       }
     },
+    "1080p" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1080p"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1080p"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1080p"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1080p"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1080p"
+          }
+        }
+      }
+    },
+    "1440p" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1440p"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1440p"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1440p"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1440p"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1440p"
+          }
+        }
+      }
+    },
     "3 Days" : {
       "localizations" : {
         "es" : {
@@ -1659,6 +1727,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "3 天"
+          }
+        }
+      }
+    },
+    "4K (2160p)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4K (2160p)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4K (2160p)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4K（2160p）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4K（2160p）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "4K（2160p）"
+          }
+        }
+      }
+    },
+    "720p" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "720p"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "720p"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "720p"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "720p"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "720p"
           }
         }
       }
@@ -5093,6 +5229,40 @@
         }
       }
     },
+    "App & Help" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App y ayuda"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App et aide"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリとヘルプ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用与帮助"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App 與輔助說明"
+          }
+        }
+      }
+    },
     "Applies to this GIF only." : {
       "localizations" : {
         "es" : {
@@ -6250,6 +6420,74 @@
         }
       }
     },
+    "Beside" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al lado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À côté"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並べて表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旁侧"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旁側"
+          }
+        }
+      }
+    },
+    "Beside original text" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Junto al texto original"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À côté du texte d’origine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元のテキストの横に表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示在原文旁边"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示於原文旁側"
+          }
+        }
+      }
+    },
     "Bit Depth" : {
       "localizations" : {
         "es" : {
@@ -7134,6 +7372,40 @@
         }
       }
     },
+    "Caps the pixel size of window and full-screen recordings without ever upscaling. You can also change this on the recording bar before starting." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limita la resolución en píxeles de las grabaciones de ventana y pantalla completa sin reescalar hacia arriba. También puedes cambiarlo en la barra de grabación antes de empezar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plafonne la définition en pixels des enregistrements de fenêtre et plein écran sans jamais agrandir l’image. Vous pouvez aussi la changer dans la barre d’enregistrement avant de démarrer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウやフルスクリーン収録の解像度上限を設定します（拡大は行いません）。開始前の収録バーでも変更できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "限制窗口和全屏录制的像素分辨率上限，且绝不放大拉伸。你也可以在开始前的录制栏中随时更改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "限制視窗與全螢幕錄製的像素解析度上限，且絕不放大拉伸。你也可以在開始前的錄製列中隨時更改。"
+          }
+        }
+      }
+    },
     "Capture" : {
       "localizations" : {
         "es" : {
@@ -7678,6 +7950,40 @@
         }
       }
     },
+    "Capture Text in Window" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capturar texto en ventana"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Capturer du texte dans une fenêtre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "テキストをキャプチャしてウインドウで開く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "截取文字并在窗口中打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "擷取文字並在視窗中打開"
+          }
+        }
+      }
+    },
     "Capture Text waits for the model’s reading before it copies, and copies this Mac’s reading when the model can’t read it." : {
       "localizations" : {
         "es" : {
@@ -8093,6 +8399,40 @@
         }
       }
     },
+    "Cards" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarjetas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カード"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡片"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卡片"
+          }
+        }
+      }
+    },
     "Cards stand on the display the capture was taken on. With this on they stand on the display where the pointer is when the capture is taken." : {
       "localizations" : {
         "es" : {
@@ -8127,6 +8467,40 @@
         }
       }
     },
+    "Categories" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Categorías"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catégories"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カテゴリ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分类"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分類"
+          }
+        }
+      }
+    },
     "Center" : {
       "localizations" : {
         "es" : {
@@ -8157,6 +8531,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "置中"
+          }
+        }
+      }
+    },
+    "Change the shortcut for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar el atajo de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifier le raccourci pour %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”のショートカットを変更"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改“%@”的快捷键"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更改「%@」的快速鍵"
           }
         }
       }
@@ -8884,6 +9292,7 @@
       }
     },
     "Choose the tiles the menu bar shows, and drag them into the order you want. A command left out keeps its shortcut." : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -8913,6 +9322,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇選單列顯示的磚塊，並拖移它們排成你想要的順序。隱藏的指令仍保留其快速鍵。"
+          }
+        }
+      }
+    },
+    "Choose what Live Translate watches" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige qué observa la traducción en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir la zone surveillée par la traduction en direct"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ翻訳の監視対象を選択"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择实时翻译监视的范围"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇即時翻譯監視的範圍"
           }
         }
       }
@@ -8947,6 +9390,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇多合一工具列相對選區的位置與對齊方式，並自訂選區前模式、區域下方按鈕、直接標註工具與原地標記工具列的排序與層級（顯示在工具列、收納到「更多」選單或隱藏）。「拷貝並關閉」會拷貝後直接結束，不顯示快速存取卡片 (⇧⌘C)。隱藏的項目仍保留其按鍵。"
+          }
+        }
+      }
+    },
+    "Choose which categories appear in the menu bar, and drag them into the order you want. Quit and Settings stay available." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige qué categorías aparecen en la barra de menús y arrástralas en el orden que quieras. Salir y Ajustes siempre permanecen disponibles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez les catégories affichées dans la barre des menus et faites-les glisser dans l’ordre souhaité. Quitter et Réglages restent toujours accessibles."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メニューバーに表示するカテゴリを選択し、ドラッグして並べ替えます。「終了」と「設定」は常に利用できます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择要在菜单栏中显示的分类，并拖动调整顺序。“退出”和“设置”将始终保留。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇要在選單列中顯示的分類，並拖曳調整順序。「結束」與「設定」將始終保留。"
+          }
+        }
+      }
+    },
+    "Choose which commands and tools appear in the menu bar, and drag them into the order you want. Hidden commands keep their shortcuts." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige qué comandos y herramientas aparecen en la barra de menús y arrástralos en el orden que quieras. Los comandos ocultos conservan sus atajos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez les commandes et outils affichés dans la barre des menus et faites-les glisser dans l’ordre souhaité. Les commandes masquées conservent leurs raccourcis."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メニューバーに表示するコマンドやツールを選択し、ドラッグして並べ替えます。非表示のコマンドでもショートカットは機能します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择要在菜单栏中显示的命令和工具，并拖动调整顺序。隐藏的命令仍会保留其快捷键。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇要在選單列中顯示的指令與工具，並拖曳調整順序。隱藏的指令仍會保留其快速鍵。"
           }
         }
       }
@@ -9223,6 +9734,74 @@
         }
       }
     },
+    "Clear Shortcut" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar atajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer le raccourci"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ショートカットを消去"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除快捷键"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除快速鍵"
+          }
+        }
+      }
+    },
+    "Cleared shortcut for %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se borró el atajo de %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccourci effacé pour %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”のショートカットを消去しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已清除“%@”的快捷键。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已清除「%@」的快速鍵。"
+          }
+        }
+      }
+    },
     "Cleared shortcut from %@." : {
       "localizations" : {
         "es" : {
@@ -9401,6 +9980,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "再按一次「重新開始」即可丟棄這段錄影並重錄"
+          }
+        }
+      }
+    },
+    "Click to change the shortcut for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic para cambiar el atajo de %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquer pour modifier le raccourci de %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリックして“%@”のショートカットを変更"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点按以更改“%@”的快捷键"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按一下以更改「%@」的快速鍵"
+          }
+        }
+      }
+    },
+    "Click to set a shortcut for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic para asignar un atajo a %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cliquer pour définir un raccourci pour %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリックして“%@”のショートカットを設定"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点按以设置“%@”的快捷键"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按一下以設定「%@」的快速鍵"
           }
         }
       }
@@ -10707,6 +11354,40 @@
         }
       }
     },
+    "Compact List" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista compacta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liste compacte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンパクトリスト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "紧凑列表"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "精簡列表"
+          }
+        }
+      }
+    },
     "Conflicts with macOS Screenshots (%@)" : {
       "localizations" : {
         "es" : {
@@ -10771,6 +11452,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "繼續"
+          }
+        }
+      }
+    },
+    "Continuously translates text on your screen—including vertical manga speech bubbles—without re-selecting each page. Replace original text overlays the translation in place; Beside original text floats callouts next to each block. Turn on Show live translations in recordings to include the overlay in screen recordings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduce de forma continua el texto en pantalla —incluidos los bocadillos verticales de manga— sin volver a seleccionar cada página. Reemplazar texto original superpone la traducción en su lugar; Junto al texto original muestra avisos flotantes al lado de cada bloque. Activa Mostrar traducciones en vivo en grabaciones para incluirlas al grabar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduit en continu le texte à l’écran — y compris les bulles verticales de manga — sans resélectionner chaque page. Remplacer le texte d’origine superpose la traduction sur place ; À côté du texte d’origine affiche des encadrés flottants à côté de chaque bloc. Activez Afficher les traductions en direct dans les enregistrements pour les inclure dans vos captures vidéo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面上のテキスト（縦書きの漫画の吹き出しを含む）をページごとに範囲選択し直すことなく継続的に翻訳します。「元のテキストを置き換える」はその場に上書きし、「元のテキストの横に表示」は各ブロックの横に吹き出しを表示します。「収録にライブ翻訳を表示」をオンにすると画面収録にも含まれます。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "持续监视并翻译屏幕上的文字（包括竖排漫画气泡），翻页时无需重复框选。“替换原文”会在原位置覆盖译文；“显示在原文旁边”会在每段文字旁浮动译文气泡。开启“在录制中显示实时翻译”即可在录屏中包含翻译浮层。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "持續監視並翻譯螢幕上的文字（包括直排漫畫對話框），翻頁時無需重複框選。「取代原文」會在原位置覆蓋譯文；「顯示於原文旁側」會在每段文字旁浮動顯示譯文。開啟「在錄製中顯示即時翻譯」即可在錄影中包含翻譯浮層。"
           }
         }
       }
@@ -14155,6 +14870,74 @@
         }
       }
     },
+    "Custom target file size" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño de archivo objetivo personalizado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille de fichier cible personnalisée"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カスタム目標ファイルサイズ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义目标文件大小"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自訂目標檔案大小"
+          }
+        }
+      }
+    },
+    "Customize" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personalizar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnaliser"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カスタマイズ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自訂"
+          }
+        }
+      }
+    },
     "Customize Buttons…" : {
       "localizations" : {
         "es" : {
@@ -14189,7 +14972,76 @@
         }
       }
     },
+    "Customize Menu Bar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personalizar barra de menús"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnaliser la barre des menus"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メニューバーをカスタマイズ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定菜单栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自訂選單列"
+          }
+        }
+      }
+    },
+    "Customize Menu Bar…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personalizar barra de menús…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnaliser la barre des menus…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メニューバーをカスタマイズ…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定菜单栏…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自訂選單列…"
+          }
+        }
+      }
+    },
     "Customize Tiles…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -14253,6 +15105,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "自訂工具列…"
+          }
+        }
+      }
+    },
+    "Customize…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personalizar…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personnaliser…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カスタマイズ…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自訂…"
           }
         }
       }
@@ -21141,6 +22027,40 @@
         }
       }
     },
+    "Hidden from recordings (click to include in recordings)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oculto en grabaciones (clic para incluir en grabaciones)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masqué dans les enregistrements (cliquer pour l’inclure)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収録から除外中（クリックで収録に含める）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在录制中隐藏（点按以包含在录制中）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在錄製中隱藏（按一下以包含在錄製中）"
+          }
+        }
+      }
+    },
     "Hide" : {
       "localizations" : {
         "es" : {
@@ -21239,6 +22159,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "擷取時隱藏桌面圖像"
+          }
+        }
+      }
+    },
+    "Hide from Menu Bar" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar de la barra de menús"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer de la barre des menus"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メニューバーから隠す"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从菜单栏隐藏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從選單列隱藏"
           }
         }
       }
@@ -22950,6 +23904,40 @@
         }
       }
     },
+    "Items" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elementos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éléments"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "項目"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "项目"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "項目"
+          }
+        }
+      }
+    },
     "Its %@ are deleted from this Mac. Capture Formula is unavailable until it’s downloaded again." : {
       "localizations" : {
         "es" : {
@@ -24036,6 +25024,40 @@
         }
       }
     },
+    "Language Pack Needed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se necesita paquete de idioma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pack de langue requis"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "言語パックが必要"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要下载语言包"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要下載語言套件"
+          }
+        }
+      }
+    },
     "Languages are downloaded once. After that, translation runs on this Mac without a connection." : {
       "localizations" : {
         "es" : {
@@ -24320,6 +25342,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入時啟動"
+          }
+        }
+      }
+    },
+    "Layout" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diseño"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Présentation"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レイアウト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "布局"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "佈局"
           }
         }
       }
@@ -24801,6 +25857,108 @@
         }
       }
     },
+    "Live Translate" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traducción en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduction en direct"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ翻訳"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時翻譯"
+          }
+        }
+      }
+    },
+    "Live Translate controls" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controles de traducción en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commandes de traduction en direct"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ翻訳コントロール"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时翻译控制栏"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時翻譯控制列"
+          }
+        }
+      }
+    },
+    "Live Translate placement" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ubicación de traducción en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Placement de la traduction en direct"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ翻訳の表示位置"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时翻译显示方式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時翻譯顯示方式"
+          }
+        }
+      }
+    },
     "Loading captures…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -25070,6 +26228,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "容差越低，找到的邊界越細；容差越高，越會忽略細微的顏色變化。這會影響量尺線與選取範圍貼齊。測量時按 T 鍵循環切換預設，按 +/− 調整；所選的值會記在這裡。"
+          }
+        }
+      }
+    },
+    "MB" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MB"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MB"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MB"
           }
         }
       }
@@ -25721,6 +26913,7 @@
       }
     },
     "Menu Bar Tiles" : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -25784,6 +26977,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選單列"
+          }
+        }
+      }
+    },
+    "Menu bar layout" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diseño de la barra de menús"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Présentation de la barre des menus"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メニューバーレイアウト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "菜单栏布局"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選單列佈局"
           }
         }
       }
@@ -27457,6 +28684,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為檔案命名"
+          }
+        }
+      }
+    },
+    "Native Menu" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menú nativo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu natif"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "標準メニュー"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原生菜单"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原生選單"
           }
         }
       }
@@ -29896,6 +31157,40 @@
         }
       }
     },
+    "Open in Recognized Text window" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en la ventana Texto reconocido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir dans la fenêtre Texte reconnu"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「認識されたテキスト」ウインドウで開く"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在“识别的文字”窗口中打开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「辨識出的文字」視窗中打開"
+          }
+        }
+      }
+    },
     "Open in Window" : {
       "localizations" : {
         "es" : {
@@ -29995,6 +31290,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打開新影像將會取代你在「辨識出的文字」中的編輯。"
+          }
+        }
+      }
+    },
+    "Opens the full Recognized Text window directly after selecting an area, instead of copying straight to the clipboard. Hold Option while selecting to do the opposite." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre directamente la ventana completa de Texto reconocido tras seleccionar un área, en lugar de copiar al portapapeles. Mantén pulsada Opción al seleccionar para hacer lo contrario."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvre directement la fenêtre complète Texte reconnu après avoir sélectionné une zone, au lieu de copier dans le presse-papiers. Maintenez Option pendant la sélection pour faire l’inverse."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "範囲を選択したあと、クリップボードに直接コピーせず「認識されたテキスト」ウインドウを開きます。選択中に Option キーを押すと反対の動作になります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择区域后直接打开完整的“识别的文字”窗口，而不是直接复制到剪贴板。选择时按住 Option 键可执行相反操作。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇區域後直接打開完整的「辨識出的文字」視窗，而不是直接拷貝至剪貼板。選擇時按住 Option 鍵可執行相反操作。"
           }
         }
       }
@@ -30239,6 +31568,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "也可在任何 App 中按："
+          }
+        }
+      }
+    },
+    "Original" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Original"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Originale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "オリジナル"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原始分辨率"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原始解析度"
           }
         }
       }
@@ -30647,6 +32010,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暫停"
+          }
+        }
+      }
+    },
+    "Pause Live Translate" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar traducción en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre en pause la traduction en direct"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ翻訳を一時停止"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停实时翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暫停即時翻譯"
           }
         }
       }
@@ -32105,6 +33502,142 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按下快速鍵"
+          }
+        }
+      }
+    },
+    "Press a shortcut for %@ · ⌫ Clear · Esc Cancel" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa un atajo para %@ · ⌫ Borrar · Esc Cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur un raccourci pour %@ · ⌫ Effacer · Esc Annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”のショートカットを押す · ⌫ 消去 · Esc キャンセル"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请按下“%@”的快捷键 · ⌫ 清除 · Esc 取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請按下「%@」的快速鍵 · ⌫ 清除 · Esc 取消"
+          }
+        }
+      }
+    },
+    "Press a shortcut for %@, Delete to clear, or Escape to cancel" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa un atajo para %@, Suprimir para borrar o Escape para cancelar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur un raccourci pour %@, Supprimer pour effacer ou Échap pour annuler"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”のショートカットを押すか、Delete で消去、Escape でキャンセルします"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请按下“%@”的快捷键，按 Delete 清除，或按 Escape 取消"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請按下「%@」的快速鍵，按 Delete 清除，或按 Escape 取消"
+          }
+        }
+      }
+    },
+    "Press a shortcut for %@, Delete to clear, or Escape to cancel." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa un atajo para %@, Suprimir para borrar o Escape para cancelar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur un raccourci pour %@, Supprimer pour effacer ou Échap pour annuler."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”のショートカットを押すか、Delete で消去、Escape でキャンセルします。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请按下“%@”的快捷键，按 Delete 清除，或按 Escape 取消。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請按下「%@」的快速鍵，按 Delete 清除，或按 Escape 取消。"
+          }
+        }
+      }
+    },
+    "Press keys…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa teclas…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キーを入力…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请按键…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請按鍵…"
           }
         }
       }
@@ -34096,6 +35629,46 @@
         }
       }
     },
+    "Recording size: %@ of %@ target" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Recording size: %1$@ of %2$@ target"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño de grabación: %1$@ de %2$@ objetivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille de l’enregistrement : %1$@ sur %2$@ cible"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収録サイズ：%1$@ / 目標 %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制大小：%1$@ / 目标 %2$@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "錄製大小：%1$@ / 目標 %2$@"
+          }
+        }
+      }
+    },
     "Recording, %@" : {
       "localizations" : {
         "es" : {
@@ -34245,6 +35818,7 @@
       }
     },
     "Recordings are MP4 files at the screen’s own resolution. H.264 plays everywhere; recordings wider or taller than 4096 pixels use HEVC, which H.264 can’t encode in hardware. HEVC makes smaller files, but some players, browsers, and upload forms can’t play it." : {
+      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -34274,6 +35848,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "錄影為 MP4 檔案，採用螢幕本身的解析度。H.264 到處都能播放；寬度或高度超過 4096 像素的錄影會使用 HEVC，因為 H.264 無法以硬體編碼這種大小。HEVC 檔案較小，但部分播放器、瀏覽器和上傳表單無法播放。"
+          }
+        }
+      }
+    },
+    "Recordings are MP4 files. H.264 plays everywhere; recordings wider or taller than 4096 pixels use HEVC, which H.264 can’t encode in hardware. HEVC makes smaller files, but some players, browsers, and upload forms can’t play it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las grabaciones son archivos MP4. H.264 se reproduce en todas partes; las grabaciones de más de 4096 píxeles de ancho o alto usan HEVC, ya que H.264 no puede codificarlas por hardware. HEVC crea archivos más pequeños, pero algunos reproductores y navegadores no pueden reproducirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les enregistrements sont des fichiers MP4. H.264 est lisible partout ; les enregistrements de plus de 4096 pixels de large ou de haut utilisent HEVC, que H.264 ne peut pas encoder matériellement. HEVC produit des fichiers plus légers, mais certains lecteurs et navigateurs ne le prennent pas en charge."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収録は MP4 ファイルになります。H.264 はほぼすべての環境で再生できますが、幅または高さが 4096 ピクセルを超える収録ではハードウェアエンコードの制限により HEVC を使用します。HEVC はファイルサイズが小さくなりますが、一部のプレーヤーやブラウザでは再生できないことがあります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制文件为 MP4 格式。H.264 兼容性最广；宽或高超过 4096 像素的录制会使用 HEVC，因为硬件无法用 H.264 编码该尺寸。HEVC 文件更小，但部分播放器、浏览器或上传页面可能无法播放。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "錄製檔案為 MP4 格式。H.264 相容性最廣；寬或高超過 4096 像素的錄製會使用 HEVC，因為硬體無法以 H.264 編碼該尺寸。HEVC 檔案較小，但部分播放器、瀏覽器或上傳表單可能無法播放。"
           }
         }
       }
@@ -34478,6 +36086,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用裝置端二次讀取套件，修正「擷取文字」中辨識信心度較低的文字行。"
+          }
+        }
+      }
+    },
+    "Refresh Translation" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar traducción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser la traduction"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "翻訳を更新"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刷新翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新整理翻譯"
           }
         }
       }
@@ -35135,6 +36777,74 @@
         }
       }
     },
+    "Replace original text" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazar texto original"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer le texte d’origine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元のテキストを置き換える"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "替换原文"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取代原文"
+          }
+        }
+      }
+    },
+    "Replace original text in place" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazar el texto original en su lugar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer le texte d’origine sur place"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元のテキストをその場で置き換える"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在原位置替换原文"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在原位置取代原文"
+          }
+        }
+      }
+    },
     "Replace this Mac’s settings with the settings stored in iCloud Drive, then sync future changes from that baseline." : {
       "localizations" : {
         "es" : {
@@ -35577,6 +37287,40 @@
         }
       }
     },
+    "Resolution" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resolución"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résolution"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解像度"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分辨率"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解析度"
+          }
+        }
+      }
+    },
     "Restart" : {
       "localizations" : {
         "es" : {
@@ -36015,6 +37759,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "繼續"
+          }
+        }
+      }
+    },
+    "Resume Live Translate" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reanudar traducción en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reprendre la traduction en direct"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ翻訳を再開"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续实时翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "繼續即時翻譯"
           }
         }
       }
@@ -37298,36 +39076,36 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "OCR, text recognition, extract text, copy text"
+            "value" : "OCR, text recognition, extract text, copy text, full window"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "OCR, reconocimiento de texto, extraer texto, copiar texto"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "OCR, reconnaissance de texte, extraire le texte, copier le texte"
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "OCR, 文字認識, テキスト抽出, テキストをコピー"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "OCR, 文字识别, 提取文字, 识别文字, 拷贝文字"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "OCR, 文字辨識, 擷取文字, 拷貝文字"
           }
         }
@@ -38415,6 +40193,47 @@
         }
       }
     },
+    "SEARCH_KEYWORDS_LIVE_TRANSLATE" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "live translation, real-time, manga, Japanese, Chinese, overlay, stream, recording, speech bubble"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "traducción en vivo, tiempo real, manga, japonés, chino, superposición, transmisión, grabación, bocadillo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "traduction en direct, temps réel, manga, japonais, chinois, superposition, streaming, enregistrement, bulle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ翻訳, リアルタイム翻訳, 漫画, マンガ, 縦書き, 吹き出し, オーバーレイ, 配信, 収録, live translation"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时翻译, 同声翻译, 漫画, 日语, 中文, 浮层, 录屏, 直播, 气泡, 竖排, live translation, manga"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時翻譯, 漫畫, 日文, 中文, 浮層, 錄影, 直播, 對話框, 直排, live translation, manga"
+          }
+        }
+      }
+    },
     "SEARCH_KEYWORDS_MAGNIFIER" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -38544,36 +40363,36 @@
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "status bar, menubar, tray, hide icon"
+            "value" : "status bar, menubar, tray, hide icon, tiles, list view, reorder, rearrange, declutter"
           }
         },
         "es" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "barra de estado, icono, ocultar icono"
           }
         },
         "fr" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "barre d’état, icône, masquer l’icône"
           }
         },
         "ja" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "ステータスバー, メニューバーアイコン, アイコンを隠す"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "状态栏, 菜单栏图标, 隐藏图标"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
-            "state" : "translated",
+            "state" : "needs_review",
             "value" : "狀態列, 選單列圖像, 隱藏圖像"
           }
         }
@@ -39112,6 +40931,47 @@
         }
       }
     },
+    "SEARCH_KEYWORDS_RECORDING_RESOLUTION" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "size, downscale, 4K, 1080p, 1440p, 720p, full HD, quality"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "resolución, tamaño, reducir escala, 4K, 1080p, 1440p, 720p, full HD, calidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "résolution, définition, taille, réduire, 4K, 1080p, 1440p, 720p, full HD, qualité"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解像度, サイズ, ダウンスケール, 4K, 1080p, 1440p, 720p, フルHD, 画質"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分辨率, 尺寸, 缩放, 4K, 1080p, 1440p, 720p, 高清, 画质, resolution"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解析度, 尺寸, 縮放, 4K, 1080p, 1440p, 720p, 高畫質, 畫質, resolution"
+          }
+        }
+      }
+    },
     "SEARCH_KEYWORDS_RESET" : {
       "extractionState" : "extracted_with_value",
       "localizations" : {
@@ -39477,6 +41337,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "按鍵, 按下的鍵, 記錄按鍵, 輸入監控"
+          }
+        }
+      }
+    },
+    "SEARCH_KEYWORDS_TARGET_FILE_SIZE" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "file size, MB, size limit, cap, Discord, GitHub, auto stop, size tester"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "tamaño de archivo, MB, límite de tamaño, Discord, GitHub, detención automática, prueba de tamaño"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "taille de fichier, Mo, MB, limite de taille, Discord, GitHub, arrêt automatique, test de taille"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ファイルサイズ, サイズ制限, 上限, MB, Discord, GitHub, 自動停止, サイズテスト"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文件大小, 大小限制, 上限, MB, 兆字节, Discord, GitHub, 自动停止, 体积测试, file size"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檔案大小, 大小限制, 上限, MB, Discord, GitHub, 自動停止, 體積測試, file size"
           }
         }
       }
@@ -41312,6 +43213,74 @@
         }
       }
     },
+    "Select Area…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionar área…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionner une zone…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "範囲を選択…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择区域…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇區域…"
+          }
+        }
+      }
+    },
+    "Select Window…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionar ventana…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionner une fenêtre…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウを選択…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择窗口…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇視窗…"
+          }
+        }
+      }
+    },
     "Select just the formula, with a little room around it." : {
       "localizations" : {
         "es" : {
@@ -41892,6 +43861,40 @@
         }
       }
     },
+    "Set" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asignar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définir"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定"
+          }
+        }
+      }
+    },
     "Set Shortcut" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -41963,6 +43966,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "稍後設定"
+          }
+        }
+      }
+    },
+    "Set a shortcut for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Asignar un atajo a %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Définir un raccourci pour %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”のショートカットを設定"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为“%@”设置快捷键"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為「%@」設定快速鍵"
           }
         }
       }
@@ -42372,6 +44409,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "快速鍵"
+          }
+        }
+      }
+    },
+    "Shortcut for %@ set to %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Shortcut for %1$@ set to %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El atajo de %1$@ se estableció en %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccourci pour %1$@ défini sur %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@”のショートカットを %2$@ に設定しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已将“%1$@”的快捷键设为 %2$@。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已將「%1$@」的快速鍵設為 %2$@。"
           }
         }
       }
@@ -42988,6 +45065,74 @@
         }
       }
     },
+    "Show in Recordings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en grabaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher dans les enregistrements"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収録に含める"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在录制中显示"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在錄製中顯示"
+          }
+        }
+      }
+    },
+    "Show in Settings…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar en Ajustes…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher dans les Réglages…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定で表示…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在设置中显示…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在設定中顯示…"
+          }
+        }
+      }
+    },
     "Show in a Bubble" : {
       "localizations" : {
         "es" : {
@@ -43052,6 +45197,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在截圖中顯示"
+          }
+        }
+      }
+    },
+    "Show live translations in recordings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar traducciones en vivo en grabaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher les traductions en direct dans les enregistrements"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収録にライブ翻訳を表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在录制中显示实时翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在錄製中顯示即時翻譯"
           }
         }
       }
@@ -43536,6 +45715,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示文字，或影像中找到的表格"
+          }
+        }
+      }
+    },
+    "Show translated callouts beside original text" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar avisos traducidos junto al texto original"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher des encadrés traduits à côté du texte d’origine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元のテキストの横に翻訳吹き出しを表示"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在原文旁边显示翻译浮窗"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在原文旁側顯示翻譯浮窗"
           }
         }
       }
@@ -44638,6 +46851,40 @@
         }
       }
     },
+    "Stop Live Translate" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener traducción en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter la traduction en direct"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ翻訳を停止"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止实时翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止即時翻譯"
+          }
+        }
+      }
+    },
     "Stop Recording" : {
       "localizations" : {
         "es" : {
@@ -44772,6 +47019,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止用 %@ 讀取"
+          }
+        }
+      }
+    },
+    "Stop recording automatically when limit is reached" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener la grabación automáticamente al alcanzar el límite"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter automatiquement l’enregistrement à la limite"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上限に達したら自動的に収録を停止"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "达到上限时自动停止录制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "達到上限時自動停止錄製"
           }
         }
       }
@@ -45133,6 +47414,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要切換到 %@ 嗎？"
+          }
+        }
+      }
+    },
+    "Switch to Card View" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar a vista de tarjetas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer en vue cartes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "カード表示に切り替え"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换为卡片视图"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換為卡片檢視"
+          }
+        }
+      }
+    },
+    "Switch to Compact List" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar a lista compacta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passer en liste compacte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンパクトリストに切り替え"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换为紧凑列表"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換為精簡列表"
           }
         }
       }
@@ -45528,6 +47877,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "擷取第一張圖片"
+          }
+        }
+      }
+    },
+    "Target file size" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño de archivo objetivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille de fichier cible"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目標ファイルサイズ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目标文件大小"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目標檔案大小"
+          }
+        }
+      }
+    },
+    "Target translation language" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idioma de destino de traducción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Langue cible de traduction"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "翻訳先の言語"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目标翻译语言"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目標翻譯語言"
           }
         }
       }
@@ -47632,6 +50049,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "右上角"
+          }
+        }
+      }
+    },
+    "Tracks the live file size while recording and reports whether the finished recording met your target size. Turn on automatic stop to end the recording before exceeding the limit." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supervisa el tamaño del archivo en tiempo real durante la grabación e informa si el archivo final cumplió el objetivo. Activa la detención automática para finalizar antes de superar el límite."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suit la taille du fichier en direct pendant l’enregistrement et indique si le fichier final respecte l’objectif. Activez l’arrêt automatique pour terminer avant de dépasser la limite."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収録中にファイルサイズをリアルタイムで監視し、完了後に目標サイズに収まったかを通知します。自動停止をオンにすると上限を超える前に収録を終了します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制时实时跟踪文件大小，并在完成后报告是否符合目标大小。开启自动停止后，会在超出上限前自动结束录制。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "錄製時即時追蹤檔案大小，並在完成後報告是否符合目標大小。開啟自動停止後，會在超出上限前自動結束錄製。"
           }
         }
       }
@@ -50798,6 +53249,40 @@
         }
       }
     },
+    "Visible in recordings (click to hide from recordings)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visible en grabaciones (clic para ocultar en grabaciones)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visible dans les enregistrements (cliquer pour masquer)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収録に含めています（クリックで除外）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在录制中可见（点按以从录制中隐藏）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在錄製中可見（按一下以從錄製中隱藏）"
+          }
+        }
+      }
+    },
     "Volume" : {
       "localizations" : {
         "es" : {
@@ -51602,6 +54087,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完整顯示"
+          }
+        }
+      }
+    },
+    "Whole Screen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pantalla completa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout l’écran"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面全体"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整个屏幕"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整個螢幕"
           }
         }
       }

@@ -178,6 +178,9 @@ final class CaptureCardView: NSView, NSDraggingSource, NSMenuDelegate, NSSharing
                 picture.contents = Self.shownPart(of: item.thumbnail)
             }
             updateDuration()
+            if item.recordingSizeReport != oldValue.recordingSizeReport {
+                showRestingNotice()
+            }
             updateAccessibility()
             if isHovering { updateExtras() }
         }
@@ -348,6 +351,7 @@ final class CaptureCardView: NSView, NSDraggingSource, NSMenuDelegate, NSSharing
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         updateDuration()
+        showRestingNotice()
         updateAccessibility()
         applyAppearance()
     }
@@ -609,7 +613,12 @@ final class CaptureCardView: NSView, NSDraggingSource, NSMenuDelegate, NSSharing
         case .failed(let message)?: String(localized: "Upload failed. \(message)", bundle: .module)
         case nil: nil
         }
-        let value = [item.savedURL == nil ? nil : String(localized: "Saved", bundle: .module), failure?.summary, state].compactMap(\.self)
+        let value = [
+            item.savedURL == nil ? nil : String(localized: "Saved", bundle: .module),
+            failure?.summary,
+            item.recordingSizeReport?.summary,
+            state,
+        ].compactMap(\.self)
         setAccessibilityValue(value.isEmpty ? nil : value.joined(separator: ", "))
     }
 
@@ -716,11 +725,26 @@ final class CaptureCardView: NSView, NSDraggingSource, NSMenuDelegate, NSSharing
     }
 
     /// What the notice badge says when nothing passing is shown in it: why a copy of the capture could not be saved,
-    /// while that stands, in the upload badge's orange warning; else nothing. A card under the pointer shows its
-    /// controls instead, and one waiting to go to the Trash says so.
+    /// while that stands, in the upload badge's orange warning; else a recording's target file-size report when set;
+    /// else nothing. A card under the pointer shows its controls instead, and one waiting to go to the Trash says so.
     private func showRestingNotice() {
-        guard !isHovering, !isTrashing, let failure else { return noticeBadge.hide() }
-        noticeBadge.show(failure.summary, symbol: "exclamationmark.triangle.fill", colors: [.systemOrange])
+        guard !isHovering, !isTrashing else { return noticeBadge.hide() }
+        if let failure {
+            noticeBadge.toolTip = failure.detail
+            noticeBadge.show(failure.summary, symbol: "exclamationmark.triangle.fill", colors: [.systemOrange])
+            return
+        }
+        if let report = item.recordingSizeReport {
+            noticeBadge.toolTip = report.summary
+            if report.metTarget {
+                noticeBadge.show(report.badgeText, symbol: "checkmark.circle.fill", colors: [.white, .systemGreen])
+            } else {
+                noticeBadge.show(report.badgeText, symbol: "exclamationmark.triangle.fill", colors: [.systemOrange])
+            }
+            return
+        }
+        noticeBadge.toolTip = nil
+        noticeBadge.hide()
     }
 
     /// Copy Text came to `copy`: "Copied 42 characters", or "No text found", in the notice over the card, which stays, and

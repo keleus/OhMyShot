@@ -33,14 +33,20 @@ public struct TranslationUnit: Sendable, Equatable {
     /// A list item whose bullet was read as text: taken off `text`, so the bullet is not translated, and drawn again in
     /// front of the translation (`Bullets.drawnMark`).
     public var bulleted: Bool
+    /// Whether this unit consists of vertical text columns (such as Japanese/Chinese manga speech bubbles).
+    public var isVertical: Bool
 
-    public init(lines: [Int], text: String, box: CGRect, skip: Skip? = nil, hasMath: Bool = false, bulleted: Bool = false) {
+    public init(
+        lines: [Int], text: String, box: CGRect, skip: Skip? = nil,
+        hasMath: Bool = false, bulleted: Bool = false, isVertical: Bool = false
+    ) {
         self.lines = lines
         self.text = text
         self.box = box
         self.skip = skip
         self.hasMath = hasMath
         self.bulleted = bulleted
+        self.isVertical = isVertical
     }
 }
 
@@ -48,7 +54,9 @@ public enum TranslationUnits {
     /// Groups `lines` (in reading order) into units: lines that wrap into the next join it, as when
     /// assembling text with joined lines; every other line stands alone. A list item starts a unit of its own
     /// (`Bullets`), its bullet seen in `image`, the picture the lines were read from, when given.
-    public static func group(_ lines: [OCRLine], image: CGImage? = nil) -> [TranslationUnit] {
+    /// When `includeVertical` is true, adjacent vertical columns (such as Japanese or Chinese manga speech bubbles)
+    /// are grouped right-to-left into translatable units instead of being skipped as `.vertical`.
+    public static func group(_ lines: [OCRLine], image: CGImage? = nil, includeVertical: Bool = false) -> [TranslationUnit] {
         guard !lines.isEmpty else { return [] }
         let technical = isTechnical(lines.map(\.text))
         let items = image.flatMap { image in Pixels.reading(image) { Bullets.items(lines, in: $0) } } ?? Bullets.items(lines)
@@ -60,42 +68,127 @@ public enum TranslationUnits {
         // Code keeps its lines.
         let wraps = lines.indices.map { carries[$0] && !inCode[$0] && !($0 + 1 < lines.count && inCode[$0 + 1]) }
         var units: [TranslationUnit] = []
+        var verticalIndices: [Int] = []
         var current: [Int] = []
         for index in lines.indices {
+            if includeVertical, isVertical(lines[index]) {
+                if !current.isEmpty {
+                    units.append(makeHorizontalUnit(current, lines: lines, inCode: inCode, technical: technical))
+                    current = []
+                }
+                verticalIndices.append(index)
+                continue
+            }
             current.append(index)
-            guard index == lines.count - 1 || !wraps[index] || isVertical(lines[index]) || isVertical(lines[index + 1])
+            let nextIsVertical = index + 1 < lines.count && isVertical(lines[index + 1])
+            guard index == lines.count - 1 || !wraps[index] || isVertical(lines[index]) || nextIsVertical
                 || lines[index].math == .display || lines[index + 1].math == .display || lines[index].isTableRow || lines[index + 1].isTableRow
             else { continue }
-            let members = current.map { lines[$0] }
-            var texts = members.map { line in
-                line.math != nil ? TextAssembler.withMath(line.text) : TextAssembler.isCodeLike(line.text) ? TextAssembler.asCode(line.text) : TextAssembler.asProse(line.text)
-            }
-            // A bullet read as text is not translated: it is drawn again in front of the translation.
-            let bulleted = !inCode[current[0]] && members[0].math == nil && Bullets.strippingMark(from: texts[0]) != nil
-            if bulleted, let rest = Bullets.strippingMark(from: texts[0]) { texts[0] = rest }
-            let text = TextAssembler.joinWrapped(texts, wraps: members.dropLast().map { _ in true } + [false])
-            let box = members.dropFirst().reduce(members[0].box) { $0.union($1.box) }
-            // A formula's LaTeX is neither code nor figures: what is around it decides.
-            let hasMath = members.contains { $0.math != nil }
-            let prose = hasMath ? text.replacing(TextAssembler.mathSpan, with: " ") : text
-            units.append(TranslationUnit(
-                lines: current, text: text, box: box, skip: skip(prose, members: members, isCode: inCode[current[0]], technical: technical),
-                hasMath: hasMath,
-                bulleted: bulleted
-            ))
+            units.append(makeHorizontalUnit(current, lines: lines, inCode: inCode, technical: technical))
             current = []
+        }
+        if !current.isEmpty {
+            units.append(makeHorizontalUnit(current, lines: lines, inCode: inCode, technical: technical))
+        }
+        if includeVertical, !verticalIndices.isEmpty {
+            units.append(contentsOf: groupVertical(verticalIndices, in: lines, technical: technical))
         }
         return units
     }
 
-    private static func skip(_ text: String, members: [OCRLine], isCode: Bool, technical: Bool) -> TranslationUnit.Skip? {
+    private static func makeHorizontalUnit(
+        _ indices: [Int], lines: [OCRLine], inCode: [Bool], technical: Bool
+    ) -> TranslationUnit {
+        let members = indices.map { lines[$0] }
+        var texts = members.map { line in
+            line.math != nil ? TextAssembler.withMath(line.text) : TextAssembler.isCodeLike(line.text) ? TextAssembler.asCode(line.text) : TextAssembler.asProse(line.text)
+        }
+        // A bullet read as text is not translated: it is drawn again in front of the translation.
+        let bulleted = !inCode[indices[0]] && members[0].math == nil && Bullets.strippingMark(from: texts[0]) != nil
+        if bulleted, let rest = Bullets.strippingMark(from: texts[0]) { texts[0] = rest }
+        let text = TextAssembler.joinWrapped(texts, wraps: members.dropLast().map { _ in true } + [false])
+        let box = members.dropFirst().reduce(members[0].box) { $0.union($1.box) }
+        // A formula's LaTeX is neither code nor figures: what is around it decides.
+        let hasMath = members.contains { $0.math != nil }
+        let prose = hasMath ? text.replacing(TextAssembler.mathSpan, with: " ") : text
+        return TranslationUnit(
+            lines: indices, text: text, box: box,
+            skip: skip(prose, members: members, isCode: inCode[indices[0]], technical: technical, allowVertical: false),
+            hasMath: hasMath,
+            bulleted: bulleted,
+            isVertical: false
+        )
+    }
+
+    /// Clusters adjacent vertical columns (e.g. manga speech bubbles) right-to-left into unified translation units.
+    private static func groupVertical(_ indices: [Int], in lines: [OCRLine], technical: Bool) -> [TranslationUnit] {
+        var clusters = DisjointSets(count: indices.count)
+        for a in indices.indices {
+            let boxA = lines[indices[a]].box
+            let widthA = max(boxA.width, 1)
+            for b in indices.indices where b > a {
+                let boxB = lines[indices[b]].box
+                let widthB = max(boxB.width, 1)
+                let minW = min(widthA, widthB)
+                let maxW = max(widthA, widthB)
+                guard maxW <= minW * 2.4 else { continue }
+                let horizontalGap = max(boxA.minX - boxB.maxX, boxB.minX - boxA.maxX)
+                guard horizontalGap <= maxW * 1.8 else { continue }
+                let verticalGap = max(boxA.minY - boxB.maxY, boxB.minY - boxA.maxY)
+                if verticalGap <= maxW * 1.2 {
+                    clusters.join(a, b)
+                }
+            }
+        }
+        return clusters.groups.map { group in
+            // Traditional Japanese/Chinese vertical columns read right-to-left (`midX` descending), top-to-bottom.
+            let ordered = group.map { indices[$0] }.sorted { lhs, rhs in
+                let a = lines[lhs].box
+                let b = lines[rhs].box
+                if abs(a.midX - b.midX) > min(a.width, b.width) * 0.4 {
+                    return a.midX > b.midX
+                }
+                return a.minY < b.minY
+            }
+            let members = ordered.map { lines[$0] }
+            let pieces = members.map { TextAssembler.asProse($0.text) }.filter { !$0.isEmpty }
+            let text = joinVerticalPieces(pieces)
+            let box = members.dropFirst().reduce(members[0].box) { $0.union($1.box) }
+            return TranslationUnit(
+                lines: ordered,
+                text: text,
+                box: box,
+                skip: skip(text, members: members, isCode: false, technical: technical, allowVertical: true),
+                hasMath: false,
+                bulleted: false,
+                isVertical: true
+            )
+        }
+    }
+
+    private static func joinVerticalPieces(_ pieces: [String]) -> String {
+        guard let first = pieces.first else { return "" }
+        var combined = first
+        for piece in pieces.dropFirst() {
+            if let last = combined.last, let next = piece.first,
+               !Script.isCJK(last) && !Script.isCJK(next) && !last.isWhitespace && !next.isWhitespace {
+                combined.append(" ")
+            }
+            combined.append(piece)
+        }
+        return combined
+    }
+
+    private static func skip(
+        _ text: String, members: [OCRLine], isCode: Bool, technical: Bool, allowVertical: Bool = false
+    ) -> TranslationUnit.Skip? {
         // A formula set apart is left as it is on the image; so is a merged table row (TableMerge), whose box spans
         // the table: redrawn, one run of text would cover its cells.
         if members.count == 1, members[0].math == .display { return .formula }
         if members.count == 1, members[0].isTableRow { return .table }
         // A line of code among prose ("let x = 1" in a tutorial) is left as it is too.
         if isCode || members.count == 1 && TextAssembler.isCodeLike(TextAssembler.withoutMath(members[0])) { return .code }
-        if members.contains(where: isVertical) { return .vertical }
+        if !allowVertical, members.contains(where: isVertical) { return .vertical }
         if isFigures(text) { return .figures }
         if isLinkAlone(text) { return .link }
         // Names of files, commands, and handles.

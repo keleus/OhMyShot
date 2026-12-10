@@ -32,12 +32,20 @@ final class RecordingSetupView: AreaSetupView<RecordingBar> {
     init(display: DisplayInfo, target: RecordingTarget, choices: RecordingChoices) {
         self.target = target
         self.choices = choices
-        super.init(display: display, bar: RecordingBar(choices: choices, recordsWindow: { if case .window = target { true } else { false } }()))
+        let isWindow: Bool = if case .window = target { true } else { false }
+        let showsResolution = Self.showsResolution(for: target, display: display)
+        let nativePixels = Self.nativePixelSize(for: target, display: display)
+        super.init(
+            display: display,
+            bar: RecordingBar(choices: choices, recordsWindow: isWindow, showsResolution: showsResolution, sourcePixelSize: nativePixels)
+        )
         bar.onOutput = { [weak self] output in self?.choose(output) }
         bar.onToggle = { [weak self] toggle in self?.toggle(toggle) }
         bar.onMicrophone = { [weak self] id in self?.chooseMicrophone(id) }
         bar.onCamera = { [weak self] id in self?.chooseCamera(id) }
         bar.onCameraStyle = { [weak self] style in self?.setCameraStyle(style) }
+        bar.onResolution = { [weak self] resolution in self?.chooseResolution(resolution) }
+        bar.onTargetSize = { [weak self] mb, stops in self?.chooseTargetSize(mb: mb, stopsAtLimit: stops) }
         bar.onRecord = { [weak self] in self?.record() }
         bar.onCancel = { [weak self] in self?.onCancel?() }
         sizeCapsule.isHidden = true
@@ -128,8 +136,16 @@ final class RecordingSetupView: AreaSetupView<RecordingBar> {
         super.keyDown(with: event)
     }
 
-    /// The size the recording will have, in pixels: what the stream records, made even.
-    private var pixelSize: CGSize {
+    private static func showsResolution(for target: RecordingTarget, display: DisplayInfo) -> Bool {
+        switch target {
+        case .window, .display:
+            return true
+        case .area(let rect):
+            return rect.insetBy(dx: 0.5, dy: 0.5).contains(display.frame.insetBy(dx: 1, dy: 1))
+        }
+    }
+
+    private static func nativePixelSize(for target: RecordingTarget, display: DisplayInfo) -> CGSize {
         let size: CGSize = switch target {
         case .area(let rect): rect.size
         case .window(let window): window.frame.size
@@ -137,7 +153,16 @@ final class RecordingSetupView: AreaSetupView<RecordingBar> {
         }
         let scale = display.pixelsPerPoint
         let width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
-        return CGSize(width: width - width % 2, height: height - height % 2)
+        return CGSize(width: max(2, width - width % 2), height: max(2, height - height % 2))
+    }
+
+    /// The size the recording will have, in pixels: what the stream records, made even (including any resolution cap
+    /// chosen for a window or full display).
+    private var pixelSize: CGSize {
+        let native = Self.nativePixelSize(for: target, display: display)
+        guard Self.showsResolution(for: target, display: display) else { return native }
+        let resolved = choices.resolution.resolvedSize(sourceWidth: Int(native.width), sourceHeight: Int(native.height))
+        return CGSize(width: resolved.width, height: resolved.height)
     }
 
     private var pixelReading: String {
@@ -146,7 +171,9 @@ final class RecordingSetupView: AreaSetupView<RecordingBar> {
 
     private func update() {
         let isWindow: Bool = if case .window = target { true } else { false }
-        bar.update(choices, recordsWindow: isWindow)
+        let showsResolution = Self.showsResolution(for: target, display: display)
+        let native = Self.nativePixelSize(for: target, display: display)
+        bar.update(choices, recordsWindow: isWindow, showsResolution: showsResolution, sourcePixelSize: native)
         chrome.selection = frameRect
         chrome.showsHandles = adjustableArea != nil
         chrome.reading = {
@@ -230,6 +257,22 @@ final class RecordingSetupView: AreaSetupView<RecordingBar> {
     private func setCameraStyle(_ style: CameraStyle) {
         choices.cameraStyle = style
         bar.update(choices)
+        onChange?(target, choices)
+    }
+
+    private func chooseResolution(_ resolution: RecordingResolution) {
+        guard resolution != choices.resolution else { return }
+        choices.resolution = resolution
+        update()
+        onChange?(target, choices)
+    }
+
+    private func chooseTargetSize(mb: Int, stopsAtLimit: Bool) {
+        let clamped = RecordingSizeTarget.clampedMB(mb)
+        guard clamped != choices.targetSizeMB || stopsAtLimit != choices.stopsAtTargetSize else { return }
+        choices.targetSizeMB = clamped
+        choices.stopsAtTargetSize = stopsAtLimit
+        update()
         onChange?(target, choices)
     }
 

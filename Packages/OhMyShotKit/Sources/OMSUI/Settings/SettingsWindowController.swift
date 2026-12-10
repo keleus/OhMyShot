@@ -267,6 +267,12 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
         Self.leaveNothingFocused(in: window)
     }
 
+    /// Opens Settings › General and immediately presents the Customize Menu Bar sheet.
+    public func showMenuBarCustomization() {
+        show(.general, landingOn: String(localized: "Menu bar", bundle: .module))
+        navigator.target.menuBarCustomizeRequest += 1
+    }
+
     /// Searches the panes, as typing into the sidebar's search field does.
     public func search(_ query: String) {
         navigator.query = query

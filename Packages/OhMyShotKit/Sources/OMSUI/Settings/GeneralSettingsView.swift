@@ -16,8 +16,9 @@ struct GeneralSettingsView: View {
     var iCloudSync: ICloudSettingsSync? = nil
     /// Additional cleanup (such as resetting the automatic screenshot background preset) after `resetToDefaults()`.
     var onReset: (() -> Void)? = nil
-    /// The menu bar launcher's tiles, for Customize Tiles…; nil leaves the button out.
+    /// The menu bar launcher's items, for Customize…; nil leaves the button out.
     var launcherTiles: (() -> LauncherTileChoices)? = nil
+    @Environment(SettingsSearchTarget.self) private var searchTarget: SettingsSearchTarget?
     @State private var customizesTiles = false
     @State private var launchAtLogin = false
     @State private var loadedLaunchAtLogin = false
@@ -100,19 +101,34 @@ struct GeneralSettingsView: View {
                 UpdatesRow(settings: settings, updates: updates)
             }
             SettingsRow(String(localized: "Menu bar", bundle: .module)) {
-                HStack(spacing: 12) {
-                    Toggle(isOn: $settings.showMenuBarIcon) {
-                        Text("Show icon", bundle: .module)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 12) {
+                        Toggle(isOn: $settings.showMenuBarIcon) {
+                            Text("Show icon", bundle: .module)
+                        }
+                        if let launcherTiles {
+                            Button {
+                                customizesTiles = true
+                            } label: {
+                                Text("Customize…", bundle: .module)
+                            }
+                            .sheet(isPresented: $customizesTiles) {
+                                LauncherTilesSheet(settings: settings, choices: launcherTiles())
+                            }
+                        }
                     }
-                    if let launcherTiles {
-                        Button {
-                            customizesTiles = true
+                    HStack(spacing: 8) {
+                        Text("Layout", bundle: .module)
+                            .foregroundStyle(.secondary)
+                        Picker(selection: $settings.menuBarStyle) {
+                            Text("Cards", bundle: .module).tag(MenuBarStyle.cards)
+                            Text("Compact List", bundle: .module).tag(MenuBarStyle.compactList)
+                            Text("Native Menu", bundle: .module).tag(MenuBarStyle.nativeMenu)
                         } label: {
-                            Text("Customize Tiles…", bundle: .module)
+                            Text("Menu bar layout", bundle: .module)
                         }
-                        .sheet(isPresented: $customizesTiles) {
-                            LauncherTilesSheet(settings: settings, choices: launcherTiles())
-                        }
+                        .labelsHidden()
+                        .fixedSize()
                     }
                 }
             }
@@ -185,6 +201,12 @@ struct GeneralSettingsView: View {
             }
         }
         .confirmingRetentionChange(retention)
+        .onChange(of: searchTarget?.menuBarCustomizeRequest ?? 0, initial: true) { _, request in
+            if request > 0, launcherTiles != nil {
+                customizesTiles = true
+                searchTarget?.menuBarCustomizeRequest = 0
+            }
+        }
         .confirmationDialog(
             Text("Reset all settings to their defaults?", bundle: .module),
             isPresented: $confirmsReset,

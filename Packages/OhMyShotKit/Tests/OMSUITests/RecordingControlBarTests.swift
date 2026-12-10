@@ -1,4 +1,5 @@
 import AppKit
+import OMSCore
 import Testing
 @testable import OMSUI
 
@@ -57,5 +58,44 @@ struct RecordingControlBarTests {
 
         let withoutDraw = bar()
         #expect(!withoutDraw.debugHasDrawButton)
+    }
+
+    @Test func liveSizeReadoutShowsAndHidesWithTargetBytes() {
+        let view = bar()
+        #expect(view.debugSizeText == nil)
+        view.update(fileBytes: 4_200_000, targetBytes: 10_000_000)
+        #expect(view.debugSizeText?.contains("/") == true)
+        view.update(fileBytes: 0, targetBytes: 0)
+        #expect(view.debugSizeText == nil)
+    }
+
+    @Test func quickAccessCardDisplaysRecordingSizeReportWhenResting() async throws {
+        let context = CGContext(
+            data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        )!
+        let image = context.makeImage()!
+        let met = RecordingSizeReport(actualBytes: 6_500_000, targetBytes: 10_000_000)
+        let item = QuickAccessItem(
+            id: UUID(),
+            kind: .recording,
+            fileURL: URL(filePath: "/tmp/test.mp4"),
+            thumbnail: image,
+            pixelWidth: 1920,
+            pixelHeight: 1080,
+            displayID: 1,
+            duration: 12,
+            recordingSizeReport: met
+        )
+        let card = CaptureCardView(item: item, size: .medium)
+        #expect(card.notice == met.badgeText)
+        #expect((card.accessibilityValue() as? String)?.contains(met.summary) == true)
+        card.setHovering(true)
+        for _ in 0..<40 where card.notice != nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(card.notice == nil)
+        card.setHovering(false)
+        #expect(card.notice == met.badgeText)
     }
 }

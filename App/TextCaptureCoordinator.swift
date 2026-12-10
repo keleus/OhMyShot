@@ -249,12 +249,17 @@ final class TextCaptureCoordinator {
         settings.showTextResult ? panelAction(for: snapshot) : nil
     }
 
-    /// Shows the overlay for text. `joinLines` joins the lines of each paragraph. `done` is told the text copied, or
-    /// nil when none was: cancelled, nothing readable, or Option opened the OCR panel instead. `allowsCloud` false
-    /// keeps the reading on this Mac, for the URL API and Shortcuts.
-    func captureText(joinLines: Bool, allowsCloud: Bool = true, requestID: UUID = UUID(), done: ((String?) -> Void)? = nil) {
+    /// Shows the overlay for text. `joinLines` joins the lines of each paragraph. `opensInWindow` overrides
+    /// `settings.captureTextOpensInWindow` when non-nil; holding Option while selecting reverses whichever mode is
+    /// active. `done` is told the text copied, or nil when none was: cancelled, nothing readable, or opened in the
+    /// OCR panel instead. `allowsCloud` false keeps the reading on this Mac, for the URL API and Shortcuts.
+    func captureText(
+        joinLines: Bool, opensInWindow: Bool? = nil, allowsCloud: Bool = true, requestID: UUID = UUID(),
+        done: ((String?) -> Void)? = nil
+    ) {
         guard !overlay.isActive else { done?(nil); return }
         beginRequest(requestID, selecting: true)
+        let defaultOpensInWindow = opensInWindow ?? settings.captureTextOpensInWindow
         // The model loads while the person selects, which hides its first-use cost.
         let pipeline = pipeline
         warmup?.cancel()
@@ -272,26 +277,30 @@ final class TextCaptureCoordinator {
             warmup?.cancel()
             warmup = nil
             switch outcome {
-            case .region(let rect, _, let modifiers, let frozen) where modifiers.contains(.option):
-                activeRequest = nil
-                done?(nil)
-                Task { await self.openPanel(region: rect, frozen: frozen, allowsCloud: allowsCloud) }
-            case .window(let target, let modifiers) where modifiers.contains(.option):
-                activeRequest = nil
-                done?(nil)
-                Task { await self.openPanel(windows: [target], allowsCloud: allowsCloud) }
-            case .windows(let targets, let modifiers) where modifiers.contains(.option):
-                activeRequest = nil
-                done?(nil)
-                Task { await self.openPanel(windows: targets, allowsCloud: allowsCloud) }
-            case .region(let rect, _, _, let frozen):
-                highlight.show(rect)
-                Task { await self.recognize(region: rect, frozen: frozen, joinLines: joinLines, allowsCloud: allowsCloud, requestID: requestID, done: done) }
-            case .window(let target, _):
-                highlight.show(target.frame)
-                Task { await self.recognize(windows: [target], joinLines: joinLines, allowsCloud: allowsCloud, requestID: requestID, done: done) }
-            case .windows(let targets, _):
-                if let union = targets.combinedFrame {
+            case .region(let rect, _, let modifiers, let frozen):
+                if defaultOpensInWindow != modifiers.contains(.option) {
+                    activeRequest = nil
+                    done?(nil)
+                    Task { await self.openPanel(region: rect, frozen: frozen, allowsCloud: allowsCloud) }
+                } else {
+                    highlight.show(rect)
+                    Task { await self.recognize(region: rect, frozen: frozen, joinLines: joinLines, allowsCloud: allowsCloud, requestID: requestID, done: done) }
+                }
+            case .window(let target, let modifiers):
+                if defaultOpensInWindow != modifiers.contains(.option) {
+                    activeRequest = nil
+                    done?(nil)
+                    Task { await self.openPanel(windows: [target], allowsCloud: allowsCloud) }
+                } else {
+                    highlight.show(target.frame)
+                    Task { await self.recognize(windows: [target], joinLines: joinLines, allowsCloud: allowsCloud, requestID: requestID, done: done) }
+                }
+            case .windows(let targets, let modifiers):
+                if defaultOpensInWindow != modifiers.contains(.option) {
+                    activeRequest = nil
+                    done?(nil)
+                    Task { await self.openPanel(windows: targets, allowsCloud: allowsCloud) }
+                } else if let union = targets.combinedFrame {
                     highlight.show(union)
                     Task { await self.recognize(windows: targets, joinLines: joinLines, allowsCloud: allowsCloud, requestID: requestID, done: done) }
                 } else {
@@ -937,7 +946,7 @@ final class TextCaptureCoordinator {
 
     /// Opens the OCR panel on the windows picked, each captured on its own, so a cloud model chosen there never gets
     /// what lies between them.
-    private func openPanel(windows targets: [WindowTarget], allowsCloud: Bool) async {
+    func openPanel(windows targets: [WindowTarget], allowsCloud: Bool) async {
         do {
             let frame = try await capturer.captureWindows(targets, shadow: false, layout: displays.layout)
             try Task.checkCancellation()

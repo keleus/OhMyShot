@@ -335,4 +335,51 @@ struct WindowCatalogTests {
             ownerName: "Finder"
         ))
     }
+
+    @Test func excludesStageManagerWindowManagerOverlaysFromSceneAndOccluders() {
+        let display = DisplayInfo(
+            id: 1, name: "Main", frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            pixelSize: CGSize(width: 2880, height: 1800), backingScale: 2, maximumPotentialEDR: 1
+        )
+        let layout = DisplayLayout(displays: [display])
+        let windowFrame = CGRect(x: 300, y: 120, width: 800, height: 600)
+        let iconFrame = CGRect(x: -7, y: 400, width: 66, height: 82)
+        let list = [
+            windowInfo(id: 10, pid: 733, layer: 0, ownerName: "WindowManager", frame: windowFrame),
+            windowInfo(id: 11, pid: 733, layer: 0, ownerName: "WindowManager", frame: iconFrame),
+            windowInfo(id: 12, pid: 500, layer: 0, ownerName: "Finder", frame: windowFrame),
+        ]
+        let scene = WindowCatalog.captureScene(
+            in: list, layout: layout, ownPID: 1,
+            bundleIdentifier: { $0 == 733 ? WindowCatalog.windowManagerBundleID : "com.apple.finder" },
+            activationPolicy: { $0 == 733 ? .accessory : .regular }
+        )
+        #expect(scene.targets.map(\.id) == [12])
+        #expect(scene.unobscured.map(\.id) == [12])
+        #expect(!WindowCatalog.isSelectableWindow(
+            layer: 0, isOnScreen: true, isRegularApplication: false, ownerName: "WindowManager"
+        ))
+        let corners = WindowCatalog.cornerDetectionTargets(
+            from: list, layout: layout, area: layout.flipped(windowFrame), displayBounds: display.frame
+        )
+        #expect(corners.map(\.id) == [12])
+    }
+
+    @Test func excludesOffDisplayStageManagerStripWindowsFromOnScreenScene() {
+        let display = DisplayInfo(
+            id: 1, name: "Main", frame: CGRect(x: 0, y: 0, width: 1440, height: 900),
+            pixelSize: CGSize(width: 2880, height: 1800), backingScale: 2, maximumPotentialEDR: 1
+        )
+        let layout = DisplayLayout(displays: [display])
+        let offDisplay = CGRect(x: -272, y: 400, width: 186, height: 167)
+        let partial = CGRect(x: -40, y: 200, width: 400, height: 300)
+        let visible = CGRect(x: 300, y: 120, width: 800, height: 600)
+        let list = [
+            windowInfo(id: 1, pid: 200, layer: 0, ownerName: "Chrome", frame: offDisplay),
+            windowInfo(id: 2, pid: 201, layer: 0, ownerName: "TextEdit", frame: partial),
+            windowInfo(id: 3, pid: 202, layer: 0, ownerName: "Finder", frame: visible),
+        ]
+        let scene = WindowCatalog.captureScene(in: list, layout: layout, ownPID: 1) { _ in .regular }
+        #expect(scene.targets.map(\.id) == [2, 3])
+    }
 }

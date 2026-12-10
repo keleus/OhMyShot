@@ -31,11 +31,18 @@ public struct RecordingChoices: Equatable, Sendable {
     /// Which camera, by its unique ID; empty for the system's default.
     public var cameraID: String
     public var cameraStyle: CameraStyle
+    /// Output resolution cap for window and display recordings (`.native` keeps full source pixels).
+    public var resolution: RecordingResolution
+    /// Optional target file size in decimal megabytes (`0` disables size tracking and limits).
+    public var targetSizeMB: Int
+    /// Whether recording automatically stops when the live file approaches `targetSizeMB`.
+    public var stopsAtTargetSize: Bool
 
     public init(
         output: RecordingOutput = .video, systemAudio: Bool = false, microphone: Bool = false, microphoneID: String = "",
         showsClicks: Bool = false, showsKeystrokes: Bool = false, camera: Bool = false, cameraID: String = "",
-        cameraStyle: CameraStyle = CameraStyle()
+        cameraStyle: CameraStyle = CameraStyle(), resolution: RecordingResolution = .native,
+        targetSizeMB: Int = 0, stopsAtTargetSize: Bool = false
     ) {
         self.output = output
         self.systemAudio = systemAudio
@@ -46,6 +53,14 @@ public struct RecordingChoices: Equatable, Sendable {
         self.camera = camera
         self.cameraID = cameraID
         self.cameraStyle = cameraStyle
+        self.resolution = resolution
+        self.targetSizeMB = RecordingSizeTarget.clampedMB(targetSizeMB)
+        self.stopsAtTargetSize = stopsAtTargetSize
+    }
+
+    /// Target file size in decimal bytes, or `0` when disabled.
+    public var targetSizeBytes: Int {
+        RecordingSizeTarget.bytes(forMB: targetSizeMB)
     }
 
     /// Whether the recording takes what the Mac plays: chosen, and not a GIF.

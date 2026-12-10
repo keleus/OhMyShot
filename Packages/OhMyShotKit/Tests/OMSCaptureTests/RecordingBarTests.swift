@@ -204,4 +204,57 @@ struct RecordingBarTests {
 
         bar.removeFromSuperview()
     }
+
+    @Test func resolutionChipShowsForWindowAndDisplayAndFiltersUpscaleOptions() throws {
+        let bar = RecordingBar(
+            choices: RecordingChoices(resolution: .p1080),
+            recordsWindow: false,
+            showsResolution: true,
+            sourcePixelSize: CGSize(width: 3024, height: 1964)
+        )
+        let resolutionChip = try #require(chip("Resolution", in: bar))
+        #expect(!resolutionChip.isHidden)
+        #expect(resolutionChip.accessibilityValue() as? String == "1080p")
+
+        let menu = bar.makeResolutionMenu()
+        let options = menu.items.compactMap { $0.representedObject as? String }
+        // 3024×1964 is smaller than 4K (3840×2160), so 4K is omitted while 1440p, 1080p, 720p are shown.
+        #expect(options == [
+            RecordingResolution.native.rawValue,
+            RecordingResolution.p1440.rawValue,
+            RecordingResolution.p1080.rawValue,
+            RecordingResolution.p720.rawValue,
+        ])
+
+        var chosen: RecordingResolution?
+        bar.onResolution = { chosen = $0 }
+        let p720 = try #require(menu.items.first { ($0.representedObject as? String) == RecordingResolution.p720.rawValue })
+        _ = p720.target?.perform(p720.action, with: p720)
+        #expect(chosen == .p720)
+
+        // Switching to a custom area hides the resolution chip.
+        bar.update(RecordingChoices(resolution: .p1080), showsResolution: false)
+        #expect(resolutionChip.isHidden)
+    }
+
+    @Test func targetSizeChipDisplaysActiveLimitAndTogglesAutoStop() throws {
+        let bar = RecordingBar(choices: RecordingChoices(targetSizeMB: 0, stopsAtTargetSize: false))
+        let sizeChip = try #require(chip("Target File Size", in: bar))
+        #expect(sizeChip.accessibilityValue() as? String == "Off")
+
+        bar.update(RecordingChoices(targetSizeMB: 25, stopsAtTargetSize: true))
+        #expect(sizeChip.accessibilityValue() as? String == RecordingSizeTarget.formatTargetMB(25))
+
+        var reported: (Int, Bool)?
+        bar.onTargetSize = { reported = ($0, $1) }
+        let menu = bar.makeTargetSizeMenu()
+        let tenMB = try #require(menu.items.first { $0.tag == 10 })
+        _ = tenMB.target?.perform(tenMB.action, with: tenMB)
+        #expect(reported?.0 == 10 && reported?.1 == true)
+
+        let autoStop = try #require(menu.items.last)
+        #expect(autoStop.isEnabled && autoStop.state == .on)
+        _ = autoStop.target?.perform(autoStop.action, with: autoStop)
+        #expect(reported?.0 == 25 && reported?.1 == false)
+    }
 }

@@ -137,12 +137,18 @@ extension CompositionRoot {
         case .captureTextJoined:
             captures.cancelSelfTimer()
             textCapture.captureText(joinLines: true)
+        case .captureTextInWindow:
+            captures.cancelSelfTimer()
+            textCapture.captureText(joinLines: !settings.textRecognitionKeepsLineBreaks, opensInWindow: true)
         case .captureFormula:
             captures.cancelSelfTimer()
             textCapture.captureFormula()
         case .translateArea:
             captures.cancelSelfTimer()
             textCapture.translateArea()
+        case .liveTranslate:
+            captures.cancelSelfTimer()
+            liveTranslation.toggle()
         case .pickColor:
             captures.cancelSelfTimer()
             colorPicker.pickColor()
@@ -313,6 +319,7 @@ extension CompositionRoot {
         case "selfTimer": captures.isSelfTimerRunning
         case "scrollingCapture": scrolling.isCapturing
         case "screenGuides": isGuidesActive
+        case "liveTranslate": isLiveTranslationActive
         case "measure": clearsPinnedMeasurements(from: source)
         default: false
         }
@@ -375,7 +382,7 @@ extension CompositionRoot {
             if let area {
                 Task { await textCapture.recognize(region: area, joinLines: joinLines) }
             } else {
-                textCapture.captureText(joinLines: joinLines, allowsCloud: false)
+                textCapture.captureText(joinLines: joinLines, opensInWindow: false, allowsCloud: false)
             }
         case .captureFormula(let file?, _):
             Task { await textCapture.readFormula(fileAt: file) }
@@ -553,7 +560,7 @@ extension CompositionRoot {
         switch shortcut {
         case .captureArea, .allInOne, .annotateArea, .pinArea, .captureAreaAndCopy, .captureAreaAndSave,
              .captureAreaAndAnnotate, .captureAreaAndUpload, .captureWindow, .selfTimer,
-             .captureText, .captureTextJoined, .captureFormula, .translateArea,
+             .captureText, .captureTextJoined, .captureTextInWindow, .captureFormula, .translateArea,
              .pickColor, .measure, .recordScreen, .scrollingCapture:
             true
         default:

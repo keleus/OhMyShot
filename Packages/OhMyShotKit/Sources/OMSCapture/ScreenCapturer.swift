@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import OMSCore
+import OSLog
 import ScreenCaptureKit
 
 /// Takes screenshots through ScreenCaptureKit, always with a filter that leaves this app's own
@@ -8,13 +9,23 @@ import ScreenCaptureKit
 public final class ScreenCapturer {
     @MainActor fileprivate struct WindowCaptureFilter {
         let filter: SCContentFilter
+        let wallpaperFilter: SCContentFilter?
         let sourceRect: CGRect?
         let displayID: CGDirectDisplayID?
         let displayFrame: CGRect?
 
         static func independent(_ window: SCWindow) -> Self {
-            Self(filter: SCContentFilter(desktopIndependentWindow: window), sourceRect: nil, displayID: nil,
-                 displayFrame: nil)
+            Self(filter: SCContentFilter(desktopIndependentWindow: window), wallpaperFilter: nil,
+                 sourceRect: nil, displayID: nil, displayFrame: nil)
+        }
+
+        func wallpaperShot(size: CGSize? = nil) async throws -> CGImage? {
+            guard let wallpaperFilter, let sourceRect else { return nil }
+            let bare = Self(
+                filter: wallpaperFilter, wallpaperFilter: nil, sourceRect: sourceRect,
+                displayID: displayID, displayFrame: displayFrame
+            )
+            return try await bare.shot(shadow: false, showsCursor: false, size: size)
         }
 
         func shot(shadow: Bool, showsCursor: Bool, size: CGSize? = nil) async throws -> CGImage {
@@ -70,11 +81,9 @@ public final class ScreenCapturer {
     }
 
     func windowSnapshotSource(sessionID: UUID, layout: DisplayLayout, shadow: Bool, showsCursor: Bool) -> WindowSnapshotSource {
-        let content = content
         let source = WindowSnapshotSource(sessionID: sessionID, layout: layout, shadow: shadow, showsCursor: showsCursor)
-        source.setWindowFilter { window in
-            let current = try await content.current()
-            return Self.windowCaptureFilter(for: window, in: current)
+        source.setWindowFilter { window, displays, windows in
+            Self.windowCaptureFilter(for: window, displays: displays, windows: windows)
         }
         return source
     }
@@ -84,10 +93,12 @@ public final class ScreenCapturer {
     final class WindowSnapshotSource {
         // Task waiters share the fetch, but ScreenCaptureKit windows stay on the main actor.
         @MainActor
-        private final class ShareableWindows {
+        private final class ShareableSnapshot {
+            let displays: [SCDisplay]
             let windows: [SCWindow]
 
-            init(_ windows: [SCWindow]) {
+            init(displays: [SCDisplay], windows: [SCWindow]) {
+                self.displays = displays
                 self.windows = windows
             }
         }
@@ -96,75 +107,90 @@ public final class ScreenCapturer {
         private let layout: DisplayLayout
         private let shadow: Bool
         private let showsCursor: Bool
-        private let loadWindows: () async throws -> [SCWindow]
-        private var windowFilter: (SCWindow) async throws -> WindowCaptureFilter = { .independent($0) }
-        private var cachedWindows: ShareableWindows?
-        private var fetchingWindows: Task<ShareableWindows, Error>?
-        private var fetchingWindowsIsRefresh = false
+        private let loadSnapshot: () async throws -> ShareableSnapshot
+        private var windowFilter: (SCWindow, [SCDisplay], [SCWindow]) async throws -> WindowCaptureFilter = { window, _, _ in
+            .independent(window)
+        }
+        private var cachedSnapshot: ShareableSnapshot?
+        private var fetchingSnapshot: Task<ShareableSnapshot, Error>?
+        private var fetchingSnapshotIsRefresh = false
         private var didRefreshOnMiss = false
 
         init(
-            sessionID: UUID, layout: DisplayLayout, shadow: Bool, showsCursor: Bool,
-            loadWindows: @escaping () async throws -> [SCWindow] = {
-                let probe = LatencyProbe("capture.snapshot.content")
-                defer { probe.end() }
-                return try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false).windows
-            }
+            sessionID: UUID, layout: DisplayLayout, shadow: Bool, showsCursor: Bool
         ) {
             self.sessionID = sessionID
             self.layout = layout
             self.shadow = shadow
             self.showsCursor = showsCursor
-            self.loadWindows = loadWindows
+            self.loadSnapshot = {
+                let probe = LatencyProbe("capture.snapshot.content")
+                defer { probe.end() }
+                let fetched = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
+                return ShareableSnapshot(displays: fetched.displays, windows: fetched.windows)
+            }
+        }
+
+        init(
+            sessionID: UUID, layout: DisplayLayout, shadow: Bool, showsCursor: Bool,
+            loadWindows: @escaping () async throws -> [SCWindow]
+        ) {
+            self.sessionID = sessionID
+            self.layout = layout
+            self.shadow = shadow
+            self.showsCursor = showsCursor
+            self.loadSnapshot = {
+                ShareableSnapshot(displays: [], windows: try await loadWindows())
+            }
         }
 
         fileprivate func setWindowFilter(
-            _ windowFilter: @escaping (SCWindow) async throws -> WindowCaptureFilter
+            _ windowFilter: @escaping (SCWindow, [SCDisplay], [SCWindow]) async throws -> WindowCaptureFilter
         ) {
             self.windowFilter = windowFilter
         }
 
-        private func windows(refreshing: Bool = false) async throws -> [SCWindow] {
+        private func snapshot(refreshing: Bool = false) async throws -> ShareableSnapshot {
             try Task.checkCancellation()
-            if let fetchingWindows {
-                let currentFetchIsRefresh = fetchingWindowsIsRefresh
-                let result = await fetchingWindows.result
+            if let fetchingSnapshot {
+                let currentFetchIsRefresh = fetchingSnapshotIsRefresh
+                let result = await fetchingSnapshot.result
                 // The producer belongs to every waiter. Check this caller before returning its result
                 // or starting another enumeration for an explicit refresh.
                 try Task.checkCancellation()
-                if refreshing && !currentFetchIsRefresh { return try await windows(refreshing: true) }
-                return try result.get().windows
+                if refreshing && !currentFetchIsRefresh { return try await snapshot(refreshing: true) }
+                return try result.get()
             }
-            if !refreshing, let cachedWindows { return cachedWindows.windows }
+            if !refreshing, let cachedSnapshot { return cachedSnapshot }
 
             let task = Task {
                 defer {
-                    fetchingWindows = nil
-                    fetchingWindowsIsRefresh = false
+                    fetchingSnapshot = nil
+                    fetchingSnapshotIsRefresh = false
                 }
-                let loaded = ShareableWindows(try await loadWindows())
-                cachedWindows = loaded
+                let loaded = try await loadSnapshot()
+                cachedSnapshot = loaded
                 return loaded
             }
-            fetchingWindows = task
-            fetchingWindowsIsRefresh = refreshing
+            fetchingSnapshot = task
+            fetchingSnapshotIsRefresh = refreshing
             let result = await task.result
             try Task.checkCancellation()
-            return try result.get().windows
+            return try result.get()
         }
 
         func refreshWindowCatalog() async throws {
-            _ = try await refreshedWindows()
+            _ = try await refreshedSnapshot()
         }
 
         func availableWindows(refreshing: Bool = false) async throws -> [WindowCatalog.Choice] {
-            let windows = try await (refreshing ? refreshedWindows() : windows())
+            let loaded = try await (refreshing ? refreshedSnapshot() : snapshot())
             try Task.checkCancellation()
-            return WindowCatalog.choices(from: windows, layout: layout)
+            return WindowCatalog.choices(from: loaded.windows, layout: layout)
         }
 
-        private func refreshedWindows() async throws -> [SCWindow] {
-            let fresh = try await windows(refreshing: true)
+        private func refreshedSnapshot() async throws -> ShareableSnapshot {
+            let fresh = try await snapshot(refreshing: true)
             // A following selection already has a fresh catalog, including when its window is still absent.
             didRefreshOnMiss = true
             return fresh
@@ -182,20 +208,21 @@ public final class ScreenCapturer {
             _ target: WindowTarget, showsCursor: Bool, refreshing: Bool, geometryRetry: Int
         ) async throws -> WindowSnapshot {
             try Task.checkCancellation()
-            let window = try await matchingWindow(for: target, refreshing: refreshing)
+            let match = try await matchingWindow(for: target, refreshing: refreshing)
             try Task.checkCancellation()
-            guard let window else { throw CaptureError.windowNotFound(target.id) }
+            guard let match else { throw CaptureError.windowNotFound(target.id) }
+            let window = match.window
 
             let probe = LatencyProbe("capture.snapshot.window")
             defer { probe.end() }
             let currentBounds = try Self.currentBounds(of: target, expectedPID: target.pid ?? window.owningApplication?.processID)
             let captureShadow = shadow && !target.hasPaddedPopupBounds
-            let capture = try await windowFilter(window)
+            let capture = try await windowFilter(window, match.snapshot.displays, match.snapshot.windows)
             let frame = try await ScreenCapturer.captureNativeWindow(
                 window, target: target, capture: capture, shadow: captureShadow, layout: layout,
                 showsCursor: showsCursor, currentBounds: currentBounds
             )
-            let refreshed = try await matchingWindow(for: target, refreshing: true)
+            let refreshed = try await matchingWindow(for: target, refreshing: true)?.window
             let boundsAfterCapture = try Self.currentBounds(
                 of: target, expectedPID: target.pid ?? window.owningApplication?.processID
             )
@@ -217,18 +244,23 @@ public final class ScreenCapturer {
             )
         }
 
-        private func matchingWindow(for target: WindowTarget, refreshing: Bool) async throws -> SCWindow? {
+        private func matchingWindow(
+            for target: WindowTarget, refreshing: Bool
+        ) async throws -> (window: SCWindow, snapshot: ShareableSnapshot)? {
             let matches: (SCWindow) -> Bool = {
                 Self.matches(target, id: $0.windowID, pid: $0.owningApplication?.processID)
             }
-            var window = try await windows(refreshing: refreshing).first(where: matches)
+            let initial = try await snapshot(refreshing: refreshing)
             try Task.checkCancellation()
-            guard window == nil, !refreshing else { return window }
+            if let window = initial.windows.first(where: matches) {
+                return (window, initial)
+            }
+            guard !refreshing else { return nil }
             // An automatic refresh is bounded for the session. Explicit chooser reloads have their own budget.
             let refresh = !didRefreshOnMiss
-            window = try await windows(refreshing: refresh).first(where: matches)
+            let next = try await snapshot(refreshing: refresh)
             if refresh { didRefreshOnMiss = true }
-            return window
+            return next.windows.first(where: matches).map { ($0, next) }
         }
 
         private func retryAfterGeometryChange(
@@ -412,6 +444,15 @@ public final class ScreenCapturer {
               let scene = WindowCaptureScene.read(windowID: window.windowID, expectedPID: window.owningApplication?.processID),
               scene.isOnScreen, scene.frame == window.frame
         else { return WindowPicture(image: native) }
+        if !WindowPicture.backdropShowsWindowContent(matte: matte, backdrop: display) {
+            let bareWallpaper = try? await capture.wallpaperShot(size: size)
+            try Task.checkCancellation()
+            guard let bareWallpaper,
+                  !WindowPicture.backdropMatchesWallpaper(matte: matte, backdrop: display, wallpaper: bareWallpaper) else {
+                Log.capture.notice("Window backdrop omitted window \(window.windowID, privacy: .public); keeping isolated window image")
+                return await WindowPicture.native(base: native, matte: matte, shadow: shadow)
+            }
+        }
         return await WindowPicture.render(base: native, matte: matte, backdrop: display, shadow: shadow)
     }
 
@@ -718,19 +759,27 @@ public final class ScreenCapturer {
     private static func windowCaptureFilter(
         for window: SCWindow, in content: SCShareableContent
     ) -> WindowCaptureFilter {
-        let displays = content.displays
+        windowCaptureFilter(for: window, displays: content.displays, windows: content.windows)
+    }
+
+    private static func windowCaptureFilter(
+        for window: SCWindow, displays: [SCDisplay], windows: [SCWindow]
+    ) -> WindowCaptureFilter {
         guard let index = displayBoundWindowIndex(
             for: window.frame, isOnScreen: window.isOnScreen, displayFrames: displays.map(\.frame)
         ), let pid = window.owningApplication?.processID,
               let scene = WindowCaptureScene.read(windowID: window.windowID, expectedPID: pid),
               scene.isOnScreen, scene.frame == window.frame else { return .independent(window) }
         let display = displays[index]
-        let wallpaper = wallpaperWindows(in: content.windows, on: display, excluding: window.windowID)
+        let wallpaper = wallpaperWindows(in: windows, on: display, excluding: window.windowID)
         guard !wallpaper.isEmpty else { return .independent(window) }
         let filter = SCContentFilter(display: display, including: [window] + wallpaper)
         filter.includeMenuBar = false
+        let wallpaperOnly = SCContentFilter(display: display, including: wallpaper)
+        wallpaperOnly.includeMenuBar = false
         return WindowCaptureFilter(
-            filter: filter, sourceRect: displayBoundWindowSourceRect(for: window.frame, on: display.frame),
+            filter: filter, wallpaperFilter: wallpaperOnly,
+            sourceRect: displayBoundWindowSourceRect(for: window.frame, on: display.frame),
             displayID: display.displayID, displayFrame: display.frame
         )
     }

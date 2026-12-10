@@ -254,24 +254,32 @@ extension RecordingCoordinator {
         let destination = draft.movieURL.deletingPathExtension().appendingPathExtension(output == .gif ? "gif" : "mp4")
         do {
             let file = try await makeFile(of: draft, as: output, at: destination)
+            let targetBytes = plan?.choices.targetSizeBytes ?? 0
+            let sizeReport = targetBytes > 0
+                ? RecordingSizeReport(actualBytes: file.byteCount, targetBytes: targetBytes)
+                : nil
             let (resolvedTelemetry, recoveredDraftTelemetry) = await recordingTelemetry(for: draft, output: output, file: file, supplied: telemetry)
             if let resolvedTelemetry {
                 try await keepStudioRecording(
                     draft, file: file, plan: plan, displayID: displayID, resolvedTelemetry: resolvedTelemetry,
-                    recoveredDraftTelemetry: recoveredDraftTelemetry, interruption: interruption, isRecovery: isRecovery, probe: probe
+                    recoveredDraftTelemetry: recoveredDraftTelemetry, interruption: interruption,
+                    sizeReport: sizeReport, isRecovery: isRecovery, probe: probe
                 )
                 return .studio
             }
             let entry = try await deliver(
                 file, startedAt: draft.info?.startedAt ?? .now, appName: draft.info?.appName ?? plan?.appName,
                 pixelsPerPoint: draft.info?.pixelsPerPoint, displayID: displayID, countsAsRecording: plan != nil,
-                copiesToClipboard: copiesToClipboard
+                copiesToClipboard: copiesToClipboard, sizeReport: sizeReport
             )
             drafts.remove(draft)
             probe.end()
             Log.recording.notice("Kept a recording of \(file.duration, format: .fixed(precision: 2), privacy: .public) s, \(file.pixelWidth, privacy: .public)x\(file.pixelHeight, privacy: .public), \(file.byteCount, privacy: .public) bytes as \(entry.fileName, privacy: .private)\(writer.map { ", \($0.framesWritten) frames written, \($0.framesDropped) dropped" } ?? "", privacy: .public)")
             if let interruption {
-                presentInterruptionKept(interruption, keptDuration: file.duration)
+                presentInterruptionKept(interruption, keptDuration: file.duration, sizeReport: sizeReport)
+            } else if let sizeReport, !isRecovery {
+                notice.show(sizeReport.summary, near: NSEvent.mouseLocation)
+                VoiceOver.announce(sizeReport.summary)
             } else if !isRecovery {
                 VoiceOver.announce(output == .gif ? String(localized: "GIF made.") : String(localized: "Recording stopped."))
             }
@@ -295,7 +303,8 @@ extension RecordingCoordinator {
 
     private func keepStudioRecording(
         _ draft: RecordingDrafts.Draft, file: KeptFile, plan: Plan?, displayID: CGDirectDisplayID, resolvedTelemetry: StudioTelemetry,
-        recoveredDraftTelemetry: StudioDraftTelemetry?, interruption: Interruption?, isRecovery: Bool, probe: LatencyProbe
+        recoveredDraftTelemetry: StudioDraftTelemetry?, interruption: Interruption?,
+        sizeReport: RecordingSizeReport?, isRecovery: Bool, probe: LatencyProbe
     ) async throws {
         // Studio: no card or clipboard yet; they come with the first movie exported from its window.
         let entry = try history.add(
@@ -328,7 +337,11 @@ extension RecordingCoordinator {
         if plan != nil { onRecordingCompleted?() }
         onKept?(entry)
         probe.end()
-        if let interruption { presentInterruptionKept(interruption, keptDuration: file.duration) }
+        if let interruption {
+            presentInterruptionKept(interruption, keptDuration: file.duration, sizeReport: sizeReport)
+        } else if let sizeReport, !isRecovery {
+            notice.show(sizeReport.summary, near: NSEvent.mouseLocation)
+        }
         await openKeptStudio(entry, project: project, saveResult: saveResult, isRecovery: isRecovery)
     }
 
@@ -449,7 +462,7 @@ extension RecordingCoordinator {
         )
     }
 
-    private func presentInterruptionKept(_ interruption: Interruption, keptDuration: TimeInterval) {
+    private func presentInterruptionKept(_ interruption: Interruption, keptDuration: TimeInterval, sizeReport: RecordingSizeReport? = nil) {
         let keptTime = RecordingControlBar.format(.seconds(max(0, keptDuration)))
         switch interruption {
         case .streamStopped(let stoppedAt, let reason):
@@ -470,6 +483,11 @@ extension RecordingCoordinator {
                 title: String(localized: "Recording Stopped — Disk Space Low"),
                 message: String(localized: "Recording stopped at \(stoppedTime) because disk space ran low. The recording up to \(keptTime) was kept.")
             )
+        case .reachedSizeLimit(_, let targetBytes):
+            let message = sizeReport?.summary
+                ?? String(localized: "Recording stopped at \(RecordingSizeTarget.formatBytes(targetBytes)) limit.")
+            notice.show(message, near: NSEvent.mouseLocation)
+            VoiceOver.announce(message)
         }
     }
 
@@ -491,6 +509,11 @@ extension RecordingCoordinator {
             presentWarning(
                 title: String(localized: "Recording Stopped — Disk Space Low"),
                 message: String(localized: "Recording stopped at \(stoppedTime) because disk space ran low before any frames were saved.")
+            )
+        case .reachedSizeLimit(_, let targetBytes):
+            notice.show(
+                String(localized: "Recording reached the \(RecordingSizeTarget.formatBytes(targetBytes)) limit before any frames were saved."),
+                near: NSEvent.mouseLocation
             )
         }
     }
@@ -514,6 +537,12 @@ extension RecordingCoordinator {
             presentWarning(
                 title: String(localized: "Recording Stopped — Disk Space Low"),
                 message: String(localized: "Recording stopped at \(stoppedTime) because disk space ran low, and the recording couldn’t be finished yet. Free up space — OhMyShot kept the draft and will try again next time it starts.")
+            )
+        case .reachedSizeLimit(let stoppedAt, _):
+            let stoppedTime = RecordingControlBar.format(stoppedAt)
+            presentWarning(
+                title: String(localized: "Recording Couldn’t Be Kept"),
+                message: String(localized: "Recording stopped at the size limit (\(stoppedTime)), and couldn’t be finished yet. OhMyShot kept the draft and will try again next time it starts.")
             )
         }
     }
@@ -580,7 +609,7 @@ extension RecordingCoordinator {
     /// says so, and given a card.
     func deliver(
         _ file: KeptFile, startedAt: Date, appName: String?, pixelsPerPoint: Double?, displayID: CGDirectDisplayID,
-        countsAsRecording: Bool = false, copiesToClipboard: Bool = true
+        countsAsRecording: Bool = false, copiesToClipboard: Bool = true, sizeReport: RecordingSizeReport? = nil
     ) async throws -> HistoryItem {
         let name = fileName(startedAt: startedAt, appName: appName)
         let entry = try history.add(
@@ -590,7 +619,7 @@ extension RecordingCoordinator {
         let releaseDelivery = acquireDeliveryLease?(entry.id)
         defer { releaseDelivery?() }
         if countsAsRecording { onRecordingCompleted?() }
-        await present(entry, displayID: displayID, copiesToClipboard: copiesToClipboard)
+        await present(entry, displayID: displayID, copiesToClipboard: copiesToClipboard, sizeReport: sizeReport)
         onKept?(entry)
         return entry
     }

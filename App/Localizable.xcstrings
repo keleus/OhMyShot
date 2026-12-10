@@ -5215,6 +5215,108 @@
         }
       }
     },
+    "Live Translate" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traducción en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduction en direct"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ翻訳"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "实时翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時翻譯"
+          }
+        }
+      }
+    },
+    "Live Translate started." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traducción en vivo iniciada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduction en direct démarrée."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ翻訳を開始しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已启动实时翻译。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已啟動即時翻譯。"
+          }
+        }
+      }
+    },
+    "Live Translate stopped." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traducción en vivo detenida."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduction en direct arrêtée."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ翻訳を停止しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止实时翻译。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止即時翻譯。"
+          }
+        }
+      }
+    },
     "Lock Canvas" : {
       "localizations" : {
         "es" : {
@@ -8295,6 +8397,40 @@
         }
       }
     },
+    "Recording reached the %@ limit before any frames were saved." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La grabación alcanzó el límite de %@ antes de guardar algún fotograma."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’enregistrement a atteint la limite de %@ avant qu’une image ne soit enregistrée."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フレームが保存される前に収録が %@ の上限に達しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制在保存任何帧之前就已达到 %@ 上限。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "錄製在儲存任何影格之前即已達到 %@ 上限。"
+          }
+        }
+      }
+    },
     "Recording resumed." : {
       "localizations" : {
         "es" : {
@@ -8433,6 +8569,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "因磁碟空間不足，錄製已在 %1$@ 停止。已保留至 %2$@ 的內容。"
+          }
+        }
+      }
+    },
+    "Recording stopped at %@ limit." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La grabación se detuvo al alcanzar el límite de %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’enregistrement s’est arrêté à la limite de %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の上限に達したため収録を停止しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制已在达到 %@ 上限时停止。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "錄製已在達到 %@ 上限時停止。"
+          }
+        }
+      }
+    },
+    "Recording stopped at the size limit (%@), and couldn’t be finished yet. OhMyShot kept the draft and will try again next time it starts." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La grabación se detuvo al llegar al límite de tamaño (%@) y aún no pudo finalizarse. OhMyShot guardó el borrador y lo intentará de nuevo la próxima vez que se inicie."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’enregistrement s’est arrêté à la limite de taille (%@) et n’a pas encore pu être finalisé. OhMyShot a conservé le brouillon et réessaiera au prochain lancement."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サイズ上限（%@）に達したため収録を停止しましたが、まだ完了できませんでした。OhMyShot は下書きを保持しており、次回起動時に再試行します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "录制已在达到大小上限（%@）时停止，且暂时无法完成保存。OhMyShot 已保留草稿，将在下次启动时重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "錄製已在達到大小上限（%@）時停止，且暫時無法完成儲存。OhMyShot 已保留草稿，將在下次啟動時重試。"
           }
         }
       }
@@ -10318,6 +10522,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止螢幕畫筆"
+          }
+        }
+      }
+    },
+    "Stop Live Translate" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener traducción en vivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter la traduction en direct"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブ翻訳を停止"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止实时翻译"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止即時翻譯"
           }
         }
       }
@@ -12599,6 +12837,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "版本 %@"
+          }
+        }
+      }
+    },
+    "Watched window closed. Live Translate stopped." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se cerró la ventana observada. Se detuvo la traducción en vivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La fenêtre surveillée a été fermée. Traduction en direct arrêtée."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "監視中のウインドウが閉じられたため、ライブ翻訳を停止しました。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "监视的窗口已关闭，实时翻译已停止。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "監視的視窗已關閉，即時翻譯已停止。"
           }
         }
       }

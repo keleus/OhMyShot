@@ -41,10 +41,14 @@ public enum CaptureShortcut: String, CaseIterable, Sendable {
     case captureText
     /// Capture Text with the lines of each paragraph joined.
     case captureTextJoined
+    /// Capture Text directly into the full Recognized Text window.
+    case captureTextInWindow
     /// Choose a formula and copy it as LaTeX, read by the formula pack.
     case captureFormula
     /// Drag over text and its translation covers it, in place.
     case translateArea
+    /// Continuously watch and translate text on the live screen.
+    case liveTranslate
     /// Take a color off the frozen screen.
     case pickColor
     /// Measure the frozen screen.
@@ -121,8 +125,10 @@ public enum CaptureShortcut: String, CaseIterable, Sendable {
         case .scrollingCapture: String(localized: "Scrolling Capture", bundle: .module)
         case .captureText: String(localized: "Capture Text", bundle: .module)
         case .captureTextJoined: String(localized: "Capture Text, Joining Lines", bundle: .module)
+        case .captureTextInWindow: String(localized: "Capture Text in Window", bundle: .module)
         case .captureFormula: String(localized: "Capture Formula", bundle: .module)
         case .translateArea: String(localized: "Translate Area", bundle: .module)
+        case .liveTranslate: String(localized: "Live Translate", bundle: .module)
         case .pickColor: String(localized: "Pick Color", bundle: .module)
         case .measure: String(localized: "Measure", bundle: .module)
         case .drawOnScreen: String(localized: "Draw on Screen", bundle: .module)
@@ -557,7 +563,7 @@ public final class HotkeyCenter {
         case .saveReplay: profile == .development ? KeyboardShortcuts.Shortcut(.minus, modifiers: modifiers) : nil
         case .scrollingCapture: profile == .development ? KeyboardShortcuts.Shortcut(.equal, modifiers: modifiers) : nil
         case .captureWindow, .capturePreviousArea, .selfTimer, .captureAreaAndCopy, .captureAreaAndSave, .captureAreaAndAnnotate, .captureAreaAndUpload,
-             .captureFullscreenAndUpload, .captureTextJoined, .captureFormula, .openHistory, .copyLatestCapture, .annotateLatestCapture,
+             .captureFullscreenAndUpload, .captureTextJoined, .captureTextInWindow, .captureFormula, .liveTranslate, .openHistory, .copyLatestCapture, .annotateLatestCapture,
              .openFromClipboard, .recognizeClipboard, .controlQuickAccess, .drawOnScreen, .screenGuides, .pinFromClipboard, .togglePins, .toggleDesktopIcons,
              .pauseRecording, .toggleRecordingMicrophone, .restoreRecentlyClosed: nil
         }

@@ -9,6 +9,40 @@ Each entry links its implementation commits or merged pull request and credits v
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
+### Customizable toolbars, Quick Access cards & faster window capture
+
+- **Customize All-In-One bars & Copy & Close.** Choose which modes and action chips appear—and in what order—in Settings › Capture › All-In-One › Customize Toolbar…. Add **Copy & Close** to copy a capture and finish immediately without opening a Quick Access card or triggering save/upload actions.
+- **Customize Quick Access buttons & Undo duration.** Show, hide, or reorder Copy, Save, and side buttons in Settings › Quick Access › Customize Buttons…, with optional **AirDrop** and **Share…** buttons directly on cards. Set how long Undo stays available after deleting a card (`Off`, `2 seconds`, or `5 seconds`) in Settings › Quick Access › Undo after deleting.
+- **One-click window capture.** Enable *All-In-One captures a window in one click* in Settings › Capture › Windows to capture the highlighted window immediately on click or Return (including multi-window Shift selections).
+
+### Cloud translation, pinned measurements & Custom HTTP deletion
+
+- **Translate screenshots with a cloud model.** Pick any configured Cloud reading model in Settings › Text › Cloud translation to translate recognized text in Translate Area and the Recognized Text window (sending only recognized text, never the image), with automatic fallback to Apple Translation if the model cannot respond.
+- **Pin measurements on screen.** Press `P` or choose *Pin Measurement* from Measure's new right-click menu to keep ruler readings pinned above live windows across displays as click-through overlays (excluded from captures). Press Measure's shortcut again or choose *Clear Pinned Measurements* to clear them.
+- **Delete Custom HTTP uploads from storage.** Configure an optional deletion request (`DELETE`, `GET`, or `POST` with `{key}` and a response JSON path such as `data.delete_hash`) on Custom HTTP destinations so *Delete from Storage…* and *Test Upload* can remove uploaded files cleanly.
+
+### Stage Manager, macOS 15 & interaction fixes
+
+- **Stage Manager window capture fix.** Fixed window captures in macOS Stage Manager showing right through to the desktop wallpaper by keeping display/window snapshots in sync, detecting compositor wallpaper passthrough with an automatic fallback to the isolated window image, and filtering out Stage Manager overlay and off-display strip windows.
+- **Steadier launcher, Quick Access swipes & macOS 15 window framing.** Clicking in another app now reliably dismisses the menu bar launcher; slow two-finger swipes stay locked to the card they began on without sticking or closing a neighbor; and macOS 15 window screenshots are framed centered in their shadow.
+
+### Added
+
+- **Customizable All-In-One toolbars and Copy & Close ([#109], [#103], [5982035]).** Added Settings › Capture › All-In-One › Customize Toolbar… to show, hide, and reorder both the pre-selection modes bar and the post-selection action bar while preserving keyboard shortcuts for hidden items, plus an optional Copy & Close action. Requested by Keleus.
+- **One-click window capture and customizable Quick Access card buttons ([#112], [#106], [39340d3]).** Added *All-In-One captures a window in one click* in Settings › Capture › Windows, and Settings › Quick Access › Customize Buttons… to reorder or hide card buttons and optionally add AirDrop and Share… (with AirDrop also added to the More menu). Requested by purpose-xuxu.
+- **Cloud model translation ([#107], [#101], [5108564]).** Added Settings › Text › Cloud translation so Translate Area and the Recognized Text window can translate recognized text using any configured Cloud reading model, falling back gracefully to Apple Translation with status indicators and retry controls while keeping automation local. Requested by Eason-H3.
+- **Pin measurements on screen ([#108], [#102], [4d130db]).** Added `P` and Measure's right-click *Pin Measurement* action to pin click-through measurement overlays across displays, with *Clear Pinned Measurements* and shortcut toggling while keeping pinned overlays out of captures. Requested by Chikomago.
+- **Custom HTTP upload deletion ([#110], [#105], [cb97ed9]).** Added optional server-driven deletion requests (`DELETE`, `GET`, or `POST` with `{key}` and JSON-path credential extraction) to Custom HTTP destinations, wired into *Delete from Storage…* and *Test Upload*. Requested by love4taylor.
+- **Configurable Undo duration after deleting a Quick Access card ([#111], [#100], [fc31aa1]).** Added Settings › Quick Access › Undo after deleting (`Off`, `2 seconds`, or `5 seconds`, default `5 seconds`). Requested by robinlubin.
+
+### Fixed
+
+- **Stage Manager window capture wallpaper passthrough and overlay interference ([a1c4726]).** Reused each snapshot's own `SCShareableContent` displays and windows when building capture filters, added backdrop verification to fall back to the isolated window image when ScreenCaptureKit returns desktop wallpaper instead of window pixels, and excluded `com.apple.WindowManager` Stage Manager helper overlays and off-display auto-hidden strip windows from window discovery and occlusion. Reported by Stark-X.
+- **Menu bar launcher outside-click dismissal and Quick Access swipe tracking ([#111], [#104], [fc31aa1]).** Closed the menu bar launcher popover on clicks in other apps via a global mouse-down monitor, and locked two-finger card swipes to the originating card with a 30% width / velocity close threshold so slow swipes no longer stick or dismiss adjacent cards. Reported by Chikomago.
+- **Centered window captures on macOS 15 ([#112], [#106], [39340d3]).** Sized macOS 15 stream window captures to the window's pixel bounds plus shadow margin and cropped back to drawn pixels so windows are centered in their shadow instead of anchored top-left.
+
 ## [0.8.0] - 2026-12-08
 
 ### macOS 15 Sequoia & richer capture tools
@@ -803,6 +837,26 @@ Each entry links its implementation commits or merged pull request and credits v
 [#95]: https://github.com/MMFoundation/OhMyShot/pull/95
 [#96]: https://github.com/MMFoundation/OhMyShot/pull/96
 [3e80f3a]: https://github.com/MMFoundation/OhMyShot/commit/3e80f3ad3b8359ba899d127cedab9bd7dc1f766b
+[#100]: https://github.com/MMFoundation/OhMyShot/issues/100
+[#101]: https://github.com/MMFoundation/OhMyShot/issues/101
+[#102]: https://github.com/MMFoundation/OhMyShot/issues/102
+[#103]: https://github.com/MMFoundation/OhMyShot/issues/103
+[#104]: https://github.com/MMFoundation/OhMyShot/issues/104
+[#105]: https://github.com/MMFoundation/OhMyShot/issues/105
+[#106]: https://github.com/MMFoundation/OhMyShot/issues/106
+[#107]: https://github.com/MMFoundation/OhMyShot/pull/107
+[#108]: https://github.com/MMFoundation/OhMyShot/pull/108
+[#109]: https://github.com/MMFoundation/OhMyShot/pull/109
+[#110]: https://github.com/MMFoundation/OhMyShot/pull/110
+[#111]: https://github.com/MMFoundation/OhMyShot/pull/111
+[#112]: https://github.com/MMFoundation/OhMyShot/pull/112
+[5982035]: https://github.com/MMFoundation/OhMyShot/commit/59820357b6880bbddf6dec402b9554ff856ebc6d
+[39340d3]: https://github.com/MMFoundation/OhMyShot/commit/39340d3e1527399892ca719f8f20f31cfdb66131
+[5108564]: https://github.com/MMFoundation/OhMyShot/commit/51085646ab4a7d88810fd6b65fe645d98c94ea47
+[cb97ed9]: https://github.com/MMFoundation/OhMyShot/commit/cb97ed9bbf8a40aa960db5a08c3e5c4230d68ac5
+[4d130db]: https://github.com/MMFoundation/OhMyShot/commit/4d130db515bf10a156c081339937ef27282c9269
+[fc31aa1]: https://github.com/MMFoundation/OhMyShot/commit/fc31aa16e813f1659f7d932fe5d2b2808556e123
+[a1c4726]: https://github.com/MMFoundation/OhMyShot/commit/a1c47266dba427f16d994f5221705fc59cc02ad3
 [@BenjaminD2023]: https://github.com/BenjaminD2023
 [@bobbyhuang-dev]: https://github.com/bobbyhuang-dev
 [@fzlzjerry]: https://github.com/fzlzjerry

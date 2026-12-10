@@ -73,6 +73,8 @@ final class RecordingCoordinator {
     var shortcutKeys: (() -> String?)?
     /// Toggles Draw on Screen mid-recording when the control bar's Draw chip is pressed.
     var onDrawOnScreen: (() -> Void)?
+    /// Optional extra window IDs owned by OhMyShot (e.g. Live Translate overlay) to include in area/display recordings.
+    var extraIncludedWindowIDs: (() -> Set<CGWindowID>)?
     /// Ephemeral desktop icon cover used when "Hide desktop icons while capturing" is turned on.
     var desktopIcons: DesktopCover?
     private var hidesDesktopForRecording = false
@@ -123,6 +125,7 @@ final class RecordingCoordinator {
         case streamStopped(stoppedAt: Duration, reason: String)
         case writerFailed(stoppedAt: Duration, writtenDuration: Duration)
         case lowDiskSpace(stoppedAt: Duration)
+        case reachedSizeLimit(stoppedAt: Duration, targetBytes: Int)
     }
 
     /// The keys pressed, shown over what is recorded while it records.
@@ -248,7 +251,8 @@ final class RecordingCoordinator {
             output: settings.recordingOutput, systemAudio: settings.recordingSystemAudio, microphone: settings.recordingMicrophone,
             microphoneID: settings.recordingMicrophoneID, showsClicks: settings.recordingShowsClicks,
             showsKeystrokes: settings.recordingShowsKeystrokes, camera: settings.recordingCamera, cameraID: settings.recordingCameraID,
-            cameraStyle: settings.recordingCameraStyle
+            cameraStyle: settings.recordingCameraStyle, resolution: settings.recordingResolution,
+            targetSizeMB: settings.recordingTargetSizeMB, stopsAtTargetSize: settings.recordingStopsAtTargetSize
         )
         overlay.onRecordingSetupChange = { [weak self] target, display, choices in
             guard let self else { return }
@@ -262,6 +266,9 @@ final class RecordingCoordinator {
             settings.recordingCameraID = choices.cameraID
             settings.recordingCameraStyle = choices.cameraStyle
             settings.recordingShowsClicks = choices.showsClicks
+            settings.recordingResolution = choices.resolution
+            settings.recordingTargetSizeMB = choices.targetSizeMB
+            settings.recordingStopsAtTargetSize = choices.stopsAtTargetSize
         }
         overlay.onRecordingCameraCommand = { [weak self] command in self?.camera.perform(command) }
         overlay.recordingCameraFills = { [weak self] in self?.camera.isFilling ?? false }
@@ -315,7 +322,7 @@ final class RecordingCoordinator {
             VoiceOver.announce(keys.map { String(localized: "Recording in \(seconds) seconds. Press \($0) to cancel.") }
                 ?? String(localized: "Recording in \(seconds) seconds."))
             countdown.start(
-                seconds: seconds, area: area, layout: displays.layout, outlinesArea: false,
+                seconds: seconds, area: area, layout: displays.layout, outlinesArea: false, allowsClickToSkip: true,
                 onCancel: { [weak self] in self?.cancelCountdown() }
             ) { [weak self] in
                 Task { await self?.start(plan) }
@@ -346,14 +353,26 @@ final class RecordingCoordinator {
             // Studio films the camera from a movie of its own, so its bubble stays out of the picture.
             let studio = plan.choices.output == .studio
             await hideDesktopForStartup()
-            let shown = Set([keys?.windowID, rings?.windowID, studio ? nil : camera.windowID].compactMap(\.self))
+            var shown = Set([keys?.windowID, rings?.windowID, studio ? nil : camera.windowID].compactMap(\.self))
+            if case .window = plan.target {
+            } else if let extra = extraIncludedWindowIDs?() {
+                shown.formUnion(extra)
+            }
             let source = try await capturer.recordingSource(
                 for: plan.target, on: plan.display, including: shown, hiding: settings.recordingHiddenChrome
             )
+            let appliesResolution: Bool = switch plan.target {
+            case .window, .display: true
+            case .area: false
+            }
+            let resolvedSize = appliesResolution
+                ? plan.choices.resolution.resolvedSize(sourceWidth: source.pixelWidth, sourceHeight: source.pixelHeight)
+                : (width: source.pixelWidth, height: source.pixelHeight)
             let format = RecordingFormat.choose(
-                width: source.pixelWidth, height: source.pixelHeight,
+                width: resolvedSize.width, height: resolvedSize.height,
                 framesPerSecond: settings.recordingFramesPerSecond, prefersHEVC: settings.recordingPrefersHEVC
             )
+            let outputPixelsPerPoint: Double? = source.frame.width > 0 ? Double(format.width) / Double(source.frame.width) : nil
             guard ensureDiskSpaceToStart() else {
                 phase = .idle
                 dismissStartupChrome()
@@ -361,7 +380,7 @@ final class RecordingCoordinator {
             }
             let created = try drafts.create(.init(
                 startedAt: .now, appName: plan.appName, output: plan.choices.output,
-                pixelsPerPoint: source.frame.width > 0 ? Double(source.pixelWidth) / source.frame.width : nil
+                pixelsPerPoint: outputPixelsPerPoint
             ))
             draft = created
             resetRecordingTimeline()
@@ -374,8 +393,8 @@ final class RecordingCoordinator {
                 showsCursor: plan.showsCursor && !studio, showsClicks: plan.choices.showsClicks && rings == nil && !studio,
                 movieURL: created.movieURL, usesDisplayBoundWindowFilter: source.usesDisplayBoundWindowFilter
             ))
-            try await startSession(recorder, plan: plan, draft: created, source: source, keys: keys, studio: studio,
-                                   microphoneFellBack: resolvedMic?.fellBack == true, probe: probe)
+            try await startSession(recorder, plan: plan, draft: created, source: source, pixelsPerPoint: outputPixelsPerPoint ?? 1,
+                                   keys: keys, studio: studio, microphoneFellBack: resolvedMic?.fellBack == true, probe: probe)
         } catch {
             reportStartFailure(error, draft: draft)
         }
@@ -433,7 +452,7 @@ final class RecordingCoordinator {
 
     private func startSession(
         _ recorder: ScreenRecorder, plan: Plan, draft created: RecordingDrafts.Draft, source: ScreenCapturer.RecordingSource,
-        keys: KeystrokeDisplay?, studio: Bool, microphoneFellBack: Bool, probe: LatencyProbe
+        pixelsPerPoint: Double, keys: KeystrokeDisplay?, studio: Bool, microphoneFellBack: Bool, probe: LatencyProbe
     ) async throws {
         var startupInterruption: (any Error)?
         var startupFailure: RecordingWriter.Failure?
@@ -444,7 +463,7 @@ final class RecordingCoordinator {
         // The pointer is written down from before the first frame, so the movie begins with its place.
         let telemetry = studio ? TelemetryRecorder() : nil
         let checkpointer = studio ? StudioDraftCheckpointer() : nil
-        startTelemetry(telemetry, plan: plan, source: source)
+        startTelemetry(telemetry, plan: plan, source: source, pixelsPerPoint: pixelsPerPoint)
         // The camera's frames are taken before the screen's begin, so its movie covers the first frame.
         let cameraWanted = studio && camera.isShowing
         let cameraRecorder = cameraWanted ? await recordCamera(for: plan, into: created) : nil
@@ -493,13 +512,15 @@ final class RecordingCoordinator {
         return true
     }
 
-    private func startTelemetry(_ telemetry: TelemetryRecorder?, plan: Plan, source: ScreenCapturer.RecordingSource) {
+    private func startTelemetry(
+        _ telemetry: TelemetryRecorder?, plan: Plan, source: ScreenCapturer.RecordingSource, pixelsPerPoint: Double
+    ) {
         // Keys as Settings › Recording › Keystrokes chose: under Shortcuts only, no typing is written down. They
         // are written down with Show Keystrokes off too, for Studio to show afterwards, unless Settings says not
         // or a window is recorded on its own.
         let window = plan.window
         telemetry?.start(
-            area: source.frame, pixelsPerPoint: source.frame.width > 0 ? Double(source.pixelWidth) / source.frame.width : 1,
+            area: source.frame, pixelsPerPoint: pixelsPerPoint,
             keys: TelemetryRecorder.keystrokeMode(
                 showsKeystrokes: plan.choices.showsKeystrokes, keepsForStudio: settings.recordingKeepsKeysForStudio,
                 recordsWindow: window != nil, inputMonitoringAllowed: KeyMonitor.isAllowed, mode: settings.recordingKeystrokeMode
@@ -587,7 +608,10 @@ final class RecordingCoordinator {
         guard let session else { return }
         if case .window = session.plan.target { return }
         let studio = session.plan.choices.output == .studio
-        let shown: Set<CGWindowID> = studio ? [] : Set([keystrokes?.windowID, clickRings?.windowID, camera.windowID].compactMap(\.self))
+        var shown: Set<CGWindowID> = studio ? [] : Set([keystrokes?.windowID, clickRings?.windowID, camera.windowID].compactMap(\.self))
+        if let extra = extraIncludedWindowIDs?() {
+            shown.formUnion(extra)
+        }
         do {
             let source = try await capturer.recordingSource(
                 for: session.plan.target, on: session.plan.display, including: shown, hiding: settings.recordingHiddenChrome
@@ -818,7 +842,8 @@ final class RecordingCoordinator {
             controls.onDrawOnScreen = canDrawOnScreen ? onDrawOnScreen : nil
             controls.show(
                 by: area, displays: displays.layout.displays.map(\.frame), clearing: keystrokes == nil ? 0 : KeystrokeDisplay.reservedHeight,
-                microphone: plan.choices.recordsMicrophone ? .metered : microphoneDenied ? .denied : .none
+                microphone: plan.choices.recordsMicrophone ? .metered : microphoneDenied ? .denied : .none,
+                targetBytes: plan.choices.targetSizeBytes
             )
             controls.update(drawing: isDrawing)
         }
@@ -971,6 +996,17 @@ final class RecordingCoordinator {
         let paused = session.recorder.state == .paused
         watchSoundIfNeeded(in: session, paused: paused)
         controls.update(elapsed: elapsed, paused: paused)
+        let targetBytes = session.plan.choices.targetSizeBytes
+        if targetBytes > 0 {
+            let fileBytes = (try? session.draft.movieURL.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+            controls.update(fileBytes: fileBytes, targetBytes: targetBytes)
+            if !paused, session.plan.choices.stopsAtTargetSize,
+               fileBytes >= RecordingSizeTarget.autoStopThresholdBytes(forTargetBytes: targetBytes) {
+                Log.recording.notice("Recording reached target size limit at \(RecordingControlBar.format(elapsed), privacy: .public): \(fileBytes, privacy: .public) / \(targetBytes, privacy: .public) bytes")
+                stop(interruption: .reachedSizeLimit(stoppedAt: elapsed, targetBytes: targetBytes))
+                return
+            }
+        }
         report(.recording(time: RecordingControlBar.format(elapsed), paused: paused))
         tickCount += 1
         let recorder = session.recorder

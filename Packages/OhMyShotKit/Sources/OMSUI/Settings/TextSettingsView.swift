@@ -15,12 +15,18 @@ struct TextSettingsView: View {
     var body: some View {
         SettingsPane {
             SettingsRow(String(localized: "Capture Text", bundle: .module), help: [
+                HelpTopic(String(localized: "Open in Recognized Text window", bundle: .module), Text("Opens the full Recognized Text window directly after selecting an area, instead of copying straight to the clipboard. Hold Option while selecting to do the opposite.", bundle: .module)),
                 HelpTopic(String(localized: "Show the copied text", bundle: .module), Text("A card with the copied text and a switch for its line breaks. Choose when it closes below; hovering keeps it open.", bundle: .module)),
                 HelpTopic(String(localized: "Text card position", bundle: .module), Text("Shows the result on the display where the text or formula was selected.", bundle: .module)),
                 HelpTopic(String(localized: "Close text card", bundle: .module), Text("How long the copied-text card stays. It stays open while the pointer is over it and closes the chosen time after the pointer leaves; Never keeps it until you close it. A card that says nothing was found, or that the text was not copied, always stays at least as long as it used to.", bundle: .module)),
             ]) {
-                Toggle(isOn: $settings.showTextResult) {
-                    Text("Show the copied text", bundle: .module)
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle(isOn: $settings.captureTextOpensInWindow) {
+                        Text("Open in Recognized Text window", bundle: .module)
+                    }
+                    Toggle(isOn: $settings.showTextResult) {
+                        Text("Show the copied text", bundle: .module)
+                    }
                 }
             }
             SettingsRow(String(localized: "Text card position", bundle: .module)) {
@@ -60,6 +66,7 @@ struct TextSettingsView: View {
                 HelpTopic(String(localized: "Recognition languages", bundle: .module), Text("Automatic uses your macOS preferred languages. Choose a language preset or enter comma-separated BCP-47 tags (such as ko-KR, ru-RU, ar-SA, fr-FR) to read scripts Vision does not run by default.", bundle: .module)),
                 AppTextSetting.help,
                 HelpTopic(String(localized: "Translate into", bundle: .module), Text("Automatic picks the first of your preferred languages that the text isn’t already in. Translation runs on this Mac; a language is downloaded the first time it’s needed.", bundle: .module)),
+                HelpTopic(String(localized: "Live Translate", bundle: .module), Text("Continuously translates text on your screen—including vertical manga speech bubbles—without re-selecting each page. Replace original text overlays the translation in place; Beside original text floats callouts next to each block. Turn on Show live translations in recordings to include the overlay in screen recordings.", bundle: .module)),
             ] + (cloudModels == nil ? [] : [CloudTranslationSetting.help])) {
                 Picker(selection: $settings.textRecognitionKeepsLineBreaks) {
                     Text("Keep line breaks", bundle: .module).tag(true)
@@ -90,6 +97,22 @@ struct TextSettingsView: View {
                 .labelsHidden()
                 .fixedSize()
                 .task { translationTargets = await Translator.targets() }
+            }
+            SettingsRow(String(localized: "Live Translate", bundle: .module)) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Picker(selection: $settings.liveTranslationPlacement) {
+                        Text("Replace original text", bundle: .module).tag(LiveTranslationPlacement.replace)
+                        Text("Beside original text", bundle: .module).tag(LiveTranslationPlacement.beside)
+                    } label: {
+                        Text("Live Translate placement", bundle: .module)
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+
+                    Toggle(isOn: $settings.liveTranslationAppearsInRecordings) {
+                        Text("Show live translations in recordings", bundle: .module)
+                    }
+                }
             }
             if let cloudModels {
                 SettingsRow(String(localized: "Cloud translation", bundle: .module)) {

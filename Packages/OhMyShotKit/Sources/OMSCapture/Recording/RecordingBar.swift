@@ -43,6 +43,10 @@ final class RecordingBar: NSView {
     var onCameraCommand: ((CameraBubbleCommand) -> Void)?
     /// Whether the camera fills what is recorded, for Fill the Recording's checkmark.
     var cameraFills: () -> Bool = { false }
+    /// Output resolution chosen from the resolution chip or compact options menu.
+    var onResolution: ((RecordingResolution) -> Void)?
+    /// Target file size (MB, 0 = off) and auto-stop flag chosen from the target-size chip or options menu.
+    var onTargetSize: ((Int, Bool) -> Void)?
     var onRecord: (() -> Void)?
     var onCancel: (() -> Void)?
     /// The all-windows selector requires an explicit selection before Record can run.
@@ -66,10 +70,18 @@ final class RecordingBar: NSView {
     private var microphoneID = ""
     private var cameraID = ""
     private var cameraStyle = CameraStyle()
+    private var resolution: RecordingResolution = .native
+    private var targetSizeMB = 0
+    private var stopsAtTargetSize = false
+    private var sourcePixelSize: CGSize = .zero
+    private var showsResolutionChip: Bool
     /// A window is recorded on its own: what the app shows over the screen can't be in it.
     private(set) var recordsWindow: Bool
     private let compact: Bool
     private var optionsButton: BarButton?
+    private var resolutionButton: BarButton?
+    private var targetSizeButton: BarButton?
+    private var targetSizeWidth: NSLayoutConstraint?
     private var hovered: NSButton?
     /// The name of the microphone or camera a chip that is on records, by its ID (empty for the system's default).
     private let deviceName: (Toggle, String) -> String?
@@ -92,8 +104,14 @@ final class RecordingBar: NSView {
 
     /// `deviceName` names the microphone or camera a chip records; by default the device itself is asked, once access
     /// to it is granted (asking starts the system's capture machinery, and only for that one device).
-    init(choices: RecordingChoices, recordsWindow: Bool = false, compact: Bool = false, deviceName: @escaping (Toggle, String) -> String? = RecordingBar.lookUpDevice) {
+    init(
+        choices: RecordingChoices, recordsWindow: Bool = false, showsResolution: Bool = false,
+        sourcePixelSize: CGSize = .zero, compact: Bool = false,
+        deviceName: @escaping (Toggle, String) -> String? = RecordingBar.lookUpDevice
+    ) {
         self.recordsWindow = recordsWindow
+        self.showsResolutionChip = showsResolution
+        self.sourcePixelSize = sourcePixelSize
         self.compact = compact
         self.deviceName = deviceName
         container = GlassSurface.makeContainer()
@@ -112,6 +130,7 @@ final class RecordingBar: NSView {
         stack.orientation = .horizontal
         stack.spacing = 2
         stack.alignment = .centerY
+        stack.detachesHiddenViews = true
         stack.edgeInsets = NSEdgeInsets(top: Self.inset, left: Self.inset, bottom: Self.inset, right: Self.inset)
         // Built with room, so no chip's size breaks before the bar is first placed (`rearrange`).
         stack.makeRoom()
@@ -133,6 +152,15 @@ final class RecordingBar: NSView {
             button.setAccessibilityRole(.popUpButton)
             optionsButton = button
             stack.addArrangedSubview(button)
+        } else {
+            let resButton = makeResolutionButton()
+            resolutionButton = resButton
+            resButton.isHidden = !showsResolutionChip
+            stack.addArrangedSubview(resButton)
+
+            let sizeButton = makeTargetSizeButton()
+            targetSizeButton = sizeButton
+            stack.addArrangedSubview(sizeButton)
         }
         addDivider()
         configureRecordButton()
@@ -196,13 +224,24 @@ final class RecordingBar: NSView {
         layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: radius, cornerHeight: radius, transform: nil)
     }
 
-    /// Shows the choices as they are now, updating whether a standalone window is targeted when given.
-    func update(_ choices: RecordingChoices, recordsWindow: Bool? = nil) {
+    /// Shows the choices as they are now, updating whether a standalone window is targeted, whether the resolution
+    /// picker applies, and the source's native pixel dimensions when given.
+    func update(
+        _ choices: RecordingChoices, recordsWindow: Bool? = nil,
+        showsResolution: Bool? = nil, sourcePixelSize: CGSize? = nil
+    ) {
         if let recordsWindow { self.recordsWindow = recordsWindow }
+        if let showsResolution { self.showsResolutionChip = showsResolution }
+        if let sourcePixelSize { self.sourcePixelSize = sourcePixelSize }
         output = choices.output
         microphoneID = choices.microphoneID
         cameraID = choices.cameraID
         cameraStyle = choices.cameraStyle
+        resolution = choices.resolution
+        targetSizeMB = choices.targetSizeMB
+        stopsAtTargetSize = choices.stopsAtTargetSize
+        updateResolutionChip()
+        updateTargetSizeChip()
         optionsButton?.title = switch choices.output {
         case .video: String(localized: "Options", bundle: .module)
         case .gif: String(localized: "GIF", bundle: .module)
@@ -311,6 +350,14 @@ final class RecordingBar: NSView {
             }
             for button in [recordButton, cancelButton] + [optionsButton].compactMap({ $0 }) {
                 button.layer?.backgroundColor = button === hovered ? hover : .clear
+            }
+            if let resolutionButton {
+                let active = effectiveResolution != .native
+                resolutionButton.layer?.backgroundColor = active ? selected : resolutionButton === hovered ? hover : .clear
+            }
+            if let targetSizeButton {
+                let active = targetSizeMB > 0
+                targetSizeButton.layer?.backgroundColor = active ? selected : targetSizeButton === hovered ? hover : .clear
             }
             micMeterTrack.backgroundColor = NSColor.labelColor.withAlphaComponent(contrast ? 0.3 : 0.16).cgColor
             micMeterFill.backgroundColor = NSColor.controlAccentColor.cgColor
@@ -543,7 +590,180 @@ final class RecordingBar: NSView {
             item.submenu = makeCameraMenu()
             menu.addItem(item)
         }
+        menu.addItem(.separator())
+        let resolutionItem = NSMenuItem(title: String(localized: "Resolution", bundle: .module), action: nil, keyEquivalent: "")
+        resolutionItem.submenu = makeResolutionMenu()
+        menu.addItem(resolutionItem)
+        let sizeItem = NSMenuItem(title: String(localized: "Target File Size", bundle: .module), action: nil, keyEquivalent: "")
+        sizeItem.submenu = makeTargetSizeMenu()
+        menu.addItem(sizeItem)
         menu.popUp(under: sender)
+    }
+
+    // MARK: Resolution & Target File Size
+
+    private var effectiveResolution: RecordingResolution {
+        guard sourcePixelSize.width > 0, sourcePixelSize.height > 0 else { return resolution }
+        return resolution.isApplicable(toWidth: Int(sourcePixelSize.width), height: Int(sourcePixelSize.height)) ? resolution : .native
+    }
+
+    private func makeResolutionButton() -> BarButton {
+        let button = BarButton(title: RecordingResolution.native.shortTag, image: NSImage(), target: self, action: #selector(showResolutionMenu(_:)))
+        configureChip(button)
+        button.horizontalPadding = 9
+        button.imagePosition = .noImage
+        button.setAccessibilityRole(.popUpButton)
+        button.setAccessibilityLabel(String(localized: "Resolution", bundle: .module))
+        return button
+    }
+
+    private func makeTargetSizeButton() -> BarButton {
+        let image = NSImage(systemSymbolName: "target", accessibilityDescription: String(localized: "Target File Size", bundle: .module))?
+            .withSymbolConfiguration(.init(pointSize: 13.5, weight: .medium))
+        let button = BarButton(title: "", image: image ?? NSImage(), target: self, action: #selector(showTargetSizeMenu(_:)))
+        configureChip(button)
+        button.imagePosition = .imageOnly
+        button.imageHugsTitle = true
+        button.setAccessibilityRole(.popUpButton)
+        button.setAccessibilityLabel(String(localized: "Target File Size", bundle: .module))
+        let width = button.widthAnchor.constraint(equalToConstant: Self.chip)
+        width.isActive = true
+        targetSizeWidth = width
+        return button
+    }
+
+    private func updateResolutionChip() {
+        guard let button = resolutionButton else { return }
+        button.isHidden = !showsResolutionChip
+        let shown = effectiveResolution
+        let active = shown != .native
+        button.title = shown.shortTag
+        button.attributedTitle = NSAttributedString(string: shown.shortTag, attributes: [
+            .font: Theme.Typeface.label(size: 12, weight: active ? .semibold : .medium),
+            .foregroundColor: active ? NSColor.controlAccentColor : NSColor.labelColor,
+        ])
+        let detail: String
+        if sourcePixelSize.width > 0, sourcePixelSize.height > 0 {
+            let resolved = shown.resolvedSize(sourceWidth: Int(sourcePixelSize.width), sourceHeight: Int(sourcePixelSize.height))
+            detail = String(localized: "Resolution: \(shown.shortTag) (\(resolved.width) × \(resolved.height))", bundle: .module)
+        } else {
+            detail = String(localized: "Resolution: \(shown.shortTag)", bundle: .module)
+        }
+        button.toolTip = detail
+        button.setAccessibilityValue(shown.shortTag)
+        button.setAccessibilityHelp(detail)
+    }
+
+    private func updateTargetSizeChip() {
+        guard let button = targetSizeButton else { return }
+        let active = targetSizeMB > 0
+        button.contentTintColor = active ? .controlAccentColor : .labelColor
+        if active {
+            let formatted = RecordingSizeTarget.formatTargetMB(targetSizeMB)
+            button.imagePosition = .imageLeading
+            button.horizontalPadding = 8
+            button.title = formatted
+            button.attributedTitle = NSAttributedString(string: formatted, attributes: [
+                .font: Theme.Typeface.label(size: 11.5, weight: .semibold),
+                .foregroundColor: NSColor.labelColor,
+            ])
+            targetSizeWidth?.isActive = false
+            let tip = stopsAtTargetSize
+                ? String(localized: "Target file size: \(formatted) (stops automatically at limit)", bundle: .module)
+                : String(localized: "Target file size: \(formatted) (report after recording)", bundle: .module)
+            button.toolTip = tip
+            button.setAccessibilityValue(formatted)
+            button.setAccessibilityHelp(tip)
+        } else {
+            button.imagePosition = .imageOnly
+            button.horizontalPadding = 0
+            button.title = ""
+            button.attributedTitle = NSAttributedString(string: "")
+            targetSizeWidth?.isActive = true
+            let tip = String(localized: "Target file size: Off", bundle: .module)
+            button.toolTip = tip
+            button.setAccessibilityValue(String(localized: "Off", bundle: .module))
+            button.setAccessibilityHelp(tip)
+        }
+    }
+
+    @objc private func showResolutionMenu(_ sender: NSButton) {
+        makeResolutionMenu().popUp(under: sender)
+    }
+
+    func makeResolutionMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.addItem(.sectionHeader(title: String(localized: "Resolution", bundle: .module)))
+        let hasSize = sourcePixelSize.width > 0 && sourcePixelSize.height > 0
+        let options = hasSize
+            ? RecordingResolution.applicableOptions(forWidth: Int(sourcePixelSize.width), height: Int(sourcePixelSize.height))
+            : RecordingResolution.allCases
+        let checked = effectiveResolution
+        for option in options {
+            let title: String
+            if hasSize {
+                let resolved = option.resolvedSize(sourceWidth: Int(sourcePixelSize.width), sourceHeight: Int(sourcePixelSize.height))
+                title = "\(option.shortTag) (\(resolved.width) × \(resolved.height))"
+            } else {
+                title = option.shortTag
+            }
+            let item = NSMenuItem(title: title, action: #selector(resolutionChosen(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = option.rawValue
+            item.state = option == checked ? .on : .off
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func resolutionChosen(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let chosen = RecordingResolution(rawValue: raw) else { return }
+        onResolution?(chosen)
+    }
+
+    @objc private func showTargetSizeMenu(_ sender: NSButton) {
+        makeTargetSizeMenu().popUp(under: sender)
+    }
+
+    func makeTargetSizeMenu() -> NSMenu {
+        let menu = NSMenu()
+        menu.addItem(.sectionHeader(title: String(localized: "Target File Size", bundle: .module)))
+        var values = RecordingSizeTarget.presetsMB
+        if targetSizeMB > 0, !values.contains(targetSizeMB) {
+            values.append(targetSizeMB)
+            values.sort()
+        }
+        for megabytes in values {
+            let title = megabytes == 0
+                ? String(localized: "Off", bundle: .module)
+                : RecordingSizeTarget.formatTargetMB(megabytes)
+            let item = NSMenuItem(title: title, action: #selector(targetSizeChosen(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = megabytes
+            item.state = megabytes == targetSizeMB ? .on : .off
+            menu.addItem(item)
+        }
+        menu.addItem(.separator())
+        let autoStop = NSMenuItem(
+            title: String(localized: "Stop Automatically at Limit", bundle: .module),
+            action: #selector(targetSizeAutoStopToggled(_:)),
+            keyEquivalent: ""
+        )
+        autoStop.target = self
+        autoStop.isEnabled = targetSizeMB > 0
+        autoStop.state = stopsAtTargetSize ? .on : .off
+        menu.addItem(autoStop)
+        return menu
+    }
+
+    @objc private func targetSizeChosen(_ sender: NSMenuItem) {
+        onTargetSize?(sender.tag, stopsAtTargetSize)
+    }
+
+    @objc private func targetSizeAutoStopToggled(_ sender: NSMenuItem) {
+        guard targetSizeMB > 0 else { return }
+        onTargetSize?(targetSizeMB, !stopsAtTargetSize)
     }
 
     @objc private func optionFormat(_ item: NSMenuItem) {

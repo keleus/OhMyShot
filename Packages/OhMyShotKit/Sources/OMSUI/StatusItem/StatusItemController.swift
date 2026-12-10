@@ -18,6 +18,8 @@ public final class StatusItemController {
         }
 
         public let kind: Kind
+        /// Stable identifier persisted in `ItemLayout` for hiding and reordering non-shortcut entries.
+        public let id: String?
         public let title: String
         /// The SF Symbol the capture launcher shows beside the title.
         public let systemImage: String?
@@ -44,6 +46,7 @@ public final class StatusItemController {
         public let perform: () -> Void
 
         public init(
+            id: String? = nil,
             title: String,
             systemImage: String? = nil,
             currentSystemImage: (() -> String)? = nil,
@@ -58,6 +61,7 @@ public final class StatusItemController {
             perform: @escaping () -> Void
         ) {
             kind = .item
+            self.id = id ?? shortcut?.rawValue
             self.title = title
             self.systemImage = systemImage
             self.currentSystemImage = currentSystemImage
@@ -74,8 +78,9 @@ public final class StatusItemController {
         }
 
         /// An entry that opens a submenu of `children`, made each time it opens.
-        public init(title: String, systemImage: String? = nil, isHidden: (() -> Bool)? = nil, children: @escaping () -> [Entry]) {
+        public init(id: String? = nil, title: String, systemImage: String? = nil, isHidden: (() -> Bool)? = nil, children: @escaping () -> [Entry]) {
             kind = .item
+            self.id = id
             self.title = title
             self.systemImage = systemImage
             currentSystemImage = nil
@@ -93,6 +98,7 @@ public final class StatusItemController {
 
         private init(kind: Kind, title: String) {
             self.kind = kind
+            id = nil
             self.title = title
             systemImage = nil
             currentSystemImage = nil
@@ -106,6 +112,16 @@ public final class StatusItemController {
             isActiveStatus = nil
             children = nil
             perform = {}
+        }
+
+        /// Stable identifier used for layout ordering and hiding in Customize Menu Bar….
+        var customizationID: String {
+            id ?? shortcut?.rawValue ?? title
+        }
+
+        /// Whether this entry can be hidden/reordered in Customize Menu Bar… (excludes Debug, Quit, and active status items).
+        var isCustomizableInMenuBar: Bool {
+            id != nil || shortcut != nil
         }
 
         public static var separator: Entry {
@@ -165,6 +181,8 @@ public final class StatusItemController {
     private let launcherMenuTarget = StatusItemMenuTarget()
     /// The launcher's lit command, moved by the pointer and by the arrow keys while it is open.
     let launcherHighlight = LauncherHighlight()
+    /// Inline shortcut recorder active while the popover is open.
+    let launcherShortcutSession = LauncherShortcutSession()
     /// The open launcher's commands, for the arrow keys; nil while it is closed.
     var launcherModel: CaptureLauncherModel?
     private var launcherKeyMonitor: Any?
@@ -199,27 +217,42 @@ public final class StatusItemController {
     private let quit: () -> Void
     private let debugEntries: [Entry]
 
-    /// Which tiles the launcher shows, and in what order: Settings › General › Menu bar › Customize Tiles…, read each time
+    /// Which items the menu bar shows, and in what order: Settings › General › Menu bar › Customize…, read each time
     /// it opens.
     public var tileLayout: () -> LauncherTileLayout = { LauncherTileLayout() }
+    /// Which sections the menu bar shows, and in what order.
+    public var sectionLayout: () -> ItemLayout = { ItemLayout() }
+    /// Visual presentation of the menu bar icon on left click (Cards, Compact List, or Native Menu).
+    public var menuBarStyle: () -> MenuBarStyle = { .cards }
+    /// Toggles between Cards and Compact List directly from the launcher header.
+    public var onToggleStyle: (() -> Void)?
+    /// Opens Settings › General › Customize Menu Bar….
+    public var onCustomizeMenuBar: (() -> Void)?
+    /// Hides a single customizable item directly from the launcher's context menu.
+    public var onHideItem: ((String, Bool) -> Void)?
+    /// Supplies user-defined custom shortcuts so inline shortcut recording clears conflicts across them too.
+    public var customShortcuts: () -> [CustomCaptureShortcut] = { [] }
 
-    /// The launcher's tiles as they can be chosen, in their own order, for Customize Tiles…: the ways to capture, then
-    /// the tools. A command that has no tile now (Capture Formula without its pack) is not among them.
+    /// Every customizable item in the menu bar in its default order, grouped by category, for Customize Menu Bar….
     public func launcherTileChoices() -> LauncherTileChoices {
         let model = makeLauncherModel()
         func choices(_ entries: [Entry]) -> [LauncherTileChoice] {
-            entries.compactMap { entry in
-                entry.shortcut.map {
-                    LauncherTileChoice(
-                        id: $0.rawValue,
-                        title: entry.title,
-                        systemImage: entry.systemImage,
-                        hiddenByDefault: CaptureLauncherModel.isHiddenByDefault(entry)
-                    )
-                }
+            entries.map { entry in
+                LauncherTileChoice(
+                    id: entry.customizationID,
+                    title: entry.title,
+                    systemImage: entry.systemImage,
+                    hiddenByDefault: CaptureLauncherModel.isHiddenByDefault(entry)
+                )
             }
         }
-        return LauncherTileChoices(capture: choices(model.allCaptureTiles), tools: choices(model.allToolTiles))
+        return LauncherTileChoices(
+            capture: choices(model.allCaptureTiles),
+            tools: choices(model.allToolTiles),
+            more: choices(model.allMoreRows),
+            images: choices(model.allImageRows),
+            app: choices(model.allCustomizableAppRows)
+        )
     }
 
     /// The window ID is useful only while the popover is open; callers may use this exact ID for a scoped capture.
@@ -614,7 +647,8 @@ public final class StatusItemController {
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         menuTarget.launcher = { [weak self] in
             guard let self else { return }
-            if NSApp.currentEvent?.type == .rightMouseUp, let button = statusItem?.button {
+            let isRightClick = NSApp.currentEvent?.type == .rightMouseUp
+            if (isRightClick || menuBarStyle() == .nativeMenu), let button = statusItem?.button {
                 dismissLauncher()
                 let menu = makeMenu()
                 menu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button)
@@ -627,15 +661,72 @@ public final class StatusItemController {
     }
 
     private func makeLauncherModel() -> CaptureLauncherModel {
-        CaptureLauncherModel(captureEntries: captureEntries, toolEntries: toolEntries,
-                             imageEntries: imageEntries, historyEntries: historyEntries, pinEntries: pinEntries,
-                             priorityEntries: priorityEntries, appEntries: appEntries,
-                             debugEntries: debugEntries, openSettings: openSettings,
-                             editShortcut: editShortcut, quit: quit, tileLayout: tileLayout())
+        CaptureLauncherModel(
+            captureEntries: captureEntries,
+            toolEntries: toolEntries,
+            imageEntries: imageEntries,
+            historyEntries: historyEntries,
+            pinEntries: pinEntries,
+            priorityEntries: priorityEntries,
+            appEntries: appEntries,
+            debugEntries: debugEntries,
+            openSettings: openSettings,
+            editShortcut: editShortcut,
+            quit: quit,
+            tileLayout: tileLayout(),
+            sectionLayout: sectionLayout(),
+            style: menuBarStyle(),
+            toggleStyle: onToggleStyle.map { toggle in
+                { [weak self] in
+                    toggle()
+                    self?.refreshOpenLauncher()
+                }
+            },
+            openCustomize: onCustomizeMenuBar,
+            hideItem: onHideItem.map { hide in
+                { [weak self] id, hiddenByDefault in
+                    hide(id, hiddenByDefault)
+                    self?.refreshOpenLauncher()
+                }
+            }
+        )
+    }
+
+    /// Rebuilds the visible launcher popover in place when the user switches style or hides an item.
+    public func refreshOpenLauncher() {
+        guard launcher.isShown else { return }
+        if menuBarStyle() == .nativeMenu {
+            dismissLauncher()
+            return
+        }
+        let model = makeLauncherModel()
+        launcherModel = model
+        launcherHighlight.cell = nil
+        launcherHighlight.fromKeys = false
+        guard let host = launcher.contentViewController as? NSHostingController<CaptureLauncherView> else { return }
+        let maxHeight = host.rootView.maxHeight
+        host.rootView = makeLauncherView(for: model, maxHeight: maxHeight)
+    }
+
+    private func makeLauncherView(for model: CaptureLauncherModel, maxHeight: CGFloat) -> CaptureLauncherView {
+        CaptureLauncherView(
+            model: model,
+            highlight: launcherHighlight,
+            shortcutSession: launcherShortcutSession,
+            perform: { [weak self] entry in
+                self?.dismissLauncher()
+                Task { @MainActor in entry.perform() }
+            },
+            showMenu: { [weak self] entry, anchor in
+                self?.showLauncherMenu(entry, below: anchor)
+            },
+            maxHeight: maxHeight
+        )
     }
 
     private func showLauncher() {
         guard let button = statusItem?.button else { return }
+        launcherShortcutSession.customShortcuts = customShortcuts
         let model = makeLauncherModel()
         launcher.behavior = .transient
         // No closing animation: the next frame may already be the screenshot being captured.
@@ -647,19 +738,14 @@ public final class StatusItemController {
         }
         launcherHighlight.cell = nil
         launcherHighlight.fromKeys = false
-        let view = CaptureLauncherView(model: model, highlight: launcherHighlight) { [weak self] entry in
-            self?.dismissLauncher()
-            Task { @MainActor in entry.perform() }
-        } showMenu: { [weak self] entry, anchor in
-            self?.showLauncherMenu(entry, below: anchor)
+        var maxHeight: CGFloat = .infinity
+        if let window = button.window, let screen = window.screen {
+            maxHeight = window.frame.minY - screen.visibleFrame.minY - 24
         }
-        let host = NSHostingController(rootView: view)
+        let host = NSHostingController(rootView: makeLauncherView(for: model, maxHeight: maxHeight))
         // The popover takes the launcher's own height, so nothing in it scrolls, unless the display is too short to hold
         // it under the menu bar and above the Dock, with room for the popover's arrow: then it stops there and scrolls.
         host.sizingOptions = [.preferredContentSize]
-        if let window = button.window, let screen = window.screen {
-            host.rootView.maxHeight = window.frame.minY - screen.visibleFrame.minY - 24
-        }
         launcher.contentViewController = host
         launcher.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         button.highlight(true)
@@ -676,6 +762,7 @@ public final class StatusItemController {
 
     /// The launcher closed, however it was closed.
     func launcherClosed() {
+        launcherShortcutSession.stop()
         launcher.contentViewController = nil
         stopLauncherKeys()
         launcherClicks.stop()
@@ -704,6 +791,7 @@ public final class StatusItemController {
     /// Returns whether the key was taken: with a modifier, or Return and Space before any arrow key, it is the
     /// focused control's as before.
     func handleLauncherKey(code: UInt16, modifiers: NSEvent.ModifierFlags) -> Bool {
+        guard !launcherShortcutSession.isRecording else { return false }
         guard let model = launcherModel else { return false }
         if code == 48, modifiers.intersection([.command, .control, .option]).isEmpty {
             launcherHighlight.cell = nil
@@ -752,12 +840,16 @@ public final class StatusItemController {
         return menu
     }
 
-    private func makeMenu() -> NSMenu {
+    func makeMenu() -> NSMenu {
         let menu = NSMenu()
-        addPriorityEntries(to: menu)
-        addCaptureGroups(to: menu)
-        for entry in appEntries {
-            menu.addItem(menuTarget.item(for: entry))
+        let model = makeLauncherModel()
+        addActiveEntries(model.activeEntries, to: menu)
+        addCustomizedSections(from: model, to: menu)
+        if let onCustomizeMenuBar {
+            menu.addItem(menuTarget.item(for: Entry(
+                title: String(localized: "Customize Menu Bar…", bundle: .module),
+                perform: onCustomizeMenuBar
+            )))
         }
         menu.addItem(menuTarget.item(for: Entry(
             title: String(localized: "Settings…", bundle: .module),
@@ -774,23 +866,29 @@ public final class StatusItemController {
         return menu
     }
 
-    private func addPriorityEntries(to menu: NSMenu) {
-        var addedPriority = false
-        for entry in priorityEntries {
+    private func addActiveEntries(_ entries: [Entry], to menu: NSMenu) {
+        guard !entries.isEmpty else { return }
+        for entry in entries {
             let item = menuTarget.item(for: entry)
-            item.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: nil)
+            if let symbol = entry.currentSystemImage?() ?? entry.systemImage {
+                item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            }
             menu.addItem(item)
-            if entry.isHidden?() != true { addedPriority = true }
         }
-        if addedPriority {
-            menu.addItem(.separator())
-        }
+        menu.addItem(.separator())
     }
 
-    private func addCaptureGroups(to menu: NSMenu) {
-        let tools = toolEntries.isEmpty ? [] : [Entry(title: String(localized: "Tools", bundle: .module)) { [toolEntries] in toolEntries }]
-        for group in [captureEntries + tools, imageEntries, historyEntries] where !group.isEmpty {
-            for entry in group {
+    private func addCustomizedSections(from model: CaptureLauncherModel, to menu: NSMenu) {
+        for section in model.orderedSections {
+            let items: [Entry] = switch section {
+            case .capture: model.captureTiles
+            case .tools: model.toolTiles
+            case .more: model.moreRows
+            case .imagesAndPins: model.imageRows
+            case .app: model.customizableAppRows
+            }
+            guard !items.isEmpty else { continue }
+            for entry in items {
                 menu.addItem(menuTarget.item(for: entry))
             }
             menu.addItem(.separator())

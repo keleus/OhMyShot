@@ -110,7 +110,7 @@ final class ShortcutActions {
         let request = InteractiveRequest<String>(cancel: textCapture.cancelInteractiveCapture(requestID:))
         return await request.wait { id, finish in
             captures.cancelSelfTimer()
-            textCapture.captureText(joinLines: !keepsLineBreaks, allowsCloud: false, requestID: id, done: finish)
+            textCapture.captureText(joinLines: !keepsLineBreaks, opensInWindow: false, allowsCloud: false, requestID: id, done: finish)
         }
     }
 

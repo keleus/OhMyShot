@@ -21,6 +21,7 @@ public final class SelfTimerCountdown {
     private var task: Task<Void, Never>?
     private var leases: [ActiveResources.Lease] = []
     private var onCancel: (() -> Void)?
+    private var onFinish: (() -> Void)?
     private var escapeMonitor: CountdownEscapeMonitor?
 
     static let discDiameter: CGFloat = 64
@@ -36,13 +37,15 @@ public final class SelfTimerCountdown {
 
     /// Outlines `area` (global points) and counts `seconds` down under it; `finish` runs at zero, once
     /// the countdown has left the screen. Without `outlinesArea`, only the disc shows: whoever started it
-    /// keeps an outline of their own up (a recording, from its countdown to its end). `onCancel` runs when
-    /// the user cancels via Escape or by clicking the countdown disc.
+    /// keeps an outline of their own up (a recording, from its countdown to its end). With `allowsClickToSkip`,
+    /// clicking inside the countdown disc finishes immediately while clicking the top-right `×` badge or pressing
+    /// Escape still cancels. `onCancel` runs when the user cancels.
     public func start(
         seconds: Int,
         area: CGRect,
         layout: DisplayLayout,
         outlinesArea: Bool = true,
+        allowsClickToSkip: Bool = false,
         onCancel: (() -> Void)? = nil,
         finish: @escaping () -> Void
     ) {
@@ -50,13 +53,15 @@ public final class SelfTimerCountdown {
         let seconds = max(seconds, 1)
         isRunning = true
         self.onCancel = onCancel
+        self.onFinish = finish
         leases = [ActiveResources.shared.acquire(.timer), ActiveResources.shared.acquire(.window)]
         if outlinesArea { outlinePanels = AreaOutline.panels(around: area, layout: layout) }
         let discFrame = Self.discFrame(for: area, diameter: Self.discDiameter, displays: layout.displays.map(\.frame))
         let panel = CountdownPanel(frame: discFrame.insetBy(dx: -Self.shadowRoom, dy: -Self.shadowRoom), ignoresMouseEvents: false)
         panel.allowsToolTipsWhenApplicationIsInactive = true
-        let disc = CountdownDisc(seconds: seconds)
+        let disc = CountdownDisc(seconds: seconds, allowsClickToSkip: allowsClickToSkip)
         disc.onCancel = { [weak self] in self?.cancelFromUser() }
+        disc.onSkip = { [weak self] in self?.skipFromUser() }
         disc.frame = CGRect(origin: .zero, size: panel.frame.size)
         panel.contentView = disc
         discPanel = panel
@@ -97,14 +102,23 @@ public final class SelfTimerCountdown {
                 }
             }
             guard let self, isRunning else { return }
+            let finish = onFinish
             close()
-            finish()
+            finish?()
         }
     }
 
     /// Stops the countdown; nothing is captured.
     public func cancel() {
         close()
+    }
+
+    /// Finishes the countdown immediately, as clicking the countdown disc does when click-to-skip is enabled.
+    func skipFromUser() {
+        guard isRunning else { return }
+        let finish = onFinish
+        close()
+        finish?()
     }
 
     private func cancelFromUser() {
@@ -122,6 +136,7 @@ public final class SelfTimerCountdown {
         escapeMonitor?.disarm()
         escapeMonitor = nil
         onCancel = nil
+        onFinish = nil
         task?.cancel()
         task = nil
         for panel in outlinePanels { panel.orderOut(nil) }
@@ -188,12 +203,20 @@ final class CountdownPanel: NSPanel {
 /// time, and a small cancel affordance so clicking the disc cancels the countdown without activating the app.
 /// Glass over an opaque window-colored backing, as the All-In-One bar is; a solid disc with Reduce Transparency.
 final class CountdownDisc: NSView {
+    enum HitTarget: Equatable {
+        case cancelBadge
+        case disc
+    }
+
     var onCancel: (() -> Void)?
+    var onSkip: (() -> Void)?
 
     private let seconds: Int
+    private let allowsClickToSkip: Bool
     private let diameter = SelfTimerCountdown.discDiameter
     private let container: NSView
     private let backing = NSView()
+    private let hoverOverlay = CALayer()
     private let track = CAShapeLayer()
     private let ring = CAShapeLayer()
     private let rim = CAShapeLayer()
@@ -202,13 +225,14 @@ final class CountdownDisc: NSView {
     private let cancelEdge = CAShapeLayer()
     private let cancelSymbol = NSImageView()
     private var sweeps = true
-    private var hovering = false
-    private var pressed = false
+    private var hoveredTarget: HitTarget?
+    private var pressedTarget: HitTarget?
 
     private static let cancelSize: CGFloat = 20
 
-    init(seconds: Int) {
+    init(seconds: Int, allowsClickToSkip: Bool = false) {
         self.seconds = seconds
+        self.allowsClickToSkip = allowsClickToSkip
         container = GlassSurface.makeContainer()
         super.init(frame: .zero)
         wantsLayer = true
@@ -222,6 +246,8 @@ final class CountdownDisc: NSView {
         GlassSurface.attach(backing: backing, to: container)
         GlassSurface.layout(container: container, cornerRadius: diameter / 2)
         addSubview(container)
+        hoverOverlay.actions = ["bounds": NSNull(), "position": NSNull(), "frame": NSNull(), "backgroundColor": NSNull()]
+        backing.layer?.addSublayer(hoverOverlay)
         for line in [track, ring] {
             line.fillColor = nil
             line.lineWidth = 2.5
@@ -250,8 +276,13 @@ final class CountdownDisc: NSView {
 
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel(String(localized: "Cancel countdown", bundle: .module))
-        toolTip = String(localized: "Click or press Escape to cancel", bundle: .module)
+        if allowsClickToSkip {
+            setAccessibilityLabel(String(localized: "Start recording now", bundle: .module))
+            toolTip = String(localized: "Click to start now · Esc to cancel", bundle: .module)
+        } else {
+            setAccessibilityLabel(String(localized: "Cancel countdown", bundle: .module))
+            toolTip = String(localized: "Click or press Escape to cancel", bundle: .module)
+        }
         applyAppearance()
     }
 
@@ -261,26 +292,46 @@ final class CountdownDisc: NSView {
     }
 
     /// The disc's own square, centered in the room left around it for the shadow.
-    private var discRect: CGRect {
+    var discRect: CGRect {
         CGRect(x: (bounds.width - diameter) / 2, y: (bounds.height - diameter) / 2, width: diameter, height: diameter)
     }
 
     /// Small circular cancel affordance tucked onto the top-right edge of the disc inside the shadow room.
-    private var cancelBadgeRect: CGRect {
+    var cancelBadgeRect: CGRect {
         let disc = discRect
         return CGRect(x: disc.maxX - Self.cancelSize + 6, y: disc.maxY - Self.cancelSize + 6, width: Self.cancelSize, height: Self.cancelSize)
     }
 
-    private func containsCancelTarget(_ point: CGPoint) -> Bool {
-        let disc = discRect
-        if hypot(point.x - disc.midX, point.y - disc.midY) <= disc.width / 2 { return true }
+    /// Resolves which interactive region `point` falls into, giving the `×` cancel badge precedence over the disc rim.
+    func hitTarget(at point: CGPoint) -> HitTarget? {
         let badge = cancelBadgeRect
-        return hypot(point.x - badge.midX, point.y - badge.midY) <= badge.width / 2
+        if hypot(point.x - badge.midX, point.y - badge.midY) <= badge.width / 2 + 1 {
+            return .cancelBadge
+        }
+        let disc = discRect
+        if hypot(point.x - disc.midX, point.y - disc.midY) <= disc.width / 2 {
+            return .disc
+        }
+        return nil
+    }
+
+    /// Triggers the click action for `point` (for deterministic tests and mouse-up handling).
+    func activate(at point: CGPoint) {
+        guard let target = hitTarget(at: point) else { return }
+        performAction(for: target)
+    }
+
+    private func performAction(for target: HitTarget) {
+        if allowsClickToSkip, target == .disc {
+            onSkip?()
+        } else {
+            onCancel?()
+        }
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let local = convert(point, from: superview)
-        return containsCancelTarget(local) ? self : nil
+        return hitTarget(at: local) != nil ? self : nil
     }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
@@ -292,45 +343,74 @@ final class CountdownDisc: NSView {
     }
 
     override func mouseMoved(with event: NSEvent) {
-        let nowHovering = containsCancelTarget(convert(event.locationInWindow, from: nil))
-        if nowHovering != hovering {
-            hovering = nowHovering
-            applyCancelBadgeAppearance()
+        let nowHovered = hitTarget(at: convert(event.locationInWindow, from: nil))
+        if nowHovered != hoveredTarget {
+            hoveredTarget = nowHovered
+            updateToolTip(for: nowHovered)
+            applyInteractiveAppearance()
         }
     }
 
     override func mouseExited(with event: NSEvent) {
-        if hovering {
-            hovering = false
-            applyCancelBadgeAppearance()
+        if hoveredTarget != nil {
+            hoveredTarget = nil
+            updateToolTip(for: nil)
+            applyInteractiveAppearance()
+        }
+    }
+
+    private func updateToolTip(for target: HitTarget?) {
+        guard allowsClickToSkip else { return }
+        switch target {
+        case .cancelBadge:
+            toolTip = String(localized: "Cancel countdown (Esc)", bundle: .module)
+        case .disc, nil:
+            toolTip = String(localized: "Click to start now · Esc to cancel", bundle: .module)
         }
     }
 
     override func mouseDown(with event: NSEvent) {
-        guard containsCancelTarget(convert(event.locationInWindow, from: nil)) else { return }
+        let initial = convert(event.locationInWindow, from: nil)
+        guard let startTarget = hitTarget(at: initial) else { return }
         NSApp.preventWindowOrdering()
-        pressed = true
-        applyCancelBadgeAppearance()
+        pressedTarget = startTarget
+        applyInteractiveAppearance()
         while let next = window?.nextEvent(matching: [.leftMouseDragged, .leftMouseUp]) {
-            let inside = containsCancelTarget(convert(next.locationInWindow, from: nil))
+            let current = hitTarget(at: convert(next.locationInWindow, from: nil))
+            let matches = allowsClickToSkip ? (current == startTarget) : (current != nil)
             if next.type == .leftMouseUp {
-                pressed = false
-                applyCancelBadgeAppearance()
-                if inside { onCancel?() }
+                pressedTarget = nil
+                applyInteractiveAppearance()
+                if matches { performAction(for: startTarget) }
                 return
             }
-            if pressed != inside {
-                pressed = inside
-                applyCancelBadgeAppearance()
+            let nextPressed: HitTarget? = matches ? startTarget : nil
+            if pressedTarget != nextPressed {
+                pressedTarget = nextPressed
+                applyInteractiveAppearance()
             }
         }
-        pressed = false
-        applyCancelBadgeAppearance()
+        pressedTarget = nil
+        applyInteractiveAppearance()
     }
 
     override func accessibilityPerformPress() -> Bool {
-        onCancel?()
+        if allowsClickToSkip {
+            onSkip?()
+        } else {
+            onCancel?()
+        }
         return true
+    }
+
+    override func accessibilityCustomActions() -> [NSAccessibilityCustomAction]? {
+        guard allowsClickToSkip else { return nil }
+        return [
+            NSAccessibilityCustomAction(name: String(localized: "Cancel countdown", bundle: .module)) { [weak self] in
+                self?.onCancel?()
+                return true
+            },
+        ]
     }
 
     override func layout() {
@@ -340,6 +420,8 @@ final class CountdownDisc: NSView {
         backing.frame = container.bounds
         backing.layer?.cornerRadius = diameter / 2
         container.layer?.cornerRadius = diameter / 2
+        hoverOverlay.frame = backing.bounds
+        hoverOverlay.cornerRadius = diameter / 2
         layer?.shadowPath = CGPath(ellipseIn: disc, transform: nil)
         let local = backing.bounds
         // The ring starts at twelve o'clock and runs clockwise; as the time runs out it shrinks back to twelve.
@@ -413,14 +495,29 @@ final class CountdownDisc: NSView {
             rim.lineWidth = contrast ? 1 : 0.5
             rim.strokeColor = contrast ? (dark ? CGColor(gray: 1, alpha: 0.5) : CGColor(gray: 0, alpha: 0.35)) : NSColor.separatorColor.cgColor
         }
-        applyCancelBadgeAppearance()
+        applyInteractiveAppearance()
     }
 
-    private func applyCancelBadgeAppearance() {
+    private func applyInteractiveAppearance() {
         let contrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        let alpha: CGFloat = pressed ? 0.72 : hovering ? 0.62 : 0.5
+        let cancelPressed = allowsClickToSkip ? pressedTarget == .cancelBadge : pressedTarget != nil
+        let cancelHovered = allowsClickToSkip ? hoveredTarget == .cancelBadge : hoveredTarget != nil
+        let alpha: CGFloat = cancelPressed ? 0.8 : cancelHovered ? 0.68 : 0.5
         cancelBadge.backgroundColor = CGColor(gray: 0, alpha: alpha)
         cancelEdge.strokeColor = contrast ? CGColor(gray: 1, alpha: 0.7) : nil
+
+        if allowsClickToSkip {
+            let discPressed = pressedTarget == .disc
+            let discHovered = hoveredTarget == .disc
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                let tintAlpha: CGFloat = discPressed ? 0.16 : discHovered ? 0.09 : 0
+                hoverOverlay.backgroundColor = tintAlpha > 0
+                    ? NSColor.controlAccentColor.withAlphaComponent(tintAlpha).cgColor
+                    : CGColor.clear
+            }
+        } else {
+            hoverOverlay.backgroundColor = CGColor.clear
+        }
     }
 }
 

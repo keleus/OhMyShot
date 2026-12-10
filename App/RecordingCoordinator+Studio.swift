@@ -14,7 +14,10 @@ import OSLog
 extension RecordingCoordinator {
     /// Hands a kept recording on as a capture is: copied, saved, uploaded, and given a card as the choices Settings has
     /// for recordings say.
-    func present(_ entry: HistoryItem, displayID: CGDirectDisplayID, copiesToClipboard: Bool = true) async {
+    func present(
+        _ entry: HistoryItem, displayID: CGDirectDisplayID, copiesToClipboard: Bool = true,
+        sizeReport: RecordingSizeReport? = nil
+    ) async {
         guard studioDeliveries[entry.id]?.isCancelled != true else { return }
         let url = history.fileURL(for: entry)
         let after = settings.afterCapture(for: .recording)
@@ -24,7 +27,7 @@ extension RecordingCoordinator {
         }
         let thumbnail = await HistoryStore.thumbnail(of: url, maxPixels: QuickAccessItem.thumbnailPixels) ?? Self.blankThumbnail
         guard studioDeliveries[entry.id]?.isCancelled != true else { return }
-        var item = QuickAccessItem(entry, fileURL: url, thumbnail: thumbnail, displayID: displayID)
+        var item = QuickAccessItem(entry, fileURL: url, thumbnail: thumbnail, displayID: displayID, recordingSizeReport: sizeReport)
         let saved = after.saves ? files.saveRecording(fileAt: url) : nil
         item.savedURL = saved?.url
         item.ownSavedURL = saved?.url

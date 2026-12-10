@@ -87,6 +87,22 @@ final class CompositionRoot {
         }
         return coordinator
     }()
+    private var liveTranslationStorage: LiveTranslationCoordinator?
+    var isLiveTranslationActive: Bool { liveTranslationStorage?.isActive == true }
+    var liveTranslation: LiveTranslationCoordinator {
+        if let liveTranslationStorage { return liveTranslationStorage }
+        let coordinator = LiveTranslationCoordinator(
+            settings: settings, displays: displays, capturer: capturer, overlay: overlay, translator: textCapture.translator
+        )
+        coordinator.cloudTranslation = { [weak self] in self?.cloudTranslation() }
+        coordinator.onStateChange = { [weak self] in self?.statusItem?.refreshOpenLauncher() }
+        coordinator.onRecordingVisibilityChanged = { [weak self] in
+            guard let self else { return }
+            Task { await self.recordings.includeWindowsShownSince() }
+        }
+        liveTranslationStorage = coordinator
+        return coordinator
+    }
     /// The cloud model the OCR panel's Read with, and Capture Text while Settings says so, send a picture to (L4,
     /// Docs/ocr.md › Cloud models). Its key is read from the Keychain only when a picture is sent or Settings shows it.
     private lazy var cloudModels = CloudModelStore(secrets: KeychainSecretStore(service: "OhMyShot Cloud Models (\(AppIdentity.bundleIdentifier))"))
@@ -383,6 +399,17 @@ final class CompositionRoot {
         configureReplay()
         let statusItem = makeStatusItem()
         statusItem.tileLayout = { [weak self] in self?.settings.launcherTiles ?? LauncherTileLayout() }
+        statusItem.sectionLayout = { [weak self] in self?.settings.menuBarSections ?? ItemLayout() }
+        statusItem.menuBarStyle = { [weak self] in self?.settings.menuBarStyle ?? .cards }
+        statusItem.onToggleStyle = { [weak self] in
+            guard let self else { return }
+            self.settings.menuBarStyle = self.settings.menuBarStyle == .compactList ? .cards : .compactList
+        }
+        statusItem.onCustomizeMenuBar = { [weak self] in self?.showMenuBarCustomization() }
+        statusItem.onHideItem = { [weak self] id, hiddenByDefault in
+            self?.settings.launcherTiles.set(id, shown: false, hiddenByDefault: hiddenByDefault)
+        }
+        statusItem.customShortcuts = { [weak self] in self?.customShortcuts.shortcuts ?? [] }
         self.statusItem = statusItem
         automation = makeAutomationController()
         automation?.runPreset = { [weak self] in self?.runAutomationPreset($0) }
@@ -481,6 +508,7 @@ final class CompositionRoot {
         observations.append(Task { [weak self] in
             for await _ in NSWorkspace.shared.notificationCenter.notifications(named: NSWorkspace.willSleepNotification) {
                 TextReaderTool.evictIdleProcesses()
+                self?.liveTranslationStorage?.stop()
                 self?.textCapture.releaseIdleModels()
             }
         })
@@ -605,6 +633,9 @@ final class CompositionRoot {
     }
 
     private func wireRecordingLifecycle() {
+        recordings.extraIncludedWindowIDs = { [weak self] in
+            Set([self?.liveTranslationStorage?.overlayWindowIDForRecording].compactMap(\.self))
+        }
         recordings.onRecordingCompleted = { [weak self] in self?.usageTelemetry?.record(.recording) }
         recordings.onKept = { [weak self] _ in
             self?.historyWindow?.reload()
@@ -689,6 +720,10 @@ final class CompositionRoot {
         // All-In-One hands on what it does not do itself.
         captures.allInOneTextWithPolicy = { [weak self] area, frozen, windows, copiesToClipboard, allowsCloud in
             guard let self else { return }
+            if allowsCloud, copiesToClipboard, self.settings.captureTextOpensInWindow {
+                Task { await self.textCapture.openPanel(region: area, frozen: frozen, allowsCloud: allowsCloud) }
+                return
+            }
             let joinLines = !self.settings.textRecognitionKeepsLineBreaks
             Task {
                 await self.textCapture.recognize(
@@ -698,7 +733,12 @@ final class CompositionRoot {
             }
         }
         captures.onCaptureWindowsTextWithPolicy = { [weak self] windows, copiesToClipboard, allowsCloud in
-            Task { await self?.textCapture.recognize(windows: windows, copiesToClipboard: copiesToClipboard, allowsCloud: allowsCloud) }
+            guard let self else { return }
+            if allowsCloud, copiesToClipboard, self.settings.captureTextOpensInWindow {
+                Task { await self.textCapture.openPanel(windows: windows, allowsCloud: allowsCloud) }
+                return
+            }
+            Task { await self.textCapture.recognize(windows: windows, copiesToClipboard: copiesToClipboard, allowsCloud: allowsCloud) }
         }
         captures.allInOneTranslateWithPolicy = { [weak self] area, frozen, _, allowsCloud in
             Task { await self?.textCapture.translate(region: area, frozen: frozen, allowsCloud: allowsCloud) }
@@ -896,6 +936,12 @@ final class CompositionRoot {
         let controller = settingsWindow ?? makeSettingsWindow()
         settingsWindow = controller
         controller.show(tab, landingOn: row)
+    }
+
+    func showMenuBarCustomization() {
+        let controller = settingsWindow ?? makeSettingsWindow()
+        settingsWindow = controller
+        controller.showMenuBarCustomization()
     }
 
     func showHistory() {

@@ -16,12 +16,26 @@ public final class SettingsStore {
         didSet { defaults.set(showMenuBarIcon, forKey: Key.showMenuBarIcon) }
     }
 
-    /// Which tiles the menu bar launcher shows, and in what order.
+    /// Which items the menu bar shows, and in what order.
     public var launcherTiles: LauncherTileLayout {
         didSet {
             defaults.set(launcherTiles.order, forKey: Key.launcherTileOrder)
             defaults.set(launcherTiles.hidden.sorted(), forKey: Key.launcherHiddenTiles)
             defaults.set(launcherTiles.shown.sorted(), forKey: Key.launcherShownTiles)
+        }
+    }
+
+    /// How the menu bar icon opens on a left click: the four-column cards popover, a compact list popover,
+    /// or a native macOS pull-down menu.
+    public var menuBarStyle: MenuBarStyle {
+        didSet { defaults.set(menuBarStyle.rawValue, forKey: Key.menuBarStyle) }
+    }
+
+    /// Which categories the menu bar shows, and in what order (Capture, Tools, More, Images & Pins, App).
+    public var menuBarSections: ItemLayout {
+        didSet {
+            defaults.set(menuBarSections.order, forKey: Key.menuBarSectionOrder)
+            defaults.set(menuBarSections.hidden.sorted(), forKey: Key.menuBarHiddenSections)
         }
     }
 
@@ -200,6 +214,12 @@ public final class SettingsStore {
         didSet { defaults.set(clipboardFormat.rawValue, forKey: Key.clipboardFormat) }
     }
 
+    /// After Capture Text: open the Recognized Text window directly instead of only copying to the clipboard.
+    /// Off by default; holding Option while selecting reverses whichever mode is active.
+    public var captureTextOpensInWindow: Bool {
+        didSet { defaults.set(captureTextOpensInWindow, forKey: Key.captureTextOpensInWindow) }
+    }
+
     /// After Capture Text: also show a card with what was copied. Off by default: the selection's
     /// highlight fading out says the text is on the clipboard.
     public var showTextResult: Bool {
@@ -254,6 +274,16 @@ public final class SettingsStore {
     /// (`CloudModelStore.model(chosen:)`).
     public var translationModel: CloudModel.Choice? {
         didSet { defaults.set(translationModel.flatMap { try? JSONEncoder().encode($0) }, forKey: Key.translationModel) }
+    }
+
+    /// How Live Translate places translations over the live screen: replacing source text in place or beside it.
+    public var liveTranslationPlacement: LiveTranslationPlacement {
+        didSet { defaults.set(liveTranslationPlacement.rawValue, forKey: Key.liveTranslationPlacement) }
+    }
+
+    /// Whether Live Translate's overlay appears in screen recordings (and streams). On by default.
+    public var liveTranslationAppearsInRecordings: Bool {
+        didSet { defaults.set(liveTranslationAppearsInRecordings, forKey: Key.liveTranslationAppearsInRecordings) }
     }
 
     /// Explicit BCP-47 languages for Vision text recognition; empty uses the automatic preferred set.
@@ -427,6 +457,29 @@ public final class SettingsStore {
     /// HEVC for every recording rather than only those too large for H.264: smaller files, fewer players.
     public var recordingPrefersHEVC: Bool {
         didSet { defaults.set(recordingPrefersHEVC, forKey: Key.recordingPrefersHEVC) }
+    }
+
+    /// Maximum output resolution for window and full-screen recordings; `.native` keeps full framebuffer pixels.
+    public var recordingResolution: RecordingResolution {
+        didSet { defaults.set(recordingResolution.rawValue, forKey: Key.recordingResolution) }
+    }
+
+    /// Optional target recording file size in decimal megabytes (0 = Off). When positive, tracks live size while
+    /// recording and reports final size pass/fail on finish.
+    public var recordingTargetSizeMB: Int {
+        didSet {
+            let clamped = RecordingSizeTarget.clampedMB(recordingTargetSizeMB)
+            if recordingTargetSizeMB != clamped {
+                recordingTargetSizeMB = clamped
+                return
+            }
+            defaults.set(clamped, forKey: Key.recordingTargetSizeMB)
+        }
+    }
+
+    /// When a target file size is set, automatically stops recording before the movie exceeds the target size.
+    public var recordingStopsAtTargetSize: Bool {
+        didSet { defaults.set(recordingStopsAtTargetSize, forKey: Key.recordingStopsAtTargetSize) }
     }
 
     /// Seconds counted down between choosing what to record and recording it; 0 starts at once.
@@ -757,6 +810,9 @@ public final class SettingsStore {
             .launcherTileOrder: [String](),
             .launcherHiddenTiles: [String](),
             .launcherShownTiles: [String](),
+            .menuBarStyle: Default.menuBarStyle.rawValue,
+            .menuBarSectionOrder: [String](),
+            .menuBarHiddenSections: [String](),
             .playSounds: true,
             .sendsUsageData: true,
             .checksForUpdates: true,
@@ -782,12 +838,15 @@ public final class SettingsStore {
             .showQuickAccess: true,
             .historyRetention: Default.historyRetention.rawValue,
             .showTextResult: false,
+            .captureTextOpensInWindow: false,
             .textResultPosition: Default.textResultPosition.rawValue,
             .textResultCloseAfter: Self.defaultTextResultCloseAfter,
             .textRecognitionKeepsLineBreaks: true,
             .textRecognitionWrapsText: true,
             .readsAppText: false,
             .translationTarget: Default.translationTarget,
+            .liveTranslationPlacement: Default.liveTranslationPlacement.rawValue,
+            .liveTranslationAppearsInRecordings: true,
             .usesSecondReadingInCaptureText: true,
             .scrollingAutoSpeed: Default.scrollingAutoSpeed,
             .formulaDelimiter: Default.formulaDelimiter.rawValue,
@@ -834,6 +893,9 @@ public final class SettingsStore {
             .measureSnapsToContent: true,
             .recordingFrameRate: Default.recordingFrameRate,
             .recordingPrefersHEVC: false,
+            .recordingResolution: Default.recordingResolution.rawValue,
+            .recordingTargetSizeMB: 0,
+            .recordingStopsAtTargetSize: false,
             .recordingCountdown: Default.recordingCountdown,
             .recordingHighlight: Default.recordingHighlight.rawValue,
             .recordingShowsCursor: true,
@@ -877,6 +939,11 @@ public final class SettingsStore {
             hidden: Set(defaults.stringArray(forKey: Key.launcherHiddenTiles) ?? []),
             shown: Set(defaults.stringArray(forKey: Key.launcherShownTiles) ?? [])
         )
+        menuBarStyle = defaults.string(forKey: Key.menuBarStyle).flatMap(MenuBarStyle.init(rawValue:)) ?? Default.menuBarStyle
+        menuBarSections = ItemLayout(
+            order: defaults.stringArray(forKey: Key.menuBarSectionOrder) ?? [],
+            hidden: Set(defaults.stringArray(forKey: Key.menuBarHiddenSections) ?? [])
+        )
         playSounds = defaults.bool(forKey: Key.playSounds)
         sendsUsageData = defaults.bool(forKey: Key.sendsUsageData)
         checksForUpdates = defaults.bool(forKey: Key.checksForUpdates)
@@ -908,6 +975,9 @@ public final class SettingsStore {
         let frameRate = defaults.integer(forKey: Key.recordingFrameRate)
         recordingFrameRate = Self.recordingFrameRates.contains(frameRate) ? frameRate : Default.recordingFrameRate
         recordingPrefersHEVC = defaults.bool(forKey: Key.recordingPrefersHEVC)
+        recordingResolution = defaults.string(forKey: Key.recordingResolution).flatMap(RecordingResolution.init(rawValue:)) ?? Default.recordingResolution
+        recordingTargetSizeMB = RecordingSizeTarget.clampedMB(defaults.integer(forKey: Key.recordingTargetSizeMB))
+        recordingStopsAtTargetSize = defaults.bool(forKey: Key.recordingStopsAtTargetSize)
         let countdown = defaults.integer(forKey: Key.recordingCountdown)
         recordingCountdown = Self.recordingCountdowns.contains(countdown) ? countdown : Default.recordingCountdown
         recordingHighlight = defaults.string(forKey: Key.recordingHighlight).flatMap(RecordingHighlight.init(rawValue:)) ?? Default.recordingHighlight
@@ -1016,6 +1086,7 @@ public final class SettingsStore {
         saveAfterRecording = Self.recordingChoice(Key.saveAfterRecording, startingAs: Key.saveAfterCapture, in: defaults)
         uploadAfterRecording = Self.recordingChoice(Key.uploadAfterRecording, startingAs: Key.uploadAfterCapture, in: defaults)
         historyRetention = defaults.string(forKey: Key.historyRetention).flatMap(HistoryRetention.init(rawValue:)) ?? Default.historyRetention
+        captureTextOpensInWindow = defaults.bool(forKey: Key.captureTextOpensInWindow)
         showTextResult = defaults.bool(forKey: Key.showTextResult)
         textResultPosition = defaults.string(forKey: Key.textResultPosition).flatMap(TextResultPosition.init(rawValue:)) ?? Default.textResultPosition
         // Invalid types must not become 0 (Never), as integer(forKey:) would make an unreadable string.
@@ -1027,6 +1098,8 @@ public final class SettingsStore {
         readsAppText = defaults.bool(forKey: Key.readsAppText)
         translationTarget = defaults.string(forKey: Key.translationTarget) ?? Default.translationTarget
         translationModel = defaults.data(forKey: Key.translationModel).flatMap { try? JSONDecoder().decode(CloudModel.Choice.self, from: $0) }
+        liveTranslationPlacement = defaults.string(forKey: Key.liveTranslationPlacement).flatMap(LiveTranslationPlacement.init(rawValue:)) ?? Default.liveTranslationPlacement
+        liveTranslationAppearsInRecordings = defaults.bool(forKey: Key.liveTranslationAppearsInRecordings)
         ocrLanguages = defaults.stringArray(forKey: Key.ocrLanguages) ?? []
         disabledModelPacks = defaults.stringArray(forKey: Key.disabledModelPacks) ?? []
         usesSecondReadingInCaptureText = defaults.bool(forKey: Key.usesSecondReadingInCaptureText)
@@ -1058,6 +1131,8 @@ public final class SettingsStore {
         let fresh = SettingsStore(defaults: defaults)
         showMenuBarIcon = fresh.showMenuBarIcon
         launcherTiles = fresh.launcherTiles
+        menuBarStyle = fresh.menuBarStyle
+        menuBarSections = fresh.menuBarSections
         playSounds = fresh.playSounds
         sendsUsageData = fresh.sendsUsageData
         checksForUpdates = fresh.checksForUpdates
@@ -1087,6 +1162,7 @@ public final class SettingsStore {
         fileNamePattern = fresh.fileNamePattern
         asksForFileName = fresh.asksForFileName
         clipboardFormat = fresh.clipboardFormat
+        captureTextOpensInWindow = fresh.captureTextOpensInWindow
         showTextResult = fresh.showTextResult
         textResultPosition = fresh.textResultPosition
         textResultCloseAfter = fresh.textResultCloseAfter
@@ -1095,6 +1171,8 @@ public final class SettingsStore {
         readsAppText = fresh.readsAppText
         translationTarget = fresh.translationTarget
         translationModel = fresh.translationModel
+        liveTranslationPlacement = fresh.liveTranslationPlacement
+        liveTranslationAppearsInRecordings = fresh.liveTranslationAppearsInRecordings
         ocrLanguages = fresh.ocrLanguages
         disabledModelPacks = fresh.disabledModelPacks
         usesSecondReadingInCaptureText = fresh.usesSecondReadingInCaptureText
@@ -1122,6 +1200,9 @@ public final class SettingsStore {
         measureSnapsToContent = fresh.measureSnapsToContent
         recordingFrameRate = fresh.recordingFrameRate
         recordingPrefersHEVC = fresh.recordingPrefersHEVC
+        recordingResolution = fresh.recordingResolution
+        recordingTargetSizeMB = fresh.recordingTargetSizeMB
+        recordingStopsAtTargetSize = fresh.recordingStopsAtTargetSize
         recordingCountdown = fresh.recordingCountdown
         recordingHighlight = fresh.recordingHighlight
         recordingShowsCursor = fresh.recordingShowsCursor
@@ -1199,6 +1280,7 @@ public final class SettingsStore {
     /// answer while nothing is stored, and stood in for a stored value the app doesn't offer (any longer). The rest are
     /// registered alone, where they are read.
     private enum Default {
+        static let menuBarStyle = MenuBarStyle.cards
         static let screenshotFormat = ImageExporter.Format.png
         static let fileNamePattern = FilenameTemplate.standard.pattern
         static let nextFileNumber = 1
@@ -1207,6 +1289,7 @@ public final class SettingsStore {
         static let textResultPosition = TextResultPosition.belowSelection
         /// Automatic.
         static let translationTarget = ""
+        static let liveTranslationPlacement = LiveTranslationPlacement.replace
         static let captureLoupeStyle = CaptureLoupeStyle.magnified
         static let captureLoupeSize = CaptureLoupeSize.small
         /// A square.
@@ -1216,6 +1299,7 @@ public final class SettingsStore {
         static let measureUnit = MeasureUnit.points
         static let measureTolerance = MeasureTolerance.medium
         static let recordingFrameRate = 60
+        static let recordingResolution = RecordingResolution.native
         static let recordingCountdown = 3
         static let recordingHighlight = RecordingHighlight.outline
         static let recordingClickStyle = ClickStyle.system
@@ -1246,6 +1330,9 @@ public final class SettingsStore {
         case launcherTileOrder
         case launcherHiddenTiles
         case launcherShownTiles
+        case menuBarStyle
+        case menuBarSectionOrder
+        case menuBarHiddenSections
         case playSounds
         case sendsUsageData
         case checksForUpdates
@@ -1272,6 +1359,9 @@ public final class SettingsStore {
         case measureSnapsToContent
         case recordingFrameRate
         case recordingPrefersHEVC
+        case recordingResolution
+        case recordingTargetSizeMB
+        case recordingStopsAtTargetSize
         case recordingCountdown
         case recordingHighlight
         case recordingShowsCursor
@@ -1354,6 +1444,7 @@ public final class SettingsStore {
         case saveAfterRecording
         case uploadAfterRecording
         case historyRetention
+        case captureTextOpensInWindow
         case showTextResult
         case textResultPosition
         case textResultCloseAfter
@@ -1362,6 +1453,8 @@ public final class SettingsStore {
         case readsAppText
         case translationTarget
         case translationModel
+        case liveTranslationPlacement
+        case liveTranslationAppearsInRecordings
         case ocrLanguages
         case disabledModelPacks
         case usesSecondReadingInCaptureText

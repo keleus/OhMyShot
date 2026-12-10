@@ -16,6 +16,8 @@ public struct QuickAccessItem: Identifiable, Sendable {
     public let createdAt: Date
     /// A recording's length.
     public let duration: TimeInterval?
+    /// When a recording target file size was configured, compares the finished file against that target.
+    public var recordingSizeReport: RecordingSizeReport?
     /// Where the user saved a copy last, from the card, the editor, or Capture History, once they have: the card shows it
     /// saved, its Save shows this copy in Finder, and neither Save All nor closing by itself saves another.
     public var savedURL: URL? {
@@ -76,7 +78,8 @@ public struct QuickAccessItem: Identifiable, Sendable {
         displayID: CGDirectDisplayID,
         createdAt: Date = .now,
         duration: TimeInterval? = nil,
-        savedURL: URL? = nil
+        savedURL: URL? = nil,
+        recordingSizeReport: RecordingSizeReport? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -87,15 +90,20 @@ public struct QuickAccessItem: Identifiable, Sendable {
         self.displayID = displayID
         self.createdAt = createdAt
         self.duration = duration
+        self.recordingSizeReport = recordingSizeReport
         self.savedFile = savedURL.map(SavedFile.init)
     }
 
     /// The card of a capture kept in the history, as its record has it: its file there, its thumbnail, and the display
     /// it shows on.
-    public init(_ entry: HistoryItem, fileURL: URL, thumbnail: CGImage, displayID: CGDirectDisplayID, savedURL: URL? = nil) {
+    public init(
+        _ entry: HistoryItem, fileURL: URL, thumbnail: CGImage, displayID: CGDirectDisplayID, savedURL: URL? = nil,
+        recordingSizeReport: RecordingSizeReport? = nil
+    ) {
         self.init(
             id: entry.id, kind: entry.kind, fileURL: fileURL, thumbnail: thumbnail, pixelWidth: entry.pixelWidth, pixelHeight: entry.pixelHeight,
-            displayID: displayID, createdAt: entry.createdAt, duration: entry.duration, savedURL: savedURL
+            displayID: displayID, createdAt: entry.createdAt, duration: entry.duration, savedURL: savedURL,
+            recordingSizeReport: recordingSizeReport
         )
     }
 }

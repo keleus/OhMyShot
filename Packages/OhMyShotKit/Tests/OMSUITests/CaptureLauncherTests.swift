@@ -1,4 +1,6 @@
 import AppKit
+import Carbon.HIToolbox
+import KeyboardShortcuts
 import OMSCore
 import SwiftUI
 import Testing
@@ -163,11 +165,11 @@ struct CaptureLauncherTests {
             tools: [.init(title: "Pick Color", shortcut: .pickColor) {}],
             images: [.init(title: "Open Image") { [] }]
         )
-        // What is running leads, one to a row; then the capture tiles, the tools, and the combined secondary rows.
-        #expect(launcher.rows.map { $0.entries.map(\.title) }.prefix(4) == [
-            ["Cancel Scrolling Capture"], ["Capture Area", "Capture Window"], ["Pick Color"], ["Open Image", "More Area Captures"],
+        // What is running leads, one to a row; then the capture tiles, the tools, More, and Images & Pins.
+        #expect(launcher.rows.map { $0.entries.map(\.title) }.prefix(5) == [
+            ["Cancel Scrolling Capture"], ["Capture Area", "Capture Window"], ["Pick Color"], ["More Area Captures"], ["Open Image"],
         ])
-        #expect(launcher.rows.map(\.columns).prefix(4) == [1, 4, 4, 2])
+        #expect(launcher.rows.map(\.columns).prefix(5) == [1, 4, 4, 2, 2])
         scrolling = false
         #expect(launcher.rows.first?.entries.map(\.title) == ["Capture Area", "Capture Window"])
     }
@@ -203,7 +205,7 @@ struct CaptureLauncherTests {
         #expect(launcher.allToolTiles.map(\.title) == ["Annotate Area", "Translate Area", "Pick Color", "Capture History…"])
         launcher.tileLayout = LauncherTileLayout(shown: ["annotateArea", "translateArea"])
         let tiles = launcher.captureTiles + launcher.toolTiles
-        let rows = launcher.activeEntries + launcher.secondaryRows + launcher.appRows
+        let rows = launcher.activeEntries + launcher.moreRows + launcher.imageRows + launcher.appRows
         #expect(launcher.toolTiles.map(\.title) == ["Annotate Area", "Translate Area", "Pick Color", "Capture History…"])
         #expect(tiles.allSatisfy { $0.shortcut != nil } && rows.allSatisfy { $0.shortcut == nil })
         let shown = (tiles + rows).map(\.title)
@@ -469,5 +471,141 @@ struct CaptureLauncherTests {
         controller?.launcherOpened()
         controller = nil
         #expect(stopped == 1)
+    }
+
+    @Test func customizationAppliesAcrossMoreImagesAppAndSections() {
+        var launcher = model(
+            [
+                .init(title: "Capture Area", shortcut: .captureArea) {},
+                .init(id: "moreAreaCaptures", title: "More Area Captures") { [] },
+            ],
+            tools: [.init(title: "Pick Color", shortcut: .pickColor) {}],
+            images: [
+                .init(id: "openImage", title: "Open Image") { [] },
+                .init(id: "pins", title: "Pins") { [] },
+            ],
+            app: [
+                .init(id: "joinDiscord", title: "Join Discord") {},
+                .init(id: "donate", title: "Donate") {},
+            ]
+        )
+        launcher.tileLayout = ItemLayout(order: ["pins", "openImage"], hidden: ["moreAreaCaptures", "donate"])
+        launcher.sectionLayout = ItemLayout(order: ["tools", "imagesAndPins", "capture"], hidden: ["app"])
+
+        #expect(launcher.moreRows.isEmpty)
+        #expect(launcher.imageRows.map(\.title) == ["Pins", "Open Image"])
+        #expect(launcher.customizableAppRows.map(\.title) == ["Join Discord", "Keyboard Shortcuts…"])
+        #expect(launcher.orderedSections == [.tools, .imagesAndPins, .capture, .more])
+        // Even with the App section hidden, Quit remains reachable in the final footer slice.
+        #expect(launcher.rows.first?.entries.map(\.title) == ["Pick Color"])
+        #expect(launcher.rows.last?.entries.contains(where: { $0.keyEquivalent == "q" }) == true)
+    }
+
+    @Test func compactListUsesSingleColumnLayoutAndNarrowWidth() {
+        var launcher = model(
+            [
+                .init(title: "Capture Area", shortcut: .captureArea) {},
+                .init(title: "Capture Window", shortcut: .captureWindow) {},
+            ],
+            tools: [.init(title: "Pick Color", shortcut: .pickColor) {}]
+        )
+        launcher.style = .compactList
+        #expect(launcher.rows.allSatisfy { $0.columns == 1 && $0.entries.count == 1 })
+        let host = NSHostingController(rootView: CaptureLauncherView(model: launcher, perform: { _ in }, showMenu: { _, _ in }, maxHeight: 500))
+        host.sizingOptions = [.preferredContentSize]
+        host.view.layoutSubtreeIfNeeded()
+        #expect(host.preferredContentSize.width == CaptureLauncherView.compactListWidth)
+    }
+
+    @Test func nativeMenuReflectsCustomizedOrderAndHiddenItems() {
+        let controller = StatusItemController(
+            captureEntries: [
+                .init(title: "Capture Area", shortcut: .captureArea) {},
+                .init(title: "Capture Window", shortcut: .captureWindow) {},
+            ],
+            toolEntries: [
+                .init(title: "Pick Color", shortcut: .pickColor) {},
+            ],
+            imageEntries: [
+                .init(id: "openImage", title: "Open Image") { [] },
+            ],
+            openSettings: {},
+            editShortcut: { _ in },
+            quit: {}
+        )
+        controller.tileLayout = { ItemLayout(hidden: ["captureWindow"]) }
+        controller.sectionLayout = { ItemLayout(order: ["tools", "capture"], hidden: ["imagesAndPins", "app"]) }
+        let titles = controller.makeMenu().items.filter { !$0.isSeparatorItem }.map(\.title)
+        #expect(titles.contains("Pick Color"))
+        #expect(titles.contains("Capture Area"))
+        #expect(!titles.contains("Capture Window"))
+        #expect(!titles.contains("Open Image"))
+        let pickIndex = titles.firstIndex(of: "Pick Color")
+        let areaIndex = titles.firstIndex(of: "Capture Area")
+        #expect(pickIndex != nil && areaIndex != nil && pickIndex! < areaIndex!)
+    }
+
+    @Test func inlineShortcutSessionRecordsClearsCancelsAndPausesGlobalHotkeys() throws {
+        let suite = "CaptureLauncherTests-Inline-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        let snapshot = [CaptureShortcut.captureArea, .captureWindow].map { ($0.name, KeyboardShortcuts.getShortcut(for: $0.name)) }
+        defer {
+            for (name, keys) in snapshot { KeyboardShortcuts.setShortcut(keys, for: name) }
+            defaults.removePersistentDomain(forName: suite)
+        }
+
+        let session = LauncherShortcutSession()
+        session.defaults = defaults
+        let existing = KeyboardShortcuts.Shortcut(.k, modifiers: [.command, .shift])
+        HotkeyCenter.setAssignedShortcut(.keys(existing), for: CaptureShortcut.captureWindow.name, in: defaults)
+
+        session.begin(.captureArea)
+        #expect(session.isRecording && session.editing == .captureArea)
+        #expect(ModifierDoubleTapMonitor.isPausedForRecording)
+
+        // Pressing ⇧⌘K assigns it to Capture Area and clears Capture Window.
+        let assignEvent = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [.command, .shift],
+            timestamp: 1, windowNumber: 0, context: nil, characters: "K",
+            charactersIgnoringModifiers: "k", isARepeat: false, keyCode: UInt16(kVK_ANSI_K)
+        ))
+        #expect(session.processEvent(assignEvent))
+        #expect(!session.isRecording)
+        #expect(!ModifierDoubleTapMonitor.isPausedForRecording)
+        #expect(HotkeyCenter.assignedShortcut(for: CaptureShortcut.captureArea.name, in: defaults) == .keys(existing))
+        #expect(HotkeyCenter.assignedShortcut(for: CaptureShortcut.captureWindow.name, in: defaults) == nil)
+
+        // Escape cancels without modifying the stored shortcut.
+        session.begin(.captureArea)
+        let escEvent = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: 2, windowNumber: 0, context: nil, characters: "\u{1b}",
+            charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: UInt16(kVK_Escape)
+        ))
+        #expect(session.processEvent(escEvent))
+        #expect(!session.isRecording)
+        #expect(HotkeyCenter.assignedShortcut(for: CaptureShortcut.captureArea.name, in: defaults) == .keys(existing))
+
+        // Delete clears the shortcut.
+        session.begin(.captureArea)
+        let delEvent = try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: 3, windowNumber: 0, context: nil, characters: "\u{7f}",
+            charactersIgnoringModifiers: "\u{7f}", isARepeat: false, keyCode: UInt16(kVK_Delete)
+        ))
+        #expect(session.processEvent(delEvent))
+        #expect(!session.isRecording)
+        #expect(HotkeyCenter.assignedShortcut(for: CaptureShortcut.captureArea.name, in: defaults) == nil)
+    }
+
+    @Test func launcherKeysYieldWhileInlineShortcutRecordingIsActive() {
+        let controller = StatusItemController(
+            captureEntries: [.init(title: "Capture Area", shortcut: .captureArea) {}],
+            openSettings: {}, editShortcut: { _ in }, quit: {}
+        )
+        controller.launcherModel = model([.init(title: "Capture Area", shortcut: .captureArea) {}])
+        controller.launcherShortcutSession.begin(.captureArea)
+        defer { controller.launcherShortcutSession.stop() }
+        #expect(!controller.handleLauncherKey(code: 125, modifiers: []))
     }
 }

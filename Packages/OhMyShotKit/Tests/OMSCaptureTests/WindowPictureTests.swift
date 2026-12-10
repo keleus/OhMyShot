@@ -65,6 +65,68 @@ struct WindowPictureTests {
         #expect(badSize.windowPixels == nil && badPlacement.windowPixels == nil)
     }
 
+    @Test func backdropVerificationAcceptsWindowContentAndDetectsWallpaperPassthrough() async throws {
+        let windowWhite: [UInt8] = [242, 242, 243, 255]
+        let windowDark: [UInt8] = [17, 18, 20, 255]
+        let wallpaperDark: [UInt8] = [6, 6, 22, 255]
+        let wallpaperShifted: [UInt8] = [8, 7, 23, 255]
+        let glassTint: [UInt8] = [105, 110, 150, 255]
+
+        let whiteWindow = try image(Array(repeating: Array(repeating: windowWhite, count: 8), count: 8))
+        let darkWindow = try image(Array(repeating: Array(repeating: windowDark, count: 8), count: 8))
+        let wallpaper = try image(Array(repeating: Array(repeating: wallpaperDark, count: 8), count: 8))
+        let animatedWallpaper = try image(Array(repeating: Array(repeating: wallpaperShifted, count: 8), count: 8))
+        let fullGlass = try image(Array(repeating: Array(repeating: glassTint, count: 8), count: 8))
+
+        // Ordinary window matches its backdrop tightly.
+        #expect(WindowPicture.backdropShowsWindowContent(matte: whiteWindow, backdrop: whiteWindow))
+        #expect(WindowPicture.backdropShowsWindowContent(matte: darkWindow, backdrop: darkWindow))
+
+        // Wallpaper passthrough disagrees with the isolated window — even for a dark window over dark wallpaper —
+        // and matches the bare wallpaper shot.
+        #expect(!WindowPicture.backdropShowsWindowContent(matte: whiteWindow, backdrop: wallpaper))
+        #expect(!WindowPicture.backdropShowsWindowContent(matte: darkWindow, backdrop: wallpaper))
+        #expect(WindowPicture.backdropMatchesWallpaper(matte: whiteWindow, backdrop: wallpaper, wallpaper: animatedWallpaper))
+        #expect(WindowPicture.backdropMatchesWallpaper(matte: darkWindow, backdrop: wallpaper, wallpaper: animatedWallpaper))
+
+        // Full-bleed Liquid Glass differs from both the isolated window and the bare wallpaper, so it stays eligible.
+        #expect(!WindowPicture.backdropShowsWindowContent(matte: whiteWindow, backdrop: fullGlass))
+        #expect(!WindowPicture.backdropMatchesWallpaper(matte: whiteWindow, backdrop: fullGlass, wallpaper: wallpaper))
+
+        // BGRA little-endian images (as ScreenCaptureKit returns) match identically.
+        let bgraWindow = try bgraImage(Array(repeating: Array(repeating: windowWhite, count: 8), count: 8))
+        let bgraWallpaper = try bgraImage(Array(repeating: Array(repeating: wallpaperDark, count: 8), count: 8))
+        #expect(WindowPicture.backdropShowsWindowContent(matte: bgraWindow, backdrop: bgraWindow))
+        #expect(!WindowPicture.backdropShowsWindowContent(matte: bgraWindow, backdrop: bgraWallpaper))
+        #expect(WindowPicture.backdropMatchesWallpaper(matte: bgraWindow, backdrop: bgraWallpaper, wallpaper: bgraWallpaper))
+    }
+
+    @Test func nativeFallbackPreservesIsolatedImageAndShadowPlacement() async throws {
+        let matte = try image([[gray, gray], [gray, gray]])
+        let shadowPixel: [UInt8] = [0, 0, 0, 54]
+        let base = try image([
+            [clear, shadowPixel, shadowPixel, clear],
+            [shadowPixel, gray, gray, shadowPixel],
+            [shadowPixel, gray, gray, shadowPixel],
+            [shadowPixel, shadowPixel, shadowPixel, shadowPixel],
+        ])
+        let picture = await WindowPicture.native(base: base, matte: matte, shadow: true)
+        #expect(picture.image === base)
+        #expect(picture.windowPixels == CGRect(x: 1, y: 1, width: 2, height: 2))
+    }
+
+    private func bgraImage(_ rgbaRows: [[[UInt8]]]) throws -> CGImage {
+        let width = try #require(rgbaRows.first?.count)
+        let bytes = rgbaRows.flatMap { row in row.flatMap { [$0[2], $0[1], $0[0], $0[3]] } }
+        let provider = try #require(CGDataProvider(data: Data(bytes) as CFData))
+        return try #require(CGImage(
+            width: width, height: rgbaRows.count, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
+        ))
+    }
+
     private func image(_ rows: [[[UInt8]]]) throws -> CGImage {
         let width = try #require(rows.first?.count)
         let bytes = rows.flatMap { $0.flatMap { $0 } }

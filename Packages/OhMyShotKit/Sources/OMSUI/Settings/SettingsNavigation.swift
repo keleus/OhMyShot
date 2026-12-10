@@ -40,9 +40,12 @@ extension SettingsTab {
                 ], keywords: String(localized: "SEARCH_KEYWORDS_UPDATES", defaultValue: "upgrade, new version, latest version, release notes", bundle: .module)),
                 SettingsSearchRow(String(localized: "Menu bar", bundle: .module), terms: [
                     String(localized: "Show icon", bundle: .module),
-                    String(localized: "Customize Tiles…", bundle: .module),
-                    String(localized: "Menu Bar Tiles", bundle: .module),
-                ], keywords: String(localized: "SEARCH_KEYWORDS_MENU_BAR", defaultValue: "status bar, menubar, tray, hide icon", bundle: .module)),
+                    String(localized: "Customize…", bundle: .module),
+                    String(localized: "Customize Menu Bar", bundle: .module),
+                    String(localized: "Cards", bundle: .module),
+                    String(localized: "Compact List", bundle: .module),
+                    String(localized: "Native Menu", bundle: .module),
+                ], keywords: String(localized: "SEARCH_KEYWORDS_MENU_BAR", defaultValue: "status bar, menubar, tray, hide icon, tiles, list view, reorder, rearrange, declutter", bundle: .module)),
                 SettingsSearchRow(String(localized: "Sound", bundle: .module), terms: [
                     String(localized: "Play sounds", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_SOUND", defaultValue: "shutter sound, mute, silent", bundle: .module)),
@@ -199,6 +202,16 @@ extension SettingsTab {
                     String(localized: "Keep the keys pressed", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_STUDIO", defaultValue: "keystrokes, key presses, record keys, Input Monitoring", bundle: .module)),
                 SettingsSearchRow(String(localized: "Frame rate", bundle: .module), keywords: String(localized: "SEARCH_KEYWORDS_FRAME_RATE", defaultValue: "fps, frames per second, smooth", bundle: .module)),
+                SettingsSearchRow(String(localized: "Resolution", bundle: .module), terms: [
+                    String(localized: "Original", bundle: .module),
+                    String(localized: "4K (2160p)", bundle: .module),
+                    "1440p",
+                    "1080p",
+                    "720p",
+                ], keywords: String(localized: "SEARCH_KEYWORDS_RECORDING_RESOLUTION", defaultValue: "size, downscale, 4K, 1080p, 1440p, 720p, full HD, quality", bundle: .module)),
+                SettingsSearchRow(String(localized: "Target file size", bundle: .module), terms: [
+                    String(localized: "Stop recording automatically when limit is reached", bundle: .module),
+                ], keywords: String(localized: "SEARCH_KEYWORDS_TARGET_FILE_SIZE", defaultValue: "file size, MB, size limit, cap, Discord, GitHub, auto stop, size tester", bundle: .module)),
                 SettingsSearchRow(String(localized: "Video format", bundle: .module), terms: [
                     String(localized: "HEVC", bundle: .module),
                     "H.264",
@@ -211,8 +224,9 @@ extension SettingsTab {
         case .text:
             [
                 SettingsSearchRow(String(localized: "Capture Text", bundle: .module), terms: [
+                    String(localized: "Open in Recognized Text window", bundle: .module),
                     String(localized: "Show the copied text", bundle: .module),
-                ], keywords: String(localized: "SEARCH_KEYWORDS_CAPTURE_TEXT", defaultValue: "OCR, text recognition, extract text, copy text", bundle: .module)),
+                ], keywords: String(localized: "SEARCH_KEYWORDS_CAPTURE_TEXT", defaultValue: "OCR, text recognition, extract text, copy text, full window", bundle: .module)),
                 SettingsSearchRow(String(localized: "Text card position", bundle: .module), terms: [
                     String(localized: "Below selection", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_TEXT_CARD_POSITION", defaultValue: "result card, popup, OCR result", bundle: .module)),
@@ -232,6 +246,11 @@ extension SettingsTab {
                     String(localized: "Accessibility", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_TEXT_FROM_APPS", defaultValue: "exact text, characters, app text, AppText", bundle: .module)),
                 SettingsSearchRow(String(localized: "Translate into", bundle: .module), keywords: String(localized: "SEARCH_KEYWORDS_TRANSLATE_INTO", defaultValue: "translation, translate, target language", bundle: .module)),
+                SettingsSearchRow(String(localized: "Live Translate", bundle: .module), terms: [
+                    String(localized: "Replace original text", bundle: .module),
+                    String(localized: "Beside original text", bundle: .module),
+                    String(localized: "Show live translations in recordings", bundle: .module),
+                ], keywords: String(localized: "SEARCH_KEYWORDS_LIVE_TRANSLATE", defaultValue: "live translation, real-time, manga, Japanese, Chinese, overlay, stream, recording, speech bubble", bundle: .module)),
                 SettingsSearchRow(String(localized: "Cloud translation", bundle: .module), keywords: String(localized: "SEARCH_KEYWORDS_CLOUD_TRANSLATION", defaultValue: "machine translation, model translation, translate with a model, cloud translate", bundle: .module)),
                 SettingsSearchRow(String(localized: "Model packs", bundle: .module), keywords: String(localized: "SEARCH_KEYWORDS_MODEL_PACKS", defaultValue: "download, model, formula, LaTeX, math, table, VLM, PaddleOCR", bundle: .module)),
                 SettingsSearchRow(String(localized: "Download mirror", bundle: .module), terms: [
@@ -439,6 +458,8 @@ final class SettingsSearchTarget {
     var lit: String?
     /// Counts the requests, so the same row asked for twice lands twice.
     private(set) var request = 0
+    /// Counts requests to present the Menu Bar customization sheet immediately in General settings.
+    var menuBarCustomizeRequest = 0
 
     func land(on row: String?) {
         self.row = row
