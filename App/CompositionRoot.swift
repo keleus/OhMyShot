@@ -447,10 +447,9 @@ final class CompositionRoot {
     }
 
     private func configureLaunchEnvironment() {
-        settings.onUsageDataChange = { [weak usageTelemetry] enabled in
-            usageTelemetry?.setEnabled(enabled)
-        }
-        usageTelemetry?.setEnabled(settings.sendsUsageData)
+        // Disabled in this fork: keep usage data collection off and remove any leftover local report file.
+        if settings.sendsUsageData { settings.sendsUsageData = false }
+        try? FileManager.default.removeItem(at: AppFolders.support.appending(path: "usage-telemetry.json"))
         // As Finder draws it, at the largest size anything of the app shows it (About, alerts): AppKit keeps a
         // snapshot of it at this size.
         let icon = AppActivation.appIcon

@@ -85,9 +85,7 @@
       <h3>🔒 Local-first &amp; transparent</h3>
       Captures, recognized text, file names, and clipboard contents stay on your Mac by default — they leave your Mac
       only when you explicitly share them (via email, macOS Share, or uploads to storage you own) or enable cloud OCR
-      with your own API key, and are never sent to MMFoundation. Release builds send <a href="#optional-usage-data">anonymous daily usage counts</a> (on by default
-      since v0.3.0, one-click opt-out in Settings › General › Usage Data;
-      <a href="https://www.ohmyshot.org/privacy/">Privacy Notice</a>).
+      with your own API key, and are never sent to MMFoundation.
     </td>
     <td width="50%" valign="top">
       <h3>🍎 Native, free, and open</h3>
@@ -253,28 +251,6 @@ Release builds check for updates with [Sparkle](https://sparkle-project.org) abo
 Updates), fetching the EdDSA-signed appcast via `www.ohmyshot.org` (which streams the GitHub release appcast
 unchanged, with a direct GitHub fallback on transport failure). Nothing downloads or installs before you confirm it;
 Debug builds never check. How releases are made, signed, and notarized is in [Docs/release.md](Docs/release.md).
-
-### Optional usage data
-
-Settings › General › Usage Data is on by default since v0.3.0 and can be turned off there at any time; Reset to Default Settings keeps that choice. See the full [Privacy Notice](https://www.ohmyshot.org/privacy/) for retention details. While it is on, OhMyShot sends `www.ohmyshot.org`
-one report for each UTC day, updated as the day goes on, under a random ID that changes each UTC day. It says:
-
-- how many times each feature was used (named as its keyboard shortcut is, `captureArea`), and whether from a shortcut, the
-  menu bar, or automation (the URL API and Shortcuts);
-- what came of it: screenshots, recordings, and text recognitions kept, uploads finished or failed, saves and copies that
-  failed, and captures stopped for want of Screen Recording permission;
-- the app version, macOS version (`26.4`), chip (`M3 Pro`), number of displays, and the app's language;
-- whether Quick Access, copying, saving, and uploading after a capture are on, the screenshot format, and how long captures
-  are kept;
-- how long ago OhMyShot first ran, in spans (its first day, a week, a month, three months, a year), from the age of its
-  Application Support folder;
-- on how many of the 28 days before it something was used, counted on the Mac from the days it has seen while the setting
-  was on.
-
-Reports exclude captures, recognized text, file and window names, clipboard contents, and persistent device identifiers. The website merges
-each report into daily totals, every detail counted on its own, and keeps the daily ID only to merge retries.
-When the app runs, it retries unsent counts from the last seven UTC days and drops older reports. Turning the setting off stops sending
-and clears the local report file, with the days it was used. Debug builds leave the reporting service inactive.
 
 ## Documentation
 

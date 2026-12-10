@@ -78,6 +78,13 @@ struct SettingsSearchTests {
         #expect(SettingsTab.recording.row(matching: "zoom") == nil)
     }
 
+    /// Usage data collection is disabled and hidden in this fork, so search never surfaces it.
+    @Test func usageDataFindsNothing() {
+        #expect(SettingsTab.found("Usage Data").isEmpty)
+        #expect(SettingsTab.found("telemetry").isEmpty)
+        #expect(SettingsTab.general.row(matching: "Usage Data") == nil)
+    }
+
     /// A row the pane doesn't draw now, as Recent uploads before any upload has finished, is neither found nor
     /// landed on.
     @Test func aRowThePaneHidesIsNotFound() {

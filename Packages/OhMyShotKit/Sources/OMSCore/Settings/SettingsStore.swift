@@ -814,7 +814,7 @@ public final class SettingsStore {
             .menuBarSectionOrder: [String](),
             .menuBarHiddenSections: [String](),
             .playSounds: true,
-            .sendsUsageData: true,
+            .sendsUsageData: false,
             .checksForUpdates: true,
             .automationEnabled: true,
             .copyAfterCapture: true,
