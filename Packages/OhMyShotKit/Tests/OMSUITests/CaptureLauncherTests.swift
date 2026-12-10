@@ -608,4 +608,31 @@ struct CaptureLauncherTests {
         defer { controller.launcherShortcutSession.stop() }
         #expect(!controller.handleLauncherKey(code: 125, modifiers: []))
     }
+
+    @Test func statusBarButtonNeverRegistersStickySystemToolTip() throws {
+        let controller = StatusItemController(captureEntries: [], openSettings: {}, editShortcut: { _ in }, quit: {})
+        controller.setVisible(true)
+        defer { controller.setVisible(false) }
+        let button = try #require(controller.statusItem?.button)
+        #expect(button.toolTip == nil)
+
+        controller.setReplayActive(true)
+        #expect(button.toolTip == nil)
+        #expect(button.accessibilityHelp()?.contains("15") == true)
+
+        controller.setUpdateVersion("0.9.2")
+        #expect(button.toolTip == nil)
+        #expect(button.accessibilityHelp()?.contains("0.9.2") == true)
+
+        controller.showRecording(elapsed: "0:05", paused: false, stop: {})
+        #expect(button.toolTip == nil)
+        #expect(button.accessibilityHelp() != nil)
+
+        controller.showProgress(.makingGIF(0.5))
+        #expect(button.toolTip == nil)
+        #expect(button.accessibilityLabel()?.contains("50") == true)
+
+        controller.endRecording()
+        #expect(button.toolTip == nil)
+    }
 }

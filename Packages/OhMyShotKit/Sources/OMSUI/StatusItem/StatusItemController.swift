@@ -173,7 +173,7 @@ public final class StatusItemController {
     /// An image dropped on the icon: return whether it was taken. Set before the icon is shown.
     public var onDrop: ((NSPasteboard) -> Bool)?
 
-    private var statusItem: NSStatusItem?
+    private(set) var statusItem: NSStatusItem?
     private let launcher = NSPopover()
     private let launcherDelegate = LauncherDelegate()
     private let menuTarget = StatusItemMenuTarget()
@@ -374,12 +374,15 @@ public final class StatusItemController {
         item.length = updateVersion == nil ? NSStatusItem.squareLength : NSStatusItem.variableLength
         item.button?.title = updateVersion == nil ? "" : " ↑"
         item.button?.imagePosition = updateVersion == nil ? .imageOnly : .imageLeading
+        // Never set NSStatusBarButton.toolTip: AppKit's NSToolTipManager frequently drops mouseExited on
+        // non-activating accessory menu bar items, leaving a stuck tooltip on screen. Keep VoiceOver help instead.
+        item.button?.toolTip = nil
         if let updateVersion {
-            item.button?.toolTip = String(localized: "Update to Version \(updateVersion)…", bundle: .module)
+            item.button?.setAccessibilityHelp(String(localized: "Update to Version \(updateVersion)…", bundle: .module))
         } else if replayActive {
-            item.button?.toolTip = String(localized: "\(appName) — Keeping Last 15 Seconds", bundle: .module)
+            item.button?.setAccessibilityHelp(String(localized: "\(appName) — Keeping Last 15 Seconds", bundle: .module))
         } else {
-            item.button?.toolTip = appName
+            item.button?.setAccessibilityHelp(nil)
         }
     }
 
@@ -458,9 +461,10 @@ public final class StatusItemController {
                 .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
             ])
         }
-        button.toolTip = paused
+        button.toolTip = nil
+        button.setAccessibilityHelp(paused
             ? String(localized: "Recording paused — click for options", bundle: .module)
-            : String(localized: "Click to stop recording, or right-click for options", bundle: .module)
+            : String(localized: "Click to stop recording, or right-click for options", bundle: .module))
         button.setAccessibilityLabel(paused
             ? String(localized: "Recording controls, paused at \(elapsed)", bundle: .module)
             : String(localized: "Stop Recording, \(elapsed)", bundle: .module))
@@ -601,7 +605,8 @@ public final class StatusItemController {
             ])
         }
         let label = progress.accessibilityLabel(percent: percent)
-        button.toolTip = label
+        button.toolTip = nil
+        button.setAccessibilityHelp(nil)
         button.setAccessibilityLabel(label)
     }
 
@@ -626,6 +631,8 @@ public final class StatusItemController {
             button.target = nil
             button.action = nil
             button.title = ""
+            button.toolTip = nil
+            button.setAccessibilityHelp(nil)
             button.setAccessibilityLabel(nil)
             button.image = NSImage.statusItemIcon(accessibilityDescription: appName)
             button.imagePosition = .imageOnly
