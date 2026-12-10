@@ -250,6 +250,13 @@ public final class CloudReader: Sendable {
             if let key, !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
             // No length limit and no temperature: services name the first differently and some models refuse the second.
             body = ["model": identifier, "stream": true, "messages": [["role": "user", "content": content]]]
+            if model.isIndexTranslate {
+                // Match Index-Translate's official client: disable thinking so CoT never replaces translation output,
+                // and use greedy decoding (temperature 0.0).
+                request.setValue(CloudModel.IndexTranslate.userAgent, forHTTPHeaderField: "User-Agent")
+                body["temperature"] = 0.0
+                body["chat_template_kwargs"] = ["enable_thinking": false]
+            }
         case .anthropic:
             if let key, !key.isEmpty { request.setValue(key, forHTTPHeaderField: "x-api-key") }
             request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")

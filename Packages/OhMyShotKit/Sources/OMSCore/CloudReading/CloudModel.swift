@@ -113,9 +113,15 @@ public struct CloudModel: Codable, Hashable, Identifiable, Sendable {
         }
     }
 
-    /// Whether requests carry a key. A service on this Mac or the local network (Ollama, LM Studio) usually takes none.
+    /// Whether requests target Bilibili's free public Index-Translate API, which requires no API key.
+    public var isIndexTranslate: Bool {
+        host?.lowercased() == IndexTranslate.host
+    }
+
+    /// Whether requests carry a key. A service on this Mac or the local network (Ollama, LM Studio), and Bilibili's
+    /// free public Index-Translate API, take none.
     public var needsKey: Bool {
-        kind == .anthropic || !isLocal
+        kind == .anthropic || (!isLocal && !isIndexTranslate)
     }
 
     /// Why the model can't be used as it is, in a sentence for the person; nil when it can.
@@ -206,4 +212,46 @@ public extension CloudModel {
             self.init(id: model.id, origin: origin)
         }
     }
+
+    /// Bilibili's free public Index-Translate models (`https://index-translate.bilibili.com/v1`), requiring no API key.
+    enum IndexTranslate {
+        public static let host = "index-translate.bilibili.com"
+        public static let address = "https://index-translate.bilibili.com/v1"
+        public static let userAgent = "Index-Translate-Client/1.0"
+
+        public static let fast = CloudModel(
+            id: UUID(uuidString: "0195B100-0001-7000-8000-000000000002")!,
+            kind: .openAICompatible,
+            name: "Index-Translate",
+            address: address,
+            model: "Index-Translate-2B"
+        )
+
+        public static let balanced = CloudModel(
+            id: UUID(uuidString: "0195B100-0001-7000-8000-000000000009")!,
+            kind: .openAICompatible,
+            name: "Index-Translate",
+            address: address,
+            model: "Index-Translate-9B"
+        )
+
+        public static let flagship = CloudModel(
+            id: UUID(uuidString: "0195B100-0001-7000-8000-000000000035")!,
+            kind: .openAICompatible,
+            name: "Index-Translate",
+            address: address,
+            model: "Index-Translate-35B-A3B"
+        )
+
+        public static let all: [CloudModel] = [fast, balanced, flagship]
+    }
+
+    /// Built-in free cloud translation models offered out of the box without configuring Cloud reading.
+    static let builtInTranslationModels: [CloudModel] = IndexTranslate.all
+
+    /// The default cloud translation model on a fresh install or after resetting settings: fast 2B Index-Translate.
+    static let defaultTranslationModel: CloudModel = IndexTranslate.fast
+
+    /// The persisted choice pointing to `defaultTranslationModel`.
+    static let defaultTranslationChoice: Choice = Choice(defaultTranslationModel)!
 }

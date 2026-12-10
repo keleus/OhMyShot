@@ -54,6 +54,67 @@ enum CloudTranslation {
         return instruction(into: target) + "\n\n" + String(decoding: data, as: UTF8.self)
     }
 
+    /// The request's prompt tailored to `model`: Bilibili Index-Translate uses its canonical Chinese instTrans JSON
+    /// prompt (`call_api.py`); other models use the general JSON-array prompt.
+    static func prompt(for batch: [(index: Int, text: String)], into target: String, for model: CloudModel) throws -> String {
+        guard model.isIndexTranslate else { return try prompt(for: batch, into: target) }
+        return try indexTranslatePrompt(for: batch, into: target)
+    }
+
+    /// Canonical Index-Translate instTrans prompt for translating an indexed JSON object, keeping keys unchanged.
+    static func indexTranslatePrompt(for batch: [(index: Int, text: String)], into target: String) throws -> String {
+        let targetName = indexTranslateLanguageName(for: target)
+        let object = Dictionary(uniqueKeysWithValues: batch.map { (String($0.index), $0.text) })
+        let data = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])
+        let sourceJSON = String(decoding: data, as: UTF8.self)
+        return """
+        请将以下文本翻译成\(targetName)，并且严格遵循所有约束要求。
+
+        【源文】
+        \(sourceJSON)
+
+        【约束要求】
+        1. 【注意】严格保留合法 JSON 语法格式，仅翻译 value 文本
+        2. 【注意】保留数字、人名、产品名、代码、命令、文件名、URL、邮箱和 $ 间的 LaTeX 原样，保留换行
+        3. 【注意】如果文本已是\(targetName)或无需翻译，请保持原样
+
+        请以相同的 JSON 格式输出翻译结果，key 保持不变，value 为对应译文。只输出 JSON，不要有任何额外说明。
+        """
+    }
+
+    /// Chinese language name for Index-Translate prompts, aligned with `call_api.py`'s `LANG_NAMES`.
+    static func indexTranslateLanguageName(for target: String) -> String {
+        let normalized = target.replacingOccurrences(of: "_", with: "-").lowercased()
+        if normalized == "zh-hans" || normalized == "zh-cn" || normalized == "zh-sg" { return "简体中文" }
+        if normalized == "zh-hant" || normalized == "zh-tw" || normalized == "zh-hk" || normalized == "zh-mo" { return "繁体中文" }
+        let code = normalized.split(separator: "-").first.map(String.init) ?? normalized
+        let known: [String: String] = [
+            "en": "英语", "zh": "中文", "de": "德语", "fr": "法语", "es": "西班牙语",
+            "ja": "日语", "ko": "韩语", "pt": "葡萄牙语", "ru": "俄语", "ar": "阿拉伯语",
+            "it": "意大利语", "nl": "荷兰语", "pl": "波兰语", "ro": "罗马尼亚语",
+            "sv": "瑞典语", "tr": "土耳其语", "hi": "印地语", "vi": "越南语",
+            "th": "泰语", "id": "印尼语", "ms": "马来语", "fil": "菲律宾语",
+            "uk": "乌克兰语", "fa": "波斯语", "cs": "捷克语", "el": "希腊语",
+            "da": "丹麦语", "hu": "匈牙利语", "fi": "芬兰语", "nb": "书面挪威语",
+            "sk": "斯洛伐克语", "bg": "保加利亚语",
+        ]
+        if let name = known[code] { return name }
+        return Locale(identifier: "zh-Hans").localizedString(forIdentifier: target) ?? target
+    }
+
+    /// Strips `<think>...</think>` reasoning blocks if a model emits them before the answer (mirrors `call_api.py`).
+    static func stripThink(_ text: String) -> String {
+        var cleaned = text
+        if let range = cleaned.range(of: "</think>", options: .backwards) {
+            cleaned = String(cleaned[range.upperBound...])
+        }
+        cleaned = cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+        if cleaned.hasPrefix("<think>") {
+            cleaned.removeFirst("<think>".count)
+        }
+        return cleaned.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// The translations an answer holds for `batch`, by index. The array is found wherever the answer put it: in a
     /// code fence, among words before and after it, inside an object, or cut off at the length limit, when the items
     /// whole before the cut are taken. Each item's index is its `i` (or `index`, `id`), a number or a number written
@@ -82,7 +143,7 @@ enum CloudTranslation {
     /// The items in an answer: the whole of it as JSON, else the part from its first bracket to its last, else each
     /// object in it that reads as an item.
     private static func items(in answer: String, order: [Int]) -> [Item] {
-        let trimmed = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = stripThink(answer)
         let candidates = [trimmed[...], enclosed(in: trimmed, from: "[", to: "]"), enclosed(in: trimmed, from: "{", to: "}")]
         let whole = candidates.lazy.compactMap { $0.flatMap(json).flatMap { items(of: $0, order: order) } }.first
         return whole ?? salvaged(from: trimmed)
@@ -244,7 +305,8 @@ public extension CloudReader {
     private func translate(
         _ batch: [(index: Int, text: String)], into target: String, with model: CloudModel, endpoint: URL, key: String?
     ) async throws -> [Int: String] {
-        let request = try Self.request(for: model, endpoint: endpoint, key: key, parts: [.text(CloudTranslation.prompt(for: batch, into: target))])
+        let prompt = try CloudTranslation.prompt(for: batch, into: target, for: model)
+        let request = try Self.request(for: model, endpoint: endpoint, key: key, parts: [.text(prompt)])
         let answer = try await streamedAnswer(to: request, from: model, progress: nil)
         do {
             try answer.checkAnswered()

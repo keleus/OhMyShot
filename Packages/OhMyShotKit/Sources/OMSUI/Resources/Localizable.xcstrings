@@ -6488,6 +6488,108 @@
         }
       }
     },
+    "Bilibili · Index-Translate-2B (Fast)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-2B (Rápido)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-2B (Rapide)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-2B（高速）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-2B（快速）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-2B（快速）"
+          }
+        }
+      }
+    },
+    "Bilibili · Index-Translate-9B (Balanced)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-9B (Equilibrado)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-9B (Équilibré)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-9B（バランス）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-9B（均衡）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-9B（均衡）"
+          }
+        }
+      }
+    },
+    "Bilibili · Index-Translate-35B-A3B (Flagship)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-35B-A3B (Insignia)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-35B-A3B (Phare)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-35B-A3B（フラッグシップ）"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-35B-A3B（旗舰）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilibili · Index-Translate-35B-A3B（旗艦）"
+          }
+        }
+      }
+    },
     "Bit Depth" : {
       "localizations" : {
         "es" : {
@@ -50679,6 +50781,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用你在「雲端讀取」中設定的模型取代這台 Mac 翻譯：「翻譯區域」和「辨識出的文字」視窗會把從圖片中讀出的文字直接從這台 Mac 傳送到該服務（不會傳送圖片），服務可能會為此收費。模型無法翻譯時，由這台 Mac 翻譯，並說明原因。"
+          }
+        }
+      }
+    },
+    "Translates with Bilibili Index-Translate (free, no API key required) or a model you set up under Cloud reading, in place of this Mac: Translate Area, Live Translate, and the Recognized Text window send the text read from the picture, never the picture, from this Mac straight to the service. When the model can’t translate, this Mac translates and says why." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduce con Bilibili Index-Translate (gratuito, sin clave API) o con un modelo configurado en Lectura en la nube, en lugar de este Mac: Traducir área, Traducción en vivo y la ventana Texto reconocido envían solo el texto leído de la imagen, nunca la imagen, directamente al servicio. Cuando el modelo no puede traducir, este Mac traduce y explica por qué."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduit avec Bilibili Index-Translate (gratuit, sans clé API) ou un modèle configuré dans Lecture dans le cloud, à la place de ce Mac : Traduire une zone, Traduction en direct et la fenêtre Texte reconnu envoient le texte lu dans l’image, jamais l’image, directement au service. Quand le modèle ne peut pas traduire, ce Mac traduit et indique pourquoi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacの代わりに、Bilibili Index-Translate（無料・APIキー不要）または「クラウド読み取り」で設定したモデルで翻訳します。「範囲を翻訳」「ライブ翻訳」「認識されたテキスト」ウインドウは、画像から読み取ったテキストのみをこのMacからサービスへ直接送信します（画像は送りません）。モデルが翻訳できないときは、このMacが翻訳し、その理由を表示します。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用免费的 Bilibili Index-Translate（无需 API 密钥）或你在“云端读取”中设置的模型代替这台 Mac 翻译：“翻译区域”、“实时翻译”和“识别的文字”窗口只会把从图片中读出的文字直接发送到该服务（不会发送图片）。模型无法翻译时，由这台 Mac 翻译并说明原因。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用免費的 Bilibili Index-Translate（無需 API 金鑰）或你在「雲端讀取」中設定的模型取代這台 Mac 翻譯：「翻譯區域」、「即時翻譯」與「辨識出的文字」視窗只會把從圖片中讀出的文字直接傳送到該服務（不會傳送圖片）。模型無法翻譯時，由這台 Mac 翻譯並說明原因。"
           }
         }
       }

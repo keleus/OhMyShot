@@ -6,19 +6,42 @@ import Testing
 /// still finds.
 @MainActor
 struct CloudTranslationSettingsTests {
-    @Test func theChoiceIsOffByDefaultKeptAndPutBackByAReset() throws {
+    @Test func theChoiceDefaultsToIndexTranslateFastPersistsOffAndResetsBackToDefault() throws {
         let suite = "OMSCoreTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let settings = SettingsStore(defaults: defaults)
-        #expect(settings.translationModel == nil)
+        #expect(settings.translationModel == CloudModel.defaultTranslationChoice)
+        #expect(settings.translationModel?.id == CloudModel.IndexTranslate.fast.id)
+
+        // Explicitly turning cloud translation off persists across relaunches.
+        settings.translationModel = nil
+        #expect(SettingsStore(defaults: defaults).translationModel == nil)
+
         let choice = CloudModel.Choice(id: UUID(), origin: "https://api.anthropic.com:443")
         settings.translationModel = choice
         #expect(SettingsStore(defaults: defaults).translationModel == choice)
 
         settings.resetToDefaults()
-        #expect(settings.translationModel == nil)
-        #expect(SettingsStore(defaults: defaults).translationModel == nil)
+        #expect(settings.translationModel == CloudModel.defaultTranslationChoice)
+        #expect(SettingsStore(defaults: defaults).translationModel == CloudModel.defaultTranslationChoice)
+    }
+
+    @Test func builtInIndexTranslateModelsAreAlwaysAvailableWithoutAKey() throws {
+        let suite = "OMSCoreTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = CloudModelStore(defaults: defaults, secrets: InMemorySecretStore())
+
+        #expect(store.configuredModels.isEmpty)
+        #expect(store.translationModels == CloudModel.builtInTranslationModels)
+        for model in CloudModel.builtInTranslationModels {
+            #expect(model.isIndexTranslate)
+            #expect(!model.needsKey)
+            #expect(model.issue(hasKey: false) == nil)
+            #expect(store.model(chosen: CloudModel.Choice(model)) == model)
+        }
+        #expect(store.model(chosen: CloudModel.defaultTranslationChoice) == CloudModel.IndexTranslate.fast)
     }
 
     @Test func modelsSetUpWithTheirKeysAreOfferedWithoutAskingTheKeychainAgain() throws {

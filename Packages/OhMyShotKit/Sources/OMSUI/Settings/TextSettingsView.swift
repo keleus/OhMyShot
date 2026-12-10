@@ -155,41 +155,55 @@ struct TextSettingsView: View {
     }
 }
 
-/// Settings › Text › Cloud translation: one of the models set up under Cloud reading to translate with, in place of this
-/// Mac (Docs/ocr.md › Translation with a cloud model). Off until one is chosen; with none set up, it says where to set
-/// one up.
+/// Settings › Text › Cloud translation: built-in free Bilibili Index-Translate models (defaulting to the fast 2B
+/// model) plus any model set up under Cloud reading, in place of this Mac (Docs/ocr.md › Translation with a cloud
+/// model).
 private struct CloudTranslationSetting: View {
     @Bindable var settings: SettingsStore
     let store: CloudModelStore
 
     /// Its part of its group's help, which the Image line breaks row holds.
     static var help: HelpTopic {
-        HelpTopic(String(localized: "Cloud translation", bundle: .module), Text("Translates with a model you set up under Cloud reading, in place of this Mac: Translate Area and the Recognized Text window send the text read from the picture, never the picture, from this Mac straight to the service, which may charge for it. When the model can’t translate, this Mac translates and says why.", bundle: .module))
+        HelpTopic(String(localized: "Cloud translation", bundle: .module), Text("Translates with Bilibili Index-Translate (free, no API key required) or a model you set up under Cloud reading, in place of this Mac: Translate Area, Live Translate, and the Recognized Text window send the text read from the picture, never the picture, from this Mac straight to the service. When the model can’t translate, this Mac translates and says why.", bundle: .module))
     }
 
     var body: some View {
-        let models = store.configuredModels
+        let builtIn = CloudModel.builtInTranslationModels
+        let configured = store.configuredModels
+        let all = builtIn + configured
         VStack(alignment: .leading, spacing: 6) {
             Picker(selection: Binding(get: { store.model(chosen: settings.translationModel)?.id }, set: { id in
-                settings.translationModel = models.first { $0.id == id }.flatMap { CloudModel.Choice($0) }
+                settings.translationModel = all.first { $0.id == id }.flatMap { CloudModel.Choice($0) }
             })) {
                 Text("Off", bundle: .module).tag(UUID?.none)
-                if !models.isEmpty { Divider() }
-                ForEach(models) { model in
-                    Text(verbatim: "\(model.displayName) · \(model.model)").tag(UUID?.some(model.id))
+                Divider()
+                ForEach(builtIn) { model in
+                    Text(verbatim: Self.label(for: model)).tag(UUID?.some(model.id))
+                }
+                if !configured.isEmpty {
+                    Divider()
+                    ForEach(configured) { model in
+                        Text(verbatim: "\(model.displayName) · \(model.model)").tag(UUID?.some(model.id))
+                    }
                 }
             } label: {
                 Text("Cloud translation", bundle: .module)
             }
             .labelsHidden()
             .fixedSize()
-            .disabled(models.isEmpty)
-            if models.isEmpty {
-                Text("Set up a model under Cloud reading to translate with it.", bundle: .module)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+        }
+    }
+
+    private static func label(for model: CloudModel) -> String {
+        switch model.model {
+        case CloudModel.IndexTranslate.fast.model:
+            String(localized: "Bilibili · Index-Translate-2B (Fast)", bundle: .module)
+        case CloudModel.IndexTranslate.balanced.model:
+            String(localized: "Bilibili · Index-Translate-9B (Balanced)", bundle: .module)
+        case CloudModel.IndexTranslate.flagship.model:
+            String(localized: "Bilibili · Index-Translate-35B-A3B (Flagship)", bundle: .module)
+        default:
+            "\(model.displayName) · \(model.model)"
         }
     }
 }

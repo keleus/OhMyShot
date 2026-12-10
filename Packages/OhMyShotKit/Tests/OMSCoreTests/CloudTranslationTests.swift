@@ -73,6 +73,20 @@ struct CloudTranslationTests {
         #expect(throws: CloudReadingError.noTranslation) { try CloudTranslation.translations(in: unreadable, of: batch) }
         #expect(throws: CloudReadingError.noTranslation) { try CloudTranslation.translations(in: #"{"i":"one","translation":"打开"}"#, of: [(5, "Open")]) }
     }
+
+    @Test func indexTranslateUsesCanonicalPromptAndStripsThinkBlocks() throws {
+        let prompt = try CloudTranslation.prompt(for: [(0, "Open Settings"), (2, "Line 1\nLine 2")], into: "zh-Hans", for: CloudModel.IndexTranslate.fast)
+        #expect(prompt.contains("请将以下文本翻译成简体中文"))
+        #expect(prompt.contains("【源文】"))
+        #expect(prompt.contains("【约束要求】"))
+        #expect(prompt.contains("请以相同的 JSON 格式输出翻译结果"))
+        #expect(CloudTranslation.indexTranslateLanguageName(for: "zh-Hant") == "繁体中文")
+        #expect(CloudTranslation.indexTranslateLanguageName(for: "ja") == "日语")
+        #expect(CloudTranslation.indexTranslateLanguageName(for: "en") == "英语")
+
+        let withThink = "<think>reasoning text</think>\n{\"0\":\"打开\",\"1\":\"免费\",\"2\":\"套餐\"}"
+        #expect(try CloudTranslation.translations(in: withThink, of: batch) == [0: "打开", 1: "免费", 2: "套餐"])
+    }
 }
 
 struct CloudReaderTranslationTests {
@@ -169,6 +183,30 @@ struct CloudReaderTranslationTests {
         #expect(body["stream"] as? Bool == true)
         let message = try #require((body["messages"] as? [[String: Any]])?.first)
         #expect((message["content"] as? String)?.contains("into Spanish (es).") == true)
+        #expect(resources.isIdle)
+    }
+
+    @Test func indexTranslateRequestsNeedNoKeyAndDisableThinking() async throws {
+        let secrets = InMemorySecretStore()
+        let resources = ActiveResources()
+        let model = CloudModel.IndexTranslate.fast
+        let host = try #require(model.host)
+        CloudStubProtocol.install(host: host, .init(status: 200, body: Self.chatStream(#"{"0":"打开设置","1":"自由"}"#)))
+
+        let translations = try await Self.reader(secrets, resources).translate([0: "Open Settings", 1: "Free"], into: "zh-Hans", with: model)
+        #expect(translations == [0: "打开设置", 1: "自由"])
+        let sent = try #require(CloudStubProtocol.requests(host: host).first)
+        #expect(sent.request.url?.absoluteString == "https://index-translate.bilibili.com/v1/chat/completions")
+        #expect(sent.request.value(forHTTPHeaderField: "Authorization") == nil)
+        #expect(sent.request.value(forHTTPHeaderField: "User-Agent") == "Index-Translate-Client/1.0")
+        let body = try json(sent.body)
+        #expect(body["model"] as? String == "Index-Translate-2B")
+        #expect(body["stream"] as? Bool == true)
+        #expect(body["temperature"] as? Double == 0.0)
+        let templateKwargs = try #require(body["chat_template_kwargs"] as? [String: Any])
+        #expect(templateKwargs["enable_thinking"] as? Bool == false)
+        let message = try #require((body["messages"] as? [[String: Any]])?.first)
+        #expect((message["content"] as? String)?.contains("请将以下文本翻译成简体中文") == true)
         #expect(resources.isIdle)
     }
 

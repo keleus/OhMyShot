@@ -269,11 +269,13 @@ public final class SettingsStore {
     }
 
     /// The cloud model text is translated with in place of this Mac (Settings › Text › Cloud translation, Docs/ocr.md ›
-    /// Translation with a cloud model), one `CloudModelStore` keeps, as chosen; nil, as a new install has it, for this
-    /// Mac's translation. A choice whose model can't be found as it was chosen translates on this Mac
-    /// (`CloudModelStore.model(chosen:)`).
+    /// Translation with a cloud model). Defaults to Bilibili's free fast `Index-Translate-2B` model; explicitly setting
+    /// `nil` persists an empty marker so turning cloud translation Off survives relaunch and iCloud sync.
     public var translationModel: CloudModel.Choice? {
-        didSet { defaults.set(translationModel.flatMap { try? JSONEncoder().encode($0) }, forKey: Key.translationModel) }
+        didSet {
+            let encoded = translationModel.flatMap { try? JSONEncoder().encode($0) } ?? Data()
+            defaults.set(encoded, forKey: Key.translationModel)
+        }
     }
 
     /// How Live Translate places translations over the live screen: replacing source text in place or beside it.
@@ -1097,7 +1099,11 @@ public final class SettingsStore {
         textRecognitionWrapsText = defaults.bool(forKey: Key.textRecognitionWrapsText)
         readsAppText = defaults.bool(forKey: Key.readsAppText)
         translationTarget = defaults.string(forKey: Key.translationTarget) ?? Default.translationTarget
-        translationModel = defaults.data(forKey: Key.translationModel).flatMap { try? JSONDecoder().decode(CloudModel.Choice.self, from: $0) }
+        if let data = defaults.data(forKey: Key.translationModel) {
+            translationModel = data.isEmpty ? nil : (try? JSONDecoder().decode(CloudModel.Choice.self, from: data))
+        } else {
+            translationModel = CloudModel.defaultTranslationChoice
+        }
         liveTranslationPlacement = defaults.string(forKey: Key.liveTranslationPlacement).flatMap(LiveTranslationPlacement.init(rawValue:)) ?? Default.liveTranslationPlacement
         liveTranslationAppearsInRecordings = defaults.bool(forKey: Key.liveTranslationAppearsInRecordings)
         ocrLanguages = defaults.stringArray(forKey: Key.ocrLanguages) ?? []

@@ -63,7 +63,7 @@ struct OCRPanelCloudTranslationTests {
         let claude = try #require(store.model)
         let settings = SettingsStore(defaults: defaults)
         settings.translationTarget = "zh-Hant"
-        if chosen { settings.translationModel = CloudModel.Choice(claude) }
+        settings.translationModel = chosen ? CloudModel.Choice(claude) : nil
         let service = Service()
         let cloud = TextRecognitionWindowController.Cloud(
             store: store,
@@ -152,5 +152,27 @@ struct OCRPanelCloudTranslationTests {
         await Self.settle { model.translation != nil && !model.isTranslating }
         #expect(model.translation?.text == "簡體中文第一段")
         #expect(service.asked.count == 1)
+    }
+
+    @Test func freshInstallDefaultsToBilibiliIndexTranslateFast() async throws {
+        let defaults = UserDefaults(suiteName: "OCRPanelCloudTranslationTests-default-\(UUID().uuidString)")!
+        let store = CloudModelStore(defaults: defaults, secrets: InMemorySecretStore())
+        let settings = SettingsStore(defaults: defaults)
+        settings.translationTarget = "zh-Hant"
+        let service = Service()
+        let cloud = TextRecognitionWindowController.Cloud(
+            store: store,
+            read: { _, _, _ in throw CancellationError() },
+            translate: { texts, target, model in try service.translate(texts, target, model) }
+        )
+        let model = TextRecognitionModel(settings: settings, translator: Translator(), cloud: cloud)
+        model.load(image: Self.image(), scale: 2, analyze: Self.analysis())
+        await Self.settle { model.phase == .ready }
+        #expect(model.translationCloudModel == CloudModel.IndexTranslate.fast)
+
+        model.translates = true
+        await Self.settle { model.translation != nil && !model.isTranslating }
+        #expect(service.asked.first?.model == "Index-Translate-2B")
+        #expect(model.cloudTranslation == .translated(CloudModel.IndexTranslate.fast))
     }
 }

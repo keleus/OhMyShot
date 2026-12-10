@@ -128,11 +128,17 @@ public final class CloudModelStore {
         CloudModel.Preset.allCases.compactMap { savedModels[$0.rawValue] }.filter { $0.issue(hasKey: keyed.contains($0.id)) == nil }
     }
 
-    /// The model `choice` names, while it is one of `configuredModels` at the origin it was chosen at; nil otherwise,
-    /// as for a model whose address has changed since, whose key was removed, or that was never chosen.
+    /// All models available for Settings › Text › Cloud translation: built-in free Index-Translate models first,
+    /// followed by any models configured under Cloud reading.
+    public var translationModels: [CloudModel] {
+        CloudModel.builtInTranslationModels + configuredModels
+    }
+
+    /// The model `choice` names, while it is one of `translationModels` at the origin it was chosen at; nil otherwise,
+    /// as for a model whose address has changed since, whose key was removed, or that was turned off.
     public func model(chosen choice: CloudModel.Choice?) -> CloudModel? {
         guard let choice else { return nil }
-        return configuredModels.first { $0.id == choice.id && $0.origin == choice.origin }
+        return translationModels.first { $0.id == choice.id && $0.origin == choice.origin }
     }
 
     /// Switches to the saved or fresh model for `preset`, preserving the previous service's configuration and Keychain
