@@ -657,6 +657,48 @@ struct AllInOneBarTests {
         #expect(bar.onChoices == [.area])
     }
 
+    /// Dragging the bottom capture toolbar moves it within the display bounds, double-click resets it, and starting a
+    /// capture drag hides it immediately (even before a non-empty selection rectangle forms) so clicks pass through.
+    @Test func bottomToolbarCanBeDraggedResetAndHidesOnDragStart() {
+        let display = DisplayInfo(
+            id: 1, name: "Test", frame: CGRect(x: 0, y: 0, width: 1200, height: 800),
+            pixelSize: CGSize(width: 2400, height: 1600), backingScale: 2, maximumPotentialEDR: 1
+        )
+        let view = OverlayView(display: display)
+        view.reset(
+            pointer: CGPoint(x: 600, y: 400), mode: .area, windows: [], showsToolbar: true,
+            allInOne: true, selfTimerDelay: 5
+        )
+        let initialOrigin = view.toolbar.frame.origin
+        #expect(initialOrigin.y == 40)
+        #expect(view.selfTimerBar.frame.minY > view.toolbar.frame.maxY)
+
+        // Dragging moves the toolbar and clamps it inside the display margin; near the top edge, Self-Timer flips below.
+        view.moveToolbar(by: CGSize(width: 120, height: 1000))
+        #expect(view.toolbarOrigin != nil)
+        #expect(view.toolbar.frame.maxY <= view.bounds.height - 12)
+        #expect(view.selfTimerBar.frame.maxY < view.toolbar.frame.minY)
+
+        // Starting a capture press hides the toolbar immediately, even before selection.rect is non-nil, and disables hit testing.
+        let emptySelection = SelectionModel(bounds: display.frame, pixelsPerPoint: display.pixelsPerPoint)
+        #expect(emptySelection.rect == nil)
+        view.show(selection: emptySelection, showsReading: false, isDragging: true)
+        #expect(view.toolbar.alphaValue == 0)
+        #expect(view.selfTimerBar.alphaValue == 0)
+        let centerInBar = CGPoint(x: view.toolbar.bounds.midX, y: view.toolbar.bounds.midY)
+        #expect(view.toolbar.hitTest(centerInBar) == nil)
+
+        // Ending the drag restores visibility at the user's dragged position.
+        view.show(selection: emptySelection, showsReading: false, isDragging: false)
+        #expect(view.toolbar.alphaValue == 1)
+        #expect(view.toolbarOrigin != nil)
+
+        // Resetting snaps the toolbar back to bottom-center.
+        view.resetToolbarPosition()
+        #expect(view.toolbarOrigin == nil)
+        #expect(view.toolbar.frame.origin == initialOrigin)
+    }
+
     /// The frame looks for codes in the area on a frozen screen, and puts a chip over each, in the frame's points; a
     /// live screen, or Settings saying no, look for none.
     @Test func aFrozenFrameShowsChipsOverTheCodesInItsArea() async throws {

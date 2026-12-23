@@ -256,7 +256,7 @@ extension OverlayView {
         withoutAnimation {
             keyList.maximumTextWidth = max(bounds.width - 2 * Self.keysInset - 22, 160)
             keyList.text = lines.joined(separator: "\n")
-            let avoidingBar = visibleOverlayControls.reduce(nil as CGRect?) { area, rect in area.map { $0.union(rect) } ?? rect }
+            let avoidingBar = visibleOverlayControls.filter { $0.midY < bounds.midY }.reduce(nil as CGRect?) { area, rect in area.map { $0.union(rect) } ?? rect }
             keyList.layer.frame = Self.keysFrame(
                 size: keyList.layer.bounds.size, pointer: display.frame.contains(mouse) ? local(mouse) : currentPointer, in: bounds,
                 avoiding: avoidingBar
@@ -365,6 +365,10 @@ extension OverlayView {
         let maxY = max(6, bounds.maxY - pillSize.height - 6)
         let x = min(max((bounds.width - pillSize.width) / 2, 6), maxX)
         y = min(max(y, 6), maxY)
+        if toolbarVisible,
+           CGRect(x: x, y: y, width: pillSize.width, height: pillSize.height).intersects(toolbar.frame.insetBy(dx: -4, dy: -4)) {
+            y = min(toolbar.frame.maxY + 8, maxY)
+        }
         if selfTimerVisible,
            CGRect(x: x, y: y, width: pillSize.width, height: pillSize.height).intersects(selfTimerBar.frame.insetBy(dx: -4, dy: -4)) {
             y = min(selfTimerBar.frame.maxY + 8, maxY)
@@ -391,12 +395,12 @@ extension OverlayView {
     }
 
     private func hintOriginY(for pillSize: CGSize, toolbarVisible: Bool, timerVisible: Bool) -> CGFloat {
-        if toolbarVisible {
+        if toolbarVisible, toolbarOrigin == nil {
             let below = toolbar.frame.minY - pillSize.height - 8
             if below >= 6 { return below }
             return timerVisible ? max(toolbar.frame.maxY, selfTimerBar.frame.maxY) + 8 : toolbar.frame.maxY + 8
         }
-        guard timerVisible else { return 18 }
+        guard timerVisible, toolbarOrigin == nil else { return 18 }
         let below = selfTimerBar.frame.minY - pillSize.height - 8
         return below >= 6 ? below : selfTimerBar.frame.maxY + 8
     }

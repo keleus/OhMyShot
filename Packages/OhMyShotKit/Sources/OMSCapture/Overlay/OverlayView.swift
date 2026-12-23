@@ -137,6 +137,8 @@ final class OverlayView: NSView {
     private let loupePill = ReadingCapsule(showsSwatch: true)
     let toolbar = AllInOneBar()
     let selfTimerBar = SelfTimerDelayBar()
+    /// Custom origin for `toolbar` after the user drags it out of the way; nil keeps the default bottom-center position.
+    private(set) var toolbarOrigin: CGPoint?
     /// Active Self-Timer delay for this session (seconds), or nil when the session is not a Self-Timer capture.
     private(set) var selfTimerDelay: Int?
     private var showsSelfTimerBar = false
@@ -159,6 +161,8 @@ final class OverlayView: NSView {
         wantsLayer = true
         buildLayers()
         toolbar.onSelect = { [weak self] choice in self?.toolbarChose(choice) }
+        toolbar.onDragDelta = { [weak self] delta in self?.moveToolbar(by: delta) }
+        toolbar.onResetPosition = { [weak self] in self?.resetToolbarPosition() }
         toolbar.isHidden = true
         addSubview(toolbar)
         selfTimerBar.onSelect = { [weak self] seconds in self?.chooseSelfTimerDelay(seconds) }
@@ -280,6 +284,7 @@ final class OverlayView: NSView {
     }
 
     private func configureToolbars(shown: Bool, selfTimerDelay: Int?, modes: ItemLayout) {
+        toolbarOrigin = nil
         toolbar.isHidden = !shown
         toolbar.alphaValue = 1
         toolbar.markAreaOnly(false)
@@ -924,8 +929,9 @@ final class OverlayView: NSView {
         let restoresPicker = usesCenteredPicker && hasStartedAreaSelection && !isDragging && selection.rect == nil
         if hidesPicker { hasStartedAreaSelection = true }
         if restoresPicker { hasStartedAreaSelection = false }
-        let toolbarAlpha: CGFloat = isDragging && selection.rect != nil ? 0 : 1
-        let selfTimerAlpha: CGFloat = isDragging ? 0 : 1
+        let hidesBars = isDragging || isKeyboardFraming
+        let toolbarAlpha: CGFloat = hidesBars ? 0 : 1
+        let selfTimerAlpha: CGFloat = hidesBars ? 0 : 1
         // The bars fading or coming back under the pointer hand the pointer between the arrow and the crosshair.
         let toolbarFades = (!toolbar.isHidden && toolbar.alphaValue != toolbarAlpha)
             || (!selfTimerBar.isHidden && selfTimerBar.alphaValue != selfTimerAlpha)
@@ -1064,6 +1070,7 @@ final class OverlayView: NSView {
             break
         case .measure:
             measure?.beginBox(at: point)
+            syncMeasureToolbarVisibility()
             refreshShortcuts()
         case .screenshot, .text, .annotate, .record, .scroll:
             delegate?.overlayView(self, didPressAt: global(point))
@@ -1155,9 +1162,23 @@ final class OverlayView: NSView {
 
     func finishMeasureBox(with modifiers: NSEvent.ModifierFlags) {
         measure?.endBox(snapping: modifiers.intersection([.command, .shift, .option, .control]).isEmpty)
+        syncMeasureToolbarVisibility()
         setAccessibilityValue(measure?.accessibilityValue)
         refreshShortcuts()
         announceValue()
+    }
+
+    private func syncMeasureToolbarVisibility() {
+        let alpha: CGFloat = isDraggingMeasureBox ? 0 : 1
+        let changed = (!toolbar.isHidden && toolbar.alphaValue != alpha) || (!selfTimerBar.isHidden && selfTimerBar.alphaValue != alpha)
+        if !toolbar.isHidden { toolbar.alphaValue = alpha }
+        if !selfTimerBar.isHidden { selfTimerBar.alphaValue = alpha }
+        if changed {
+            withoutAnimation {
+                updatePointer(pointer)
+                updateHintPill()
+            }
+        }
     }
 
     override func rightMouseDown(with event: NSEvent) {
@@ -1167,6 +1188,7 @@ final class OverlayView: NSView {
         }
         if purpose == .measure, isDraggingMeasureBox {
             measure?.cancelBox()
+            syncMeasureToolbarVisibility()
             setAccessibilityValue(measure?.accessibilityValue)
             refreshShortcuts()
             return
@@ -1644,16 +1666,69 @@ final class OverlayView: NSView {
         loupePill.layer.frame.origin = pillOrigin
     }
 
+    /// Moves the floating capture toolbar by `delta` points, clamped inside the display bounds.
+    func moveToolbar(by delta: CGSize) {
+        let base = toolbarOrigin ?? toolbar.frame.origin
+        toolbarOrigin = clampedToolbarOrigin(
+            CGPoint(x: base.x + delta.width, y: base.y + delta.height),
+            size: toolbar.fittingSize
+        )
+        layoutToolbar()
+        layoutSelfTimerBar()
+        withoutAnimation { updateHintPill() }
+        placeShortcuts()
+        window?.invalidateCursorRects(for: self)
+    }
+
+    /// Snaps the floating capture toolbar back to its default bottom-center position.
+    func resetToolbarPosition() {
+        guard toolbarOrigin != nil else { return }
+        toolbarOrigin = nil
+        layoutToolbar()
+        layoutSelfTimerBar()
+        withoutAnimation { updateHintPill() }
+        placeShortcuts()
+        window?.invalidateCursorRects(for: self)
+    }
+
+    private func clampedToolbarOrigin(_ origin: CGPoint, size: CGSize) -> CGPoint {
+        let margin: CGFloat = 12
+        let maxX = max(margin, bounds.width - size.width - margin)
+        let maxY = max(margin, bounds.height - size.height - margin)
+        return CGPoint(
+            x: min(max(origin.x, margin), maxX).rounded(),
+            y: min(max(origin.y, margin), maxY).rounded()
+        )
+    }
+
     private func layoutToolbar() {
         let size = toolbar.fittingSize
-        toolbar.frame = CGRect(x: (bounds.width - size.width) / 2, y: 40, width: size.width, height: size.height)
+        let origin: CGPoint
+        if let custom = toolbarOrigin {
+            origin = clampedToolbarOrigin(custom, size: size)
+            toolbarOrigin = origin
+        } else {
+            origin = CGPoint(x: ((bounds.width - size.width) / 2).rounded(), y: 40)
+        }
+        toolbar.frame = CGRect(origin: origin, size: size)
     }
 
     private func layoutSelfTimerBar() {
         let size = selfTimerBar.fittingSize
-        let y: CGFloat = !toolbar.isHidden ? toolbar.frame.maxY + 10 : 40
-        let x = ((bounds.width - size.width) / 2).rounded()
-        selfTimerBar.frame = CGRect(x: x, y: y, width: size.width, height: size.height)
+        let margin: CGFloat = 12
+        let maxX = max(margin, bounds.width - size.width - margin)
+        let maxY = max(margin, bounds.height - size.height - margin)
+        let anchorX = !toolbar.isHidden ? toolbar.frame.midX : bounds.midX
+        let x = min(max((anchorX - size.width / 2).rounded(), margin), maxX)
+        let y: CGFloat
+        if !toolbar.isHidden {
+            let above = toolbar.frame.maxY + 10
+            let below = toolbar.frame.minY - size.height - 10
+            y = above + size.height <= bounds.height - margin ? above : max(below, margin)
+        } else {
+            y = 40
+        }
+        selfTimerBar.frame = CGRect(x: x, y: min(max(y, margin), maxY), width: size.width, height: size.height)
     }
 
     /// The captured pixel under a point, counted from the display's top-left corner.

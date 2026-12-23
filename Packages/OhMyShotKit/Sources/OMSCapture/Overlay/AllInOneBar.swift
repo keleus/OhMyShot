@@ -92,9 +92,14 @@ final class AllInOneBar: NSView {
     }
 
     var onSelect: ((Choice) -> Void)?
+    /// Called with incremental point deltas in window coordinates while the user drags the bar.
+    var onDragDelta: ((CGSize) -> Void)?
+    /// Called when the user double-clicks the bar's grip or background to snap back to default position.
+    var onResetPosition: (() -> Void)?
 
     private let container: NSView
     private let stack = NSStackView()
+    private let dragGrip = BarDragGrip()
     /// Inside the glass, an opaque window-colored backing: the bar sits over arbitrary screen content,
     /// and even a slightly translucent fill let text behind it show through near the rounded ends, where
     /// the glass bends what is behind it. The glass still gives the capsule its rim.
@@ -105,6 +110,8 @@ final class AllInOneBar: NSView {
     /// All-In-One's purpose for the next area, shown as a second on-state beside the area or window.
     private var purpose: Choice?
     private var hovered: Choice?
+    private var dragAnchorInWindow: CGPoint?
+    private var pushedClosedHand = false
     private static let inset: CGFloat = 6
     private static let buttonHeight: CGFloat = 30
 
@@ -125,6 +132,11 @@ final class AllInOneBar: NSView {
         stack.edgeInsets = NSEdgeInsets(top: Self.inset, left: Self.inset, bottom: Self.inset, right: Self.inset)
         // Built with room, so no chip's size breaks before the bar is first placed (`rearrange`).
         stack.makeRoom()
+        dragGrip.translatesAutoresizingMaskIntoConstraints = false
+        dragGrip.widthAnchor.constraint(equalToConstant: 16).isActive = true
+        dragGrip.heightAnchor.constraint(equalToConstant: Self.buttonHeight).isActive = true
+        stack.addArrangedSubview(dragGrip)
+        stack.setCustomSpacing(4, after: dragGrip)
         for choice in [Choice.auto, .area, .window, .fullscreen] {
             stack.addArrangedSubview(makeButton(choice))
         }
@@ -163,15 +175,65 @@ final class AllInOneBar: NSView {
         stack.fittingSize
     }
 
+    override var isHidden: Bool {
+        didSet { if isHidden { endDrag() } }
+    }
+
+    override var alphaValue: CGFloat {
+        didSet { if alphaValue <= 0.01 { endDrag() } }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { endDrag() }
+    }
+
+    /// A hidden or faded bar never intercepts clicks or drags meant for the capture area underneath.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard !isHidden, alphaValue > 0.01 else { return nil }
+        return super.hitTest(point)
+    }
+
     /// The system's arrow over the bar: the overlay shows it there in place of its drawn crosshair.
     override func resetCursorRects() {
         super.resetCursorRects()
         addCursorRect(bounds, cursor: .arrow)
     }
 
-    /// Swallow clicks on padding and dividers inside the capsule so they never start a drag or clear a selection underneath.
-    override func mouseDown(with event: NSEvent) {}
-    override func mouseUp(with event: NSEvent) {}
+    /// Dragging on the grip, padding, or dividers moves the bar out of the way; double-clicking resets it.
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2 {
+            endDrag()
+            onResetPosition?()
+            return
+        }
+        dragAnchorInWindow = event.locationInWindow
+        if !pushedClosedHand {
+            NSCursor.closedHand.push()
+            pushedClosedHand = true
+        }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let anchor = dragAnchorInWindow else { return }
+        let current = event.locationInWindow
+        let delta = CGSize(width: current.x - anchor.x, height: current.y - anchor.y)
+        guard delta.width != 0 || delta.height != 0 else { return }
+        dragAnchorInWindow = current
+        onDragDelta?(delta)
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        endDrag()
+    }
+
+    private func endDrag() {
+        dragAnchorInWindow = nil
+        if pushedClosedHand {
+            NSCursor.pop()
+            pushedClosedHand = false
+        }
+    }
 
     override func layout() {
         super.layout()
@@ -366,6 +428,7 @@ final class AllInOneBar: NSView {
                     : .clear
             }
         }
+        dragGrip.needsDisplay = true
     }
 
     private func makeButton(_ choice: Choice) -> NSButton {
@@ -492,5 +555,67 @@ final class BarButton: HoverTagButton {
     override func mouseExited(with event: NSEvent) {
         super.mouseExited(with: event)
         onHover?(false)
+    }
+}
+
+/// Subtle 2×3 dot grip on the leading edge of `AllInOneBar` signaling that the bar can be dragged out of the way.
+private final class BarDragGrip: NSView {
+    private var hovered = false
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        let help = String(localized: "Drag to move · Double-click to reset", bundle: .module)
+        toolTip = help
+        setAccessibilityElement(true)
+        setAccessibilityRole(.handle)
+        setAccessibilityLabel(String(localized: "Move toolbar", bundle: .module))
+        setAccessibilityHelp(help)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not supported")
+    }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        addCursorRect(bounds, cursor: .openHand)
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        hovered = true
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hovered = false
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let dot: CGFloat = 2.5
+        let colGap: CGFloat = 3.5
+        let rowGap: CGFloat = 3.5
+        let totalW = dot * 2 + colGap
+        let totalH = dot * 3 + rowGap * 2
+        let startX = ((bounds.width - totalW) / 2).rounded(.toNearestOrAwayFromZero)
+        let startY = ((bounds.height - totalH) / 2).rounded(.toNearestOrAwayFromZero)
+        (hovered ? NSColor.secondaryLabelColor : NSColor.tertiaryLabelColor).setFill()
+        for col in 0..<2 {
+            for row in 0..<3 {
+                let rect = CGRect(
+                    x: startX + CGFloat(col) * (dot + colGap),
+                    y: startY + CGFloat(row) * (dot + rowGap),
+                    width: dot, height: dot
+                )
+                NSBezierPath(ovalIn: rect).fill()
+            }
+        }
     }
 }
