@@ -13,21 +13,21 @@ struct AfterCaptureTests {
         let (defaults, name) = try suite()
         defer { defaults.removePersistentDomain(forName: name) }
         let settings = SettingsStore(defaults: defaults)
-        let expected = AfterCapture(copies: true, showsQuickAccess: true, saves: false, uploads: false)
+        let expected = AfterCapture(copies: true, showsQuickAccess: true, saves: true, uploads: false)
         #expect(settings.afterCapture(for: .screenshot) == expected)
         #expect(settings.afterCapture(for: .recording) == expected)
     }
 
-    /// Whoever turned Save on for captures had recordings saved too, so recordings start saved.
+    /// Whoever changed Save for captures had recordings start the same way.
     @Test func recordingsStartAsTheChoicesForCapturesWere() throws {
         let (defaults, name) = try suite()
         defer { defaults.removePersistentDomain(forName: name) }
         defaults.set(false, forKey: "copyAfterCapture")
         defaults.set(false, forKey: "showQuickAccess")
-        defaults.set(true, forKey: "saveAfterCapture")
+        defaults.set(false, forKey: "saveAfterCapture")
         defaults.set(true, forKey: "uploadAfterCapture")
         let settings = SettingsStore(defaults: defaults)
-        #expect(settings.afterCapture(for: .recording) == AfterCapture(copies: false, showsQuickAccess: false, saves: true, uploads: true))
+        #expect(settings.afterCapture(for: .recording) == AfterCapture(copies: false, showsQuickAccess: false, saves: false, uploads: true))
     }
 
     @Test func recordingsAndScreenshotsGoOnApartOnceTheyHaveTheirOwn() throws {
@@ -36,21 +36,21 @@ struct AfterCaptureTests {
         let settings = SettingsStore(defaults: defaults)
         settings.copyAfterRecording = false
         settings.showRecordingQuickAccess = false
-        settings.saveAfterRecording = true
+        settings.saveAfterRecording = false
         settings.uploadAfterRecording = true
-        #expect(settings.afterCapture(for: .screenshot) == AfterCapture(copies: true, showsQuickAccess: true, saves: false, uploads: false))
-        #expect(settings.afterCapture(for: .recording) == AfterCapture(copies: false, showsQuickAccess: false, saves: true, uploads: true))
+        #expect(settings.afterCapture(for: .screenshot) == AfterCapture(copies: true, showsQuickAccess: true, saves: true, uploads: false))
+        #expect(settings.afterCapture(for: .recording) == AfterCapture(copies: false, showsQuickAccess: false, saves: false, uploads: true))
 
         // What is chosen for screenshots afterwards leaves the recordings alone, and the other way round.
-        settings.saveAfterCapture = true
+        settings.saveAfterCapture = false
         settings.copyAfterCapture = false
-        #expect(settings.afterCapture(for: .recording) == AfterCapture(copies: false, showsQuickAccess: false, saves: true, uploads: true))
+        #expect(settings.afterCapture(for: .recording) == AfterCapture(copies: false, showsQuickAccess: false, saves: false, uploads: true))
         settings.copyAfterRecording = true
-        #expect(settings.afterCapture(for: .screenshot) == AfterCapture(copies: false, showsQuickAccess: true, saves: true, uploads: false))
+        #expect(settings.afterCapture(for: .screenshot) == AfterCapture(copies: false, showsQuickAccess: true, saves: false, uploads: false))
 
         let reopened = SettingsStore(defaults: defaults)
-        #expect(reopened.afterCapture(for: .recording) == AfterCapture(copies: true, showsQuickAccess: false, saves: true, uploads: true))
-        #expect(reopened.afterCapture(for: .screenshot) == AfterCapture(copies: false, showsQuickAccess: true, saves: true, uploads: false))
+        #expect(reopened.afterCapture(for: .recording) == AfterCapture(copies: true, showsQuickAccess: false, saves: false, uploads: true))
+        #expect(reopened.afterCapture(for: .screenshot) == AfterCapture(copies: false, showsQuickAccess: true, saves: false, uploads: false))
     }
 
     /// The recordings' own choices begin at the first launch that knows them and stay: a choice for screenshots
@@ -59,7 +59,7 @@ struct AfterCaptureTests {
         let (defaults, name) = try suite()
         defer { defaults.removePersistentDomain(forName: name) }
         _ = SettingsStore(defaults: defaults)
-        defaults.set(true, forKey: "saveAfterCapture")
-        #expect(!SettingsStore(defaults: defaults).saveAfterRecording)
+        defaults.set(false, forKey: "saveAfterCapture")
+        #expect(SettingsStore(defaults: defaults).saveAfterRecording)
     }
 }

@@ -15,6 +15,9 @@ struct SettingsResetTests {
         settings.screenshotFormat = .jpeg
         settings.fileNamePattern = "{app}"
         settings.exportDirectory = URL(filePath: "/tmp", directoryHint: .isDirectory)
+        settings.recordingExportDirectory = URL(filePath: "/tmp", directoryHint: .isDirectory)
+        settings.saveAfterCapture = false
+        settings.saveAfterRecording = false
         settings.copyAfterRecording = false
         settings.quickAccessCorner = .bottomRight
         settings.recordingCameraStyle = CameraStyle(shape: .roundedSquare, size: .large, mirrored: false)
@@ -30,7 +33,10 @@ struct SettingsResetTests {
             #expect(store.freezeScreen)
             #expect(store.screenshotFormat == .png)
             #expect(store.fileNameTemplate == .standard)
-            #expect(store.exportDirectory == URL.desktopDirectory)
+            #expect(store.exportDirectory == URL.picturesDirectory)
+            #expect(store.recordingExportDirectory == URL.moviesDirectory)
+            #expect(store.saveAfterCapture)
+            #expect(store.saveAfterRecording)
             #expect(store.copyAfterRecording)
             #expect(store.quickAccessCorner == .bottomLeft)
             #expect(store.recordingCameraStyle == CameraStyle(shape: .circle, size: .medium, mirrored: true))

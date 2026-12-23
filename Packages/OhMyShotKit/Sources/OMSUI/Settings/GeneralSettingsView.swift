@@ -141,7 +141,7 @@ struct GeneralSettingsView: View {
             SettingsDivider()
 
             SaveFolderRow(settings: settings, help: [
-                HelpTopic(String(localized: "Save to", bundle: .module), Text("Screenshots, recordings, and text you save go to this folder.", bundle: .module)),
+                HelpTopic(String(localized: "Save to", bundle: .module), Text("Screenshots and text you save go to the Screenshots folder; recordings go to the Recordings folder.", bundle: .module)),
                 HelpTopic(String(localized: "Delete captures immediately", bundle: .module), Text("Captures you delete from a Quick Access card or Capture History are erased instead of going to the Trash, so they can’t be put back. Undo still brings one back for the few seconds before it goes. A copy a card saved goes with it.", bundle: .module)),
             ])
             SettingsRow(String(localized: "Deleting", bundle: .module)) {
@@ -219,8 +219,8 @@ struct GeneralSettingsView: View {
     }
 }
 
-/// Save to: the folder screenshots, recordings, and text are saved to, its path middle-truncated and Choose… beside it.
-/// It is in General because every kind of capture shares it.
+/// Save to: the folders screenshots (and text) and recordings are saved to, each with its path middle-truncated and
+/// Choose… beside it. They sit in General because every kind of capture shares the saving preferences.
 struct SaveFolderRow: View {
     @Bindable var settings: SettingsStore
     /// What the group the row heads explains.
@@ -228,25 +228,33 @@ struct SaveFolderRow: View {
 
     var body: some View {
         SettingsRow(String(localized: "Save to", bundle: .module), help: help) {
-            HStack(spacing: 8) {
-                Text(path)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: 220, alignment: .leading)
-                    .fixedSize()
-                    .help(path)
-                Button {
-                    choose()
-                } label: {
-                    Text("Choose…", bundle: .module)
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 8, verticalSpacing: 8) {
+                folderRow(label: String(localized: "Screenshots", bundle: .module), directory: settings.exportDirectory) {
+                    settings.exportDirectory = $0
+                }
+                folderRow(label: String(localized: "Recordings", bundle: .module), directory: settings.recordingExportDirectory) {
+                    settings.recordingExportDirectory = $0
                 }
             }
         }
     }
 
-    /// The folder's path, with the home folder as ~.
-    private var path: String {
-        Self.displayPath(settings.exportDirectory, home: NSHomeDirectory())
+    private func folderRow(label: String, directory: URL, set: @escaping (URL) -> Void) -> some View {
+        let display = Self.displayPath(directory, home: NSHomeDirectory())
+        return GridRow {
+            Text(label)
+                .foregroundStyle(.secondary)
+            Text(display)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: 200, alignment: .leading)
+                .help(display)
+            Button {
+                choose(startingIn: directory, set: set)
+            } label: {
+                Text("Choose…", bundle: .module)
+            }
+        }
     }
 
     static func displayPath(_ directory: URL, home: String) -> String {
@@ -259,16 +267,16 @@ struct SaveFolderRow: View {
         return path
     }
 
-    private func choose() {
+    private func choose(startingIn directory: URL, set: @escaping (URL) -> Void) {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        panel.directoryURL = settings.exportDirectory
+        panel.directoryURL = directory
         panel.prompt = String(localized: "Choose", bundle: .module)
         if panel.runModal() == .OK, let url = panel.url {
-            settings.exportDirectory = url
+            set(url)
         }
     }
 }

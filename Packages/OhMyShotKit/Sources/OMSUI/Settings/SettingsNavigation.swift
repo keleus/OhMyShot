@@ -49,7 +49,10 @@ extension SettingsTab {
                 SettingsSearchRow(String(localized: "Sound", bundle: .module), terms: [
                     String(localized: "Play sounds", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_SOUND", defaultValue: "shutter sound, mute, silent", bundle: .module)),
-                SettingsSearchRow(String(localized: "Save to", bundle: .module), keywords: String(localized: "SEARCH_KEYWORDS_SAVE_TO", defaultValue: "folder, location, directory, path, desktop, export", bundle: .module)),
+                SettingsSearchRow(String(localized: "Save to", bundle: .module), terms: [
+                    String(localized: "Screenshots", bundle: .module),
+                    String(localized: "Recordings", bundle: .module),
+                ], keywords: String(localized: "SEARCH_KEYWORDS_SAVE_TO", defaultValue: "folder, location, directory, path, desktop, pictures, movies, videos, export", bundle: .module)),
                 SettingsSearchRow(String(localized: "Deleting", bundle: .module), terms: [
                     String(localized: "Delete captures immediately", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_DELETING", defaultValue: "trash, permanently, erase, remove, skip the trash, delete forever", bundle: .module)),

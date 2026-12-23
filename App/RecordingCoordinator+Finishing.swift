@@ -588,7 +588,7 @@ extension RecordingCoordinator {
         let moved = try history.add(
             movingFileAt: movie.url, name: fileName(startedAt: startedAt, appName: appName), kind: .recording, pixelWidth: movie.pixelWidth,
             pixelHeight: movie.pixelHeight, appName: appName, duration: movie.duration, pixelsPerPoint: pixelsPerPoint,
-            orSavingInto: settings.exportDirectory
+            orSavingInto: settings.recordingExportDirectory
         )
         guard case .history(let entry) = moved else { return moved }
         let releaseDelivery = acquireDeliveryLease?(entry.id)

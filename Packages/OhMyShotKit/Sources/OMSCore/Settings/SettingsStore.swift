@@ -85,8 +85,7 @@ public final class SettingsStore {
         didSet { defaults.set(copyLinkAfterUpload, forKey: Key.copyLinkAfterUpload) }
     }
 
-    /// After a capture: also save a copy to the export location without asking. Off by default;
-    /// captures go to the history and are saved from their Quick Access card.
+    /// After a capture: also save a copy to the export location without asking. On by default.
     public var saveAfterCapture: Bool {
         didSet { defaults.set(saveAfterCapture, forKey: Key.saveAfterCapture) }
     }
@@ -133,9 +132,14 @@ public final class SettingsStore {
         retentionProposal = proposal
     }
 
-    /// Where saved captures go. Defaults to the Desktop, like macOS's own screenshots.
+    /// Where saved screenshots (and text/PDF exports) go. Defaults to Pictures.
     public var exportDirectory: URL {
         didSet { defaults.set(exportDirectory.path(percentEncoded: false), forKey: Key.exportDirectory) }
+    }
+
+    /// Where saved recordings (videos and GIFs) go. Defaults to Movies.
+    public var recordingExportDirectory: URL {
+        didSet { defaults.set(recordingExportDirectory.path(percentEncoded: false), forKey: Key.recordingExportDirectory) }
     }
 
     /// The file format screenshots are saved, dragged out, and uploaded in. The history keeps every capture as PNG.
@@ -822,7 +826,7 @@ public final class SettingsStore {
             .copyAfterCapture: true,
             .uploadAfterCapture: false,
             .copyLinkAfterUpload: true,
-            .saveAfterCapture: false,
+            .saveAfterCapture: true,
             .screenshotFormat: Default.screenshotFormat.rawValue,
             .screenshotQuality: ScreenshotOutput.standardQuality,
             .savesRetinaAtOneX: false,
@@ -952,7 +956,9 @@ public final class SettingsStore {
         automationEnabled = defaults.bool(forKey: Key.automationEnabled)
         approvedAutomationCallers = defaults.stringArray(forKey: Key.approvedAutomationCallers) ?? []
         exportDirectory = defaults.string(forKey: Key.exportDirectory).map { URL(filePath: $0, directoryHint: .isDirectory) }
-            ?? URL.desktopDirectory
+            ?? URL.picturesDirectory
+        recordingExportDirectory = defaults.string(forKey: Key.recordingExportDirectory).map { URL(filePath: $0, directoryHint: .isDirectory) }
+            ?? URL.moviesDirectory
         freezeScreen = defaults.bool(forKey: Key.freezeScreen)
         screenshotShowsCursor = defaults.bool(forKey: Key.screenshotShowsCursor)
         captureLoupeStyle = defaults.string(forKey: Key.captureLoupeStyle).flatMap(CaptureLoupeStyle.init(rawValue:)) ?? Default.captureLoupeStyle
@@ -1155,6 +1161,7 @@ public final class SettingsStore {
         uploadAfterRecording = fresh.uploadAfterRecording
         historyRetention = fresh.historyRetention
         exportDirectory = fresh.exportDirectory
+        recordingExportDirectory = fresh.recordingExportDirectory
         screenshotFormat = fresh.screenshotFormat
         screenshotQuality = fresh.screenshotQuality
         savesRetinaAtOneX = fresh.savesRetinaAtOneX
@@ -1259,6 +1266,7 @@ public final class SettingsStore {
     public static let syncableKeys: [String] = {
         let localOnly: Set<Key> = [
             .exportDirectory,
+            .recordingExportDirectory,
             .recordingMicrophoneID,
             .recordingCameraID,
             .allInOneArea,
@@ -1345,6 +1353,7 @@ public final class SettingsStore {
         case automationEnabled
         case approvedAutomationCallers
         case exportDirectory
+        case recordingExportDirectory
         case freezeScreen
         case screenshotShowsCursor
         case captureLoupeStyle

@@ -38,6 +38,7 @@ struct ICloudSettingsSyncTests {
         settingsA.allInOneToolbarPlacement = ToolbarPlacement(edge: .above, alignment: .trailing)
         settingsA.watermarkText = "Confidential"
         settingsA.exportDirectory = URL(filePath: "/tmp/mac-a-exports", directoryHint: .isDirectory)
+        settingsA.recordingExportDirectory = URL(filePath: "/tmp/mac-a-recordings", directoryHint: .isDirectory)
         settingsA.recordingMicrophoneID = "mic-mac-a"
         settingsA.sendsUsageData = true
 
@@ -68,6 +69,7 @@ struct ICloudSettingsSyncTests {
         let settingsB = SettingsStore(defaults: defaultsB)
         let customB = CustomCaptureShortcutStore(defaults: defaultsB)
         settingsB.exportDirectory = URL(filePath: "/tmp/mac-b-exports", directoryHint: .isDirectory)
+        settingsB.recordingExportDirectory = URL(filePath: "/tmp/mac-b-recordings", directoryHint: .isDirectory)
         settingsB.recordingMicrophoneID = "mic-mac-b"
         settingsB.sendsUsageData = false
 
@@ -108,6 +110,7 @@ struct ICloudSettingsSyncTests {
 
         // Machine-local settings on Mac B were preserved untouched.
         #expect(settingsB.exportDirectory.path == "/tmp/mac-b-exports")
+        #expect(settingsB.recordingExportDirectory.path == "/tmp/mac-b-recordings")
         #expect(settingsB.recordingMicrophoneID == "mic-mac-b")
         #expect(settingsB.sendsUsageData == false)
     }

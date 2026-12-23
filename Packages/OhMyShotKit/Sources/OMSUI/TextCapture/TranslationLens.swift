@@ -23,7 +23,7 @@ public final class TranslationLens {
     /// Called when the lens closes (not when replaced in-place during a target-language switch).
     public var onClose: (() -> Void)?
     /// Default directory for "Save Translated Image…".
-    public var saveDirectory: URL = .desktopDirectory
+    public var saveDirectory: URL = .picturesDirectory
 
     private var panel: LensPanel?
     private var windowLease: ActiveResources.Lease?

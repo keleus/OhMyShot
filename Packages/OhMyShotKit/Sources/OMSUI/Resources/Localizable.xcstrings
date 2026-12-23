@@ -43077,6 +43077,40 @@
         }
       }
     },
+    "Screenshots and text you save go to the Screenshots folder; recordings go to the Recordings folder." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las capturas de pantalla y los textos que guardas van a la carpeta de Capturas de pantalla; las grabaciones van a la carpeta de Grabaciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les captures d’écran et les textes que vous enregistrez vont dans le dossier Captures d’écran ; les enregistrements vont dans le dossier Enregistrements."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存したスクリーンショットとテキストは「スクリーンショット」フォルダに、収録は「収録」フォルダに入ります。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你存储的截图和文本会放到“截图”文件夹；录制的视频会放到“录制”文件夹。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你儲存的截圖和文字會放到「截圖」檔案夾；錄影會放到「錄影」檔案夾。"
+          }
+        }
+      }
+    },
     "Screenshots, recordings, and text you save go to this folder." : {
       "localizations" : {
         "es" : {

@@ -167,10 +167,10 @@ final class ScreenshotFiles {
         return await saveScreenshot(fileAt: url, asks: asks, output: overrideOutput)
     }
 
-    /// Saves a copy of a recording's file, or any file that is no screenshot, to the export folder, under the file's
-    /// name and kind.
+    /// Saves a copy of a recording's file, or any file that is no screenshot, to the recording export folder, under
+    /// the file's name and kind.
     func saveRecording(fileAt url: URL) -> SaveOutcome {
-        let directory = settings.exportDirectory
+        let directory = settings.recordingExportDirectory
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let name = url.deletingPathExtension().lastPathComponent
@@ -336,7 +336,7 @@ final class ScreenshotFiles {
     /// it was until the copy is whole, and choosing the recording's own file leaves it as it is.
     func saveRecordingAs(_ file: URL) async -> SaveOutcome {
         let types = [UTType(filenameExtension: file.pathExtension) ?? .data]
-        guard let url = await SavePanel.ask(name: file.deletingPathExtension().lastPathComponent, types: types, directory: settings.exportDirectory) else {
+        guard let url = await SavePanel.ask(name: file.deletingPathExtension().lastPathComponent, types: types, directory: settings.recordingExportDirectory) else {
             return Self.logged(.cancelled, "Save As")
         }
         return Self.logged(await AtomicFileCopy.save(file, as: url), "Save As")
