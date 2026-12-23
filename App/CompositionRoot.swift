@@ -60,6 +60,16 @@ final class CompositionRoot {
     /// Uploads to the user's own storage; idle unless one is in flight.
     lazy var uploads: UploadCoordinator = {
         let uploads = UploadCoordinator(settings: settings, quickAccess: quickAccess)
+        uploads.sourceVersion = { [weak self] id in
+            guard let self else { return .unavailable }
+            guard let entry = history.item(id: id) else { return .untracked }
+            if entry.kind == .recording {
+                return recordings.canDeliverRecording(id: id, at: history.fileURL(for: entry), notify: false)
+                    ? .recording(entry.effectiveContentRevision) : .unavailable
+            }
+            guard !annotations.hasUnkeptChanges(for: id) else { return .unavailable }
+            return .screenshot(entry.effectiveContentRevision)
+        }
         uploads.restoreCard = { [weak self] id in
             guard let self, let entry = history.item(id: id) else { return false }
             quickAccess.restore(entry, on: displays.layout.pointerDisplay?.id ?? 0)
@@ -82,6 +92,7 @@ final class CompositionRoot {
         coordinator.cloud = { [weak self] in self?.panelCloud() }
         coordinator.captureTextCloud = { [weak self] in self?.captureTextCloud() }
         coordinator.cloudTranslation = { [weak self] in self?.cloudTranslation() }
+        coordinator.liveTranslationIsActive = { [weak self] in self?.isLiveTranslationActive == true }
         coordinator.onPinImage = { [weak self] image, scale in
             self?.pins.pin(image, scale: scale, origin: .clipboard)
         }
@@ -95,7 +106,11 @@ final class CompositionRoot {
             settings: settings, displays: displays, capturer: capturer, overlay: overlay, translator: textCapture.translator
         )
         coordinator.cloudTranslation = { [weak self] in self?.cloudTranslation() }
-        coordinator.onStateChange = { [weak self] in self?.statusItem?.refreshOpenLauncher() }
+        coordinator.onStateChange = { [weak self] in
+            guard let self else { return }
+            if isLiveTranslationActive { textCapture.cancelTranslatorRelease() } else { textCapture.scheduleTranslatorRelease() }
+            statusItem?.refreshOpenLauncher()
+        }
         coordinator.onRecordingVisibilityChanged = { [weak self] in
             guard let self else { return }
             Task { await self.recordings.includeWindowsShownSince() }
@@ -124,11 +139,11 @@ final class CompositionRoot {
             if let stub = DebugCloudDemo.stub(for: model) { return try await stub(progress) }
             #endif
             return try await reader.read(image, with: model, progress: progress)
-        }, translate: { texts, target, model in
+        }, translate: { texts, source, target, model in
             #if DEBUG
             if let stub = DebugCloudDemo.translationStub(for: model) { return try await stub(texts, target) }
             #endif
-            return try await reader.translate(texts, into: target, with: model)
+            return try await reader.translate(texts, from: source, into: target, with: model)
         })
     }
 
@@ -138,11 +153,11 @@ final class CompositionRoot {
         let store = shownCloudModels
         guard let model = store.model(chosen: settings.translationModel) else { return nil }
         let reader = CloudReader(secrets: store.secrets)
-        return (model, { texts, target in
+        return (model, { texts, source, target in
             #if DEBUG
             if let stub = DebugCloudDemo.translationStub(for: model) { return try await stub(texts, target) }
             #endif
-            return try await reader.translate(texts, into: target, with: model)
+            return try await reader.translate(texts, from: source, into: target, with: model)
         })
     }
 
@@ -306,7 +321,7 @@ final class CompositionRoot {
         cover.canReadScreen = { [weak self] in self?.permissions.status(of: .screenRecording) == .granted }
         return cover
     }()
-    /// The replay (macOS 27), kept as any object: a stored property can't be of a type this macOS may lack.
+    /// Instant Replay coordinator (macOS 15+).
     private(set) var replayStorage: AnyObject?
     let hotkeys: HotkeyCenter
     let urlScheme: String
@@ -334,6 +349,8 @@ final class CompositionRoot {
     /// Combine into Collage's window, while it is open.
     var collageWindow: CollageWindowController?
     var collageRequestID: UUID?
+    var comparisonWindow: ScreenshotComparisonWindowController?
+    var pdfExportTask: Task<Void, Never>?
     var observations: [Task<Void, Never>] = []
     /// Vision's text models, compiled again in the background once a cleaner or a macOS update takes them.
     private var textModelWarmup: TextModelWarmup?
@@ -444,12 +461,33 @@ final class CompositionRoot {
             overlay.prepare()
             shareableContent.refresh()
         }
+        // Replay also restores its paused state when access is unavailable.
+        replay?.startIfPersisted()
+    }
+
+    /// Optional local MCP bridge for AI-assisted Studio video editing (instantiated only when `settings.mcpEnabled` is on).
+    private var mcpBridgeStorage: StudioMCPBridge?
+    private func syncMCPBridge(enabled: Bool) {
+        if enabled {
+            if mcpBridgeStorage == nil {
+                mcpBridgeStorage = StudioMCPBridge(recordings: recordings, history: history)
+            }
+            mcpBridgeStorage?.setEnabled(true)
+        } else {
+            mcpBridgeStorage?.setEnabled(false)
+        }
     }
 
     private func configureLaunchEnvironment() {
         // Disabled in this fork: keep usage data collection off and remove any leftover local report file.
         if settings.sendsUsageData { settings.sendsUsageData = false }
         try? FileManager.default.removeItem(at: AppFolders.support.appending(path: "usage-telemetry.json"))
+        settings.onMCPEnabledChange = { [weak self] enabled in
+            self?.syncMCPBridge(enabled: enabled)
+        }
+        if settings.mcpEnabled {
+            syncMCPBridge(enabled: true)
+        }
         // As Finder draws it, at the largest size anything of the app shows it (About, alerts): AppKit keeps a
         // snapshot of it at this size.
         let icon = AppActivation.appIcon
@@ -473,19 +511,35 @@ final class CompositionRoot {
         })
         overlay.captureLoupeStyle = settings.captureLoupeStyle
         overlay.captureLoupeSize = settings.captureLoupeSize
+        overlay.shortcutHints = settings.shortcutHints
         overlay.onDidEnd = { [weak self] in self?.clearActiveOverlayShortcut() }
         // What a key in the overlay could not do, said by the pointer.
         overlay.onNotice = { [weak self] text in self?.failureNotice.show(text, near: NSEvent.mouseLocation) }
     }
 
     private func configureReplay() {
-        if #available(macOS 27, *) {
-            let coordinator = ReplayCoordinator(settings: settings, displays: displays, capturer: capturer, permissions: permissions, recordings: recordings)
-            coordinator.onStateChange = { [weak self] active in
-                self?.statusItem?.setReplayActive(active)
-            }
-            replayStorage = coordinator
+        let coordinator = ReplayCoordinator(
+            settings: settings,
+            displays: displays,
+            capturer: capturer,
+            permissions: permissions,
+            recordings: recordings,
+            history: history,
+            customShortcuts: customShortcuts
+        )
+        coordinator.onStateChange = { [weak self] active, durationLabel in
+            self?.statusItem?.setReplayActive(active, durationLabel: durationLabel)
         }
+        coordinator.onNeedsScreenRecording = { [weak self] in
+            self?.showOnboarding()
+        }
+        coordinator.onOpenSettings = { [weak self] in
+            self?.showSettings(.recording, landingOn: SettingsWindowController.instantReplayRow)
+        }
+        coordinator.onOpenHistory = { [weak self] in
+            self?.showHistory()
+        }
+        replayStorage = coordinator
     }
 
     private func observeOverlaySettings(_ settings: SettingsStore) {
@@ -525,6 +579,12 @@ final class CompositionRoot {
         observations.append(Task { [weak self] in
             for await style in observeValues({ settings.captureLoupeStyle }) {
                 self?.overlay.captureLoupeStyle = style
+            }
+        })
+        observations.append(Task { [weak self] in
+            // Every overlay lists its keys as Settings say, Pick Color's and Measure's as much as a capture's.
+            for await hints in observeValues({ settings.shortcutHints }) {
+                self?.overlay.shortcutHints = hints
             }
         })
         observations.append(Task { [weak self] in
@@ -605,6 +665,12 @@ final class CompositionRoot {
     }
 
     private func wireCaptureDelivery() {
+        captures.onCopyWithoutHistory = { [weak self] success in
+            let message = success
+                ? String(localized: "Copied without adding to history.")
+                : String(localized: "Couldn’t copy the picture. The clipboard is unchanged.")
+            self?.failureNotice.show(message, near: NSEvent.mouseLocation)
+        }
         captures.onCaptured = { [weak self] item, forceQuickAccess in
             self?.runWithoutUpdateReminder { self?.didCapture(item, forceQuickAccess: forceQuickAccess) }
         }
@@ -704,9 +770,14 @@ final class CompositionRoot {
         recordings.onSaved = { [weak self] id, destination, isCurrent in
             self?.quickAccess.markSaved(id, at: destination, byCard: false, isCurrent: isCurrent)
         }
-        recordings.shortcutKeys = { [weak self] in
-            self?.hotkeys.keys(for: .recordScreen)
-        }
+        recordings.shortcutKeys = { [weak self] output in self?.stopKeys(for: output) }
+    }
+
+    /// The keys VoiceOver tells for stopping a recording: Record Audio's for sound alone, else, or while it has none,
+    /// Record Screen's, which stops sound alone too.
+    private func stopKeys(for output: RecordingOutput) -> String? {
+        let audioKeys = output == .audio ? hotkeys.keys(for: .recordAudio) : nil
+        return audioKeys ?? hotkeys.keys(for: .recordScreen)
     }
 
     private func wireCaptureTools() {
@@ -788,11 +859,11 @@ final class CompositionRoot {
         captures.desktopIcons = desktopIcons
         recordings.desktopIcons = desktopIcons
         capturer.includedWindowIDs = { [weak self] in
-            guard let self else { return Self.standardWindowIDs() }
+            guard let self else { return WindowCatalog.standardWindowIDs() }
             // The cover over the desktop icons too: a capture shows the desktop as it looks.
             let covers = desktopIcons.isShown ? desktopIcons.windowIDs : []
             let guideWindows: Set<CGWindowID> = settings.guidesAppearInCaptures ? (guidesStorage?.canvasWindowIDs ?? []) : []
-            return pins.capturedWindowIDs.union(Self.standardWindowIDs()).union(covers).union(sketch.canvasWindowIDs).union(guideWindows)
+            return pins.capturedWindowIDs.union(WindowCatalog.standardWindowIDs()).union(covers).union(sketch.canvasWindowIDs).union(guideWindows)
         }
         pins.onChange = { [weak self] in self?.shareableContent.refresh() }
         // The pins open when the app last quit, once captures can take them in.
@@ -872,11 +943,11 @@ final class CompositionRoot {
             guard let self else { return }
             shareableContent.refresh()
             captures.displaysChanged(to: layout)
-            captures.cancelSelfTimer()
             overlay.prepare()
             quickAccess.displaysChanged()
             pins.displaysChanged()
             pinnedMeasurements.displaysChanged(to: layout.displays)
+            replay?.displaysChanged(to: layout)
             if desktopIcons.isShown { desktopIcons.refresh() }
         }
     }
@@ -884,6 +955,8 @@ final class CompositionRoot {
     func prepareForTermination() {
         iCloudSync.flushPendingLocalChanges()
         iCloudSync.stop()
+        textModelWarmup?.stop()
+        mcpBridgeStorage?.stop()
         usageTelemetry?.stop()
         clearOnboardingEscapeMonitor()
         onboardingWindow?.preserveProgress()
@@ -892,6 +965,10 @@ final class CompositionRoot {
         quickAccess.finishTrashingNow()
         pins.finishKeeping()
         if guidesStorage?.isActive == true { guidesStorage?.stop() }
+        liveTranslationStorage?.stop()
+        pdfExportTask?.cancel()
+        comparisonWindow?.close()
+        textCopier.cancelCombinedText()
         textReader.stop()
         textCapture.releaseIdleModels(force: true)
         TextReaderTool.terminateAllActiveProcesses()
@@ -912,13 +989,21 @@ final class CompositionRoot {
         }) { waiting += 1 }
         // An upload still going is cancelled, and quitting waits until its transfer has stopped and cleaned up.
         if uploads.cancelAll(then: finished) { waiting += 1 }
-        if #available(macOS 27, *), replay?.finishBeforeQuitting(finished) == true { waiting += 1 }
+        // Wait for the staged PDF to be removed before terminating the process.
+        if let pdfExportTask {
+            waiting += 1
+            pdfExportTask.cancel()
+            Task {
+                await pdfExportTask.value
+                finished()
+            }
+        }
+        if replay?.finishBeforeQuitting(finished) == true { waiting += 1 }
         // The count's own share: what still waits calls `done` when it ends.
         waiting -= 1
         return waiting > 0
     }
 
-    @available(macOS 27, *)
     var replay: ReplayCoordinator? {
         replayStorage as? ReplayCoordinator
     }

@@ -57,9 +57,6 @@ extension CompositionRoot {
             },
             fileForDrag: { [weak self] pin in
                 guard let self, case .image(let image, let scale) = pin.content else { return nil }
-                if let entry = unchangedCapture(of: pin) {
-                    return handedOverOrSaidWhy(files.fileToHandOver(history.fileURL(for: entry), scale: entry.pixelsPerPoint))
-                }
                 if case .file = pin.origin, pin.pinnedAt != .distantPast {
                     return pin.ownFile()
                 }
@@ -80,13 +77,6 @@ extension CompositionRoot {
         return nil
     }
 
-    /// The app's own standard windows on screen (Settings, Capture History, the editor, the OCR panel), which
-    /// captures and recordings take in as they would any app's. What floats over the screen to capture it
-    /// (the overlay, Quick Access, readings, the countdown, the recording's bar) is borderless and stays out.
-    static func standardWindowIDs() -> Set<CGWindowID> {
-        Set(NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.titled) && $0.windowNumber > 0 }.map { CGWindowID($0.windowNumber) })
-    }
-
     /// Whether the clipboard may hold something to pin, judged by its types alone: reading the types
     /// never asks for clipboard access, reading the contents may.
     static func clipboardMayHoldPin() -> Bool {
@@ -104,10 +94,12 @@ extension CompositionRoot {
         case .file(let url):
             return pin(fileAt: url, fallbackScale: scale)
         case .data(let data):
-            guard let loaded = ImageLoader.load(data: data, fallbackScale: scale) else {
-                return failureNotice.show(String(localized: "Couldn’t read the picture on the clipboard."), near: NSEvent.mouseLocation)
+            Task {
+                guard let loaded = await Self.loadImage(data, fallbackScale: scale) else {
+                    return failureNotice.show(String(localized: "Couldn’t read the picture on the clipboard."), near: NSEvent.mouseLocation)
+                }
+                pins.pin(loaded.image, scale: loaded.scale, origin: .clipboard)
             }
-            pins.pin(loaded.image, scale: loaded.scale, origin: .clipboard)
             return
         case nil:
             break
@@ -130,11 +122,19 @@ extension CompositionRoot {
     func pin(fileAt url: URL, origin: PinController.Origin? = nil, fallbackScale: CGFloat = 2) {
         let profile = history.item(forFileAt: url).flatMap { outputProfile(for: $0) }
         Task {
+            guard let origin else {
+                guard let loaded = await PinController.Pin.loadFile(at: url, fallbackScale: fallbackScale) else {
+                    return failureNotice.show(String(localized: "Couldn’t read the picture to pin it."), near: NSEvent.mouseLocation)
+                }
+                pins.pin(loaded.picture.image, scale: loaded.picture.scale, origin: .file(url), sourceDigest: loaded.digest,
+                         output: profile?.output, clipboardFormat: profile?.clipboardFormat)
+                return
+            }
             guard let loaded = await Self.loadImage(url, fallbackScale: fallbackScale) else {
                 Log.capture.error("Could not read \(url.lastPathComponent, privacy: .private) to pin it")
                 return failureNotice.show(String(localized: "Couldn’t read the picture to pin it."), near: NSEvent.mouseLocation)
             }
-            pins.pin(loaded.image, scale: loaded.scale, origin: origin ?? .file(url),
+            pins.pin(loaded.image, scale: loaded.scale, origin: origin,
                      output: profile?.output, clipboardFormat: profile?.clipboardFormat)
         }
     }

@@ -2,6 +2,81 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-20
+
+### Compara capturas, copia texto de varias imágenes y busca en tus PDF
+
+- **Compara dos capturas.** Selecciona dos imágenes en el Historial de capturas y elige *Comparar capturas…*. Mantén pulsada la barra espaciadora para ver la otra imagen con el mismo zoom y en la misma posición.
+- **Copia texto de varias imágenes.** Selecciona las capturas y elige *Copiar texto combinado*. Revisa el texto en el orden de la cuadrícula, repite el reconocimiento de las páginas que lo necesiten y copia el resultado de una vez.
+- **Busca en tus PDF.** Activa *Texto que se puede buscar* al exportar. OhMyShot reconoce las páginas finales en el Mac y excluye del texto de búsqueda las partes que hayas ocultado.
+- **Organiza las imágenes fijadas por proyecto.** Usa *Grupos de imágenes fijadas* para mostrar u ocultar un grupo entero. Al borrar el grupo se conservan las imágenes.
+- **Copia solo esta vez.** Añade *Copiar sin historial* a la barra de herramientas de Todo en uno. La imagen va al portapapeles y se omiten el historial, el guardado automático y la subida para esa captura.
+
+### Edición, enlaces y grabación
+
+- **Las máscaras siguen al vídeo original.** Puedes cortar, cambiar la velocidad y reordenar los clips en Studio sin perder la posición de las máscaras. Si hay dudas en un proyecto antiguo, Studio te pedirá que las revises antes de exportar por primera vez.
+- **Comparte la versión actual.** Después de editar, vuelve a subir la captura para obtener un enlace nuevo. Puedes gestionar las subidas anteriores en Ajustes. Si conservas el nombre original, cada subida usa una carpeta propia en los servicios compatibles.
+- **Usa las pantallas elegidas.** La repetición instantánea se pone en pausa si se desconectan todas las pantallas elegidas y se reanuda al reconocer una de ellas. Si una automatización pide una pantalla que no está disponible, se detiene y muestra un aviso.
+- **Conserva los cambios al cancelar el nombre de archivo.** Volverás a la edición en el mismo lugar. Para descartar una captura con desplazamiento ya iniciada, pulsa Cancelar dos veces en tres segundos.
+- **Otras mejoras.** Todo en uno permite seleccionar paneles de la barra de menús que se cierran al perder el foco. La app ocupa menos espacio, libera el proceso de preparación del reconocimiento de texto y hace menos consultas repetidas sobre la ventana al grabar.
+
+## [0.11.1] - 2026-12-15
+
+### Arranque corregido, Espacio en el editor y sombras de ventana en las capturas
+
+- **OhMyShot vuelve a abrirse.** En macOS 26.3, la invitación a donar podía cerrar OhMyShot de golpe al abrirse y, como volvía a aparecer en cada arranque, el cierre se repetía. Ahora las invitaciones calculan su tamaño una sola vez antes de abrirse, y la invitación y *Novedades* cuentan como vistas en cuanto se abren, así que un arranque que termina antes de tiempo no las vuelve a mostrar.
+- **Espacio para una acción del editor.** En Ajustes › Atajos › Editor de anotaciones puedes asignar Espacio a una acción, solo o con ⌘ o ⌃. Solo, la acción se realiza al soltar Espacio y únicamente si no hiciste nada más mientras lo mantenías pulsado, así que mantener Espacio y arrastrar sigue desplazando la imagen (al marcar en el sitio, mueve la selección). Una tecla que el editor se reserva ahora indica para qué la usa.
+- **Una selección quieta en Capturar texto.** Desactiva *Animar la selección* en Ajustes › Texto › Capturar texto y el resaltado de la selección se queda quieto mientras se lee el texto y desaparece en cuanto se copia, sin palpitar ni desvanecerse. Está activado de forma predeterminada, y Reducir movimiento mantiene el resaltado quieto en cualquier caso.
+- **Sombras y Liquid Glass en las capturas.** En macOS 26 o posterior, las ventanas de una captura de área o de pantalla completa conservan su sombra y su borde, así que un panel de Vista rápida ya no sale como una forma plana, y las capturas de Todo en uno de Vista rápida, las ventanas emergentes de la barra de menús y los menús conservan su Liquid Glass en lugar de volverse de un gris plano.
+- **Cerrar Ajustes libera memoria.** Cada ventana de Ajustes que cerrabas seguía en memoria con todos los paneles que había mostrado, unos 13–14 MB más cada vez que se abría Ajustes. Ahora las ventanas de Ajustes cerradas se liberan.
+
+## [0.11.0] - 2026-12-13
+
+### Marcar antes, con el aspecto propio de cada ventana
+
+- **Ir directamente a Marcar.** Activa *Ir directamente a Marcar* en Ajustes › Capturar › Todo en uno: al hacer clic en una ventana, pulsar Intro sobre la resaltada, terminar una selección de ventanas con Mayúsculas o arrastrar un área, Marcar se abre al instante en el sitio, sin detenerse en la barra de acciones.
+- **Las ventanas conservan sus esquinas y su sombra.** Una ventana que marcas en el sitio se guarda como la captura de la propia ventana —esquinas redondeadas transparentes, su sombra si los ajustes la conservan y tu fondo de ventana—, con cada marca justo donde la dibujaste. Mientras marcas ves esas mismas imágenes de ventana.
+- **Tu herramienta inicial, siempre a mano y con tus teclas.** En Ajustes › Capturar › Marcar, elige con qué herramienta empieza Marcar (Seleccionar, *Última herramienta usada* o cualquier herramienta de la barra) y activa *Mantener las herramientas seleccionadas* para dibujar flechas, rectángulos o textos seguidos sin volver a elegir la herramienta. El nuevo grupo *Editor de anotaciones* de Ajustes › Atajos permite reasignar las teclas de herramientas y acciones del editor.
+
+### Traducir texto, más servicios de traducción y Grabar audio
+
+- **Traducir texto.** El nuevo comando *Traducir texto* (en el menú de la barra de menús, con un atajo opcional) traduce el texto sobre el que arrastras, o la ventana que eliges, en una tarjeta junto al puntero. Puedes editar el texto, cambiar de idioma, copiar la traducción o dejar la tarjeta fija con *Mantener abierto*.
+- **Lara Translate, Gemini e IA local.** Ajustes › Texto › Traducción en la nube añade **Lara Translate** junto a DeepL, **Gemini** entre las IA en la nube y **Jan**, **Osaurus** y **LM Studio** junto a Ollama como servidores de IA local, agrupados en Servicios de traducción, IA en la nube e IA local. Traducción en vivo ahora empieza por la parte que seleccionas, sigue el ritmo cuando te desplazas y copia la traducción en orden de lectura.
+- **Grabar audio y Aislamiento de voz.** *Grabar audio* (en el menú de la barra de menús, con un atajo opcional) graba el audio del ordenador, el micrófono o ambos en un archivo `.m4a` sin elegir un área. Activa *Aislamiento de voz* en Ajustes › Grabación › Audio para conservar solo tu voz en la pista del micrófono de cualquier grabación; se aplica al terminar la grabación y está desactivado de forma predeterminada.
+
+### Panel de atajos, Ajustes con Liquid Glass y correcciones
+
+- **Las teclas que funcionan en cada momento.** Un pequeño panel en una esquina de la superposición de captura muestra las teclas que puedes pulsar en ese momento, se aparta del puntero y nunca aparece en las capturas. Elige *Siempre*, *Al pulsar ?* o *No* en Ajustes › Capturar › Indicaciones de teclas.
+- **Fondo de Liquid Glass para Ajustes.** En macOS 26 o posterior, activa *Fondo de Liquid Glass* en Ajustes › General › Aspecto. Está desactivado de forma predeterminada, y Reducir transparencia o Aumentar contraste mantienen la ventana opaca.
+- **Correcciones.** Las imágenes copiadas en WeChat se abren en *Anotar desde el portapapeles*, *Fijar desde el portapapeles* y el editor en lugar de indicar que no se pueden abrir; las apps de la muesca como NotchNook ya no hacen parpadear un resaltado de ventana al empezar una captura; los idiomas instalados se traducen en macOS 15; desactivar el servidor MCP local o conectarse a él ya no cierra la app; y desplazarte por un texto fijado largo desplaza su texto en lugar de ampliarlo.
+
+## [0.10.1] - 2026-12-11
+
+### Correcciones de Repetición instantánea
+
+- **Inicio más fluido y menor consumo de memoria.** El codificador y la captura de pantalla ya no bloquean el hilo principal al iniciarse. Guardar clips largos requiere menos memoria. Si no has elegido una frecuencia, se usan 30 fps; se respeta tu selección de 60 fps.
+- **Guardado rápido sin abrir el panel.** Asigna un atajo en el panel para guardar los últimos 30 segundos o elige otra duración. El atajo y el comando del menú usan esa duración sin cambiar el límite del búfer. Desde el panel puedes seguir guardando todo lo disponible.
+- **Controles y confirmaciones más claros.** El panel compacto muestra cuánto vídeo hay disponible. Elegir una duración no guarda ningún archivo; al terminar se muestra la duración real del clip. Recibirás un aviso antes de cambiar de pantalla si perderías contenido sin guardar.
+
+## [0.10.0] - 2026-12-10
+
+### Zoom nítido de 10×, línea de tiempo ampliada en Studio y edición IA por MCP local
+
+- **Zoom al hacer clic de hasta 10× y seguimiento del ratón.** Activa el zoom al clic (hasta `10×`) con texto nítido a gran aumento y el seguimiento suave del puntero desde Ajustes › Grabación › Cámara del cursor o la barra de grabación, y afínalo después en Studio con preajustes de `1.5×` a `10×`.
+- **Línea de tiempo de Studio ampliada y barra de recorte integrada.** Divide, reordena y duplica clips con volumen/silencio individual y transiciones; inserta vídeos, imágenes, audio, fotogramas congelados y títulos; elimina pausas silenciosas en el dispositivo; y recorta grabaciones con una barra nativa integrada que abre Studio en un clic con **Línea de tiempo completa…** en lugar del panel de QuickTime.
+- **Edición de vídeo con IA mediante MCP local.** Activa el servidor opcional `ohmyshot-mcp` en Ajustes › Automatización para que Claude Code, Codex y Cursor inspeccionen clics y silencios, rendericen fotogramas de vista previa, apliquen ediciones por lotes en un solo paso de Deshacer (`⌘Z`) o editen paquetes `.omsstudio` sin interfaz a través de un socket Unix local exclusivo del usuario.
+
+### Repetición instantánea estilo ShadowPlay en macOS 15+
+
+- **Búfer en memoria sin desgaste de SSD.** Mantén en memoria los últimos 15 segundos a 5 minutos con codificación por hardware HEVC/H.264 (compatible con pantallas `>4096px`, silencio de micrófono en vivo y exportación fiable en pantallas estáticas) en macOS 15 y posteriores.
+- **HUD nativo, panel rápido y aviso de guardado.** Incluye un indicador en esquina que no bloquea clics, un panel superpuesto para guardar tramos rápidos o ver repeticiones recientes y avisos de guardado, integrado en Ajustes › Grabación, barra de menús, atajos globales, comandos URL y Atajos.
+
+### Traducción en vivo en pantalla, DeepL y barra de menús personalizable
+
+- **Traducción en vivo en pantalla y DeepL en la nube.** Traduce texto en pantalla en tiempo real con superposiciones transparentes (Reemplazar o Al lado), agrupación de bocadillos verticales de manga, barra flotante e inclusión opcional en grabaciones; además, elige **DeepL** (Free o Pro) directamente en Ajustes › Texto › Traducción en la nube.
+- **Barra de menús personalizable y Capturar texto en ventana por omisión.** Cambia entre diseños de Tarjetas, Lista compacta y Menú nativo, personaliza categorías y elementos, graba atajos directamente en el panel y abre Capturar texto en su ventana completa por omisión junto a un atajo dedicado.
+- **Resolución de grabación, tamaño objetivo y corrección de sugerencias.** Selecciona resolución y límite de tamaño de archivo (con parada automática) en la barra de grabación, haz clic dentro del círculo de cuenta atrás para empezar al instante y despídete de las descripciones emergentes atascadas en la barra de menús.
+
 ## [0.9.0] - 2026-12-09
 
 ### Barras personalizables, Acceso rápido y captura de ventana en un clic

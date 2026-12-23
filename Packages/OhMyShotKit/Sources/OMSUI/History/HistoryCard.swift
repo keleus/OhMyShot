@@ -91,7 +91,7 @@ struct HistoryCard: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 } else {
-                    Text(verbatim: "\(item.pixelWidth) × \(item.pixelHeight)" + (item.appName.map { "  ·  \($0)" } ?? ""))
+                    Text(verbatim: sizeCaption + (item.appName.map { "  ·  \($0)" } ?? ""))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -153,7 +153,8 @@ struct HistoryCard: View {
         case .uploading: .uploading
         case .finished, nil: sharing.isUploading(item) ? .uploading : .idle
         }
-        return sharing.menu().entries(state: state, hasLink: sharing.hasLink(item), canDelete: sharing.canDeleteFromStorage(item))
+        return sharing.menu().entries(state: state, hasLink: sharing.hasLink(item), canDelete: sharing.canDeleteFromStorage(item),
+                                      offersCurrentVersion: sharing.offersCurrentVersion(item))
             .filter { $0 != .retryUpload || sharing.uploadCenter?.canRetry(captureID: item.id) == true }
     }
 
@@ -162,7 +163,7 @@ struct HistoryCard: View {
         let sharing = model.actions.sharing
         switch entry {
         case .cancelUpload: sharing.cancel(item)
-        case .upload: sharing.upload(item, nil)
+        case .upload, .uploadCurrentVersion: sharing.upload(item, nil)
         case .copyLink: sharing.copyLink(item)
         case .deleteFromStorage: sharing.deleteFromStorage(item)
         case .retryUpload: retryUpload(using: sharing)
@@ -260,6 +261,11 @@ struct HistoryCard: View {
         item.kind == .recording && model.store.hasStudioProject(item)
     }
 
+    /// Its size in pixels under the picture; sound alone, which has none, says it is audio.
+    private var sizeCaption: String {
+        item.media == .audio ? String(localized: "Audio", bundle: .module) : "\(item.pixelWidth) × \(item.pixelHeight)"
+    }
+
     /// What it is, the app it was taken in, as the card's caption shows, and its size.
     private var accessibilityLabel: Text {
         let (width, height) = (item.pixelWidth, item.pixelHeight)
@@ -271,6 +277,7 @@ struct HistoryCard: View {
                     ? Text("Studio recording, \(width) by \(height) pixels", bundle: .module)
                     : Text("Recording, \(width) by \(height) pixels", bundle: .module)
             case .gif: Text("GIF, \(width) by \(height) pixels", bundle: .module)
+            case .audio: Text("Audio recording", bundle: .module)
             }
         }
         return switch item.media {
@@ -280,13 +287,15 @@ struct HistoryCard: View {
                 ? Text("Studio recording from \(app), \(width) by \(height) pixels", bundle: .module)
                 : Text("Recording from \(app), \(width) by \(height) pixels", bundle: .module)
         case .gif: Text("GIF from \(app), \(width) by \(height) pixels", bundle: .module)
+        case .audio: Text("Audio recording from \(app)", bundle: .module)
         }
     }
 
     private var dark: Bool { colorScheme == .dark }
     private var increasedContrast: Bool { contrast == .increased }
 
-    /// A small play badge in the corner, "Studio" for a Studio recording, or "GIF" for a GIF, with the length when known.
+    /// A small play badge in the corner, "Studio" for a Studio recording, "GIF" for a GIF, or a waveform for sound alone,
+    /// with the length when known.
     private var recordingBadge: some View {
         HStack(spacing: 4) {
             if item.media == .gif {
@@ -294,6 +303,8 @@ struct HistoryCard: View {
             } else if isStudio {
                 Image(systemName: "wand.and.sparkles")
                 Text(CaptureMedia.studioBadgeTitle)
+            } else if item.media == .audio {
+                Image(systemName: "waveform")
             } else {
                 Image(systemName: "play.fill")
             }
@@ -446,6 +457,16 @@ struct HistoryCard: View {
         }
         let collage = model.collageItems(from: item), pdf = model.pdfItems(from: item)
         if !collage.isEmpty {
+            if let copy = model.actions.copyCombinedText {
+                Button { copy(collage, model.window) } label: {
+                    menuRow(Text("Copy Combined Text", bundle: .module), "text.viewfinder")
+                }
+            }
+            if collage.count == 2, let compare = model.actions.compareScreenshots {
+                Button { compare(collage) } label: {
+                    menuRow(Text("Compare Selected Screenshots…", bundle: .module), "rectangle.split.2x1")
+                }
+            }
             Button { model.actions.combine(collage) } label: { menuRow(Text("Combine \(collage.count) into Collage…", bundle: .module), "rectangle.grid.2x2") }
         }
         if !pdf.isEmpty {

@@ -60,6 +60,8 @@ struct RecordingSettingsView: View {
                 HelpTopic(String(localized: "Hide", bundle: .module), Text("Recordings of an area or a display leave out the menu bar or the Dock, with the wallpaper in their place. They stay on your screen, and a window’s recording never has them.", bundle: .module)),
                 HelpTopic(String(localized: "Recorded area", bundle: .module), Text("How an area you record shows on screen, from the countdown to the end: a white outline, the rest of the display dimmed, or a red frame just outside it. None of it is in the recording. A window or a whole display is not marked.", bundle: .module)),
                 HelpTopic(String(localized: "Audio", bundle: .module), Text("Video or GIF, computer audio, the microphone, clicks, and keystrokes are chosen on the bar under what you are about to record.", bundle: .module)),
+                HelpTopic(String(localized: "Record Audio", bundle: .module), Text("Record Audio saves an M4A using the sources selected on the recording bar. If both are off, choose a source for this recording. Press its shortcut again or click the time in the menu bar to stop.", bundle: .module)),
+                HelpTopic(String(localized: "Voice Isolation", bundle: .module), Text("When a recording stops, Apple’s voice isolation keeps your voice in the microphone and takes out the sounds around it, such as a fan, typing, or a room’s hum. It can change how your voice sounds. The computer audio is left as it was. Finishing a long recording takes a little longer.", bundle: .module)),
             ]) {
                 Picker(selection: $settings.recordingCountdown) {
                     ForEach(SettingsStore.recordingCountdowns, id: \.self) { seconds in
@@ -107,8 +109,13 @@ struct RecordingSettingsView: View {
                 .fixedSize()
             }
             SettingsRow(String(localized: "Audio", bundle: .module)) {
-                Text("Chosen on the bar before you record.", bundle: .module)
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Chosen on the bar before you record.", bundle: .module)
+                        .foregroundStyle(.secondary)
+                    Toggle(isOn: $settings.recordingIsolatesVoice) {
+                        Text("Voice Isolation", bundle: .module)
+                    }
+                }
             }
 
             SettingsDivider()
@@ -152,6 +159,48 @@ struct RecordingSettingsView: View {
                             }
                             .controlSize(.small)
                         }
+                    }
+                }
+            }
+            SettingsRow(String(localized: "Cursor camera", bundle: .module), help: [
+                HelpTopic(String(localized: "Click to zoom", bundle: .module), Text("Automatically zooms in up to 10× around clicks during recording, using sharp bicubic scaling and luminance sharpening so UI text stays crisp.", bundle: .module)),
+                HelpTopic(String(localized: "Follow mouse", bundle: .module), Text("Smoothly tracks the pointer throughout the recording at the chosen zoom level. You can also toggle both options on the recording bar or refine them afterward in the Studio timeline editor.", bundle: .module)),
+            ]) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        Toggle(isOn: $settings.recordingClickToZoom) {
+                            Text("Click to zoom", bundle: .module)
+                        }
+                        if settings.recordingClickToZoom {
+                            Picker(selection: $settings.recordingClickZoomScale) {
+                                ForEach(SettingsStore.recordingZoomPresets, id: \.self) { scale in
+                                    Text(verbatim: Self.zoomLabel(scale)).tag(scale)
+                                }
+                            } label: {
+                                Text("Click zoom level", bundle: .module)
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+                        }
+                    }
+                    HStack(spacing: 10) {
+                        Toggle(isOn: $settings.recordingFollowMouse) {
+                            Text("Follow mouse", bundle: .module)
+                        }
+                        if settings.recordingFollowMouse {
+                            Picker(selection: $settings.recordingFollowZoomScale) {
+                                ForEach(SettingsStore.recordingZoomPresets, id: \.self) { scale in
+                                    Text(verbatim: Self.zoomLabel(scale)).tag(scale)
+                                }
+                            } label: {
+                                Text("Follow zoom level", bundle: .module)
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+                        }
+                    }
+                    Toggle(isOn: $settings.recordingSharpZoom) {
+                        Text("Keep text sharp when zoomed", bundle: .module)
                     }
                 }
             }
@@ -252,6 +301,117 @@ struct RecordingSettingsView: View {
 
             SettingsDivider()
 
+            SettingsRow(String(localized: "Instant Replay", bundle: .module), help: [
+                HelpTopic(String(localized: "Buffer length", bundle: .module), Text("This is how far back you can save. Choose a shorter clip in the replay panel without changing this limit.", bundle: .module)),
+                HelpTopic(String(localized: "Replay quality", bundle: .module), Text("Changing resolution, frame rate, codec, or audio sources restarts buffering. Clips already saved are kept.", bundle: .module)),
+                HelpTopic(String(localized: "Replay display", bundle: .module), Text("Choose specific displays in the replay panel. Each display saves a separate clip.", bundle: .module)),
+            ]) {
+                Toggle(isOn: $settings.replayEnabled) {
+                    Text("Keep Instant Replay on", bundle: .module)
+                }
+            }
+            SettingsRow(String(localized: "Buffer length", bundle: .module)) {
+                Picker(selection: $settings.replayDuration) {
+                    ForEach(ReplayDuration.allCases) { duration in
+                        Text(verbatim: duration.localizedTitle).tag(duration)
+                    }
+                } label: {
+                    Text("Buffer length", bundle: .module)
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            SettingsRow(String(localized: "Quick save length", bundle: .module), help: [
+                HelpTopic(String(localized: "Quick save shortcut", bundle: .module), Text("Used by the shortcut and the Quick Save Replay menu command. If less is buffered, only the available time is saved. Set the shortcut in the replay panel.", bundle: .module)),
+            ]) {
+                Picker(selection: Binding(get: { settings.effectiveReplayQuickSaveDuration }, set: { settings.replayQuickSaveDuration = $0 })) {
+                    ForEach(settings.replayDuration.quickSliceOptions) { duration in
+                        Text(verbatim: duration.localizedTitle).tag(duration)
+                    }
+                } label: {
+                    Text("Quick save length", bundle: .module)
+                }
+                .labelsHidden().fixedSize()
+            }
+            SettingsRow(String(localized: "Replay quality", bundle: .module)) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 8) {
+                        Picker(selection: $settings.replayResolution) {
+                            Text("Original", bundle: .module).tag(RecordingResolution.native)
+                            Text("4K (2160p)", bundle: .module).tag(RecordingResolution.p2160)
+                            Text("1440p", bundle: .module).tag(RecordingResolution.p1440)
+                            Text("1080p", bundle: .module).tag(RecordingResolution.p1080)
+                            Text("720p", bundle: .module).tag(RecordingResolution.p720)
+                        } label: {
+                            Text("Replay resolution", bundle: .module)
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+
+                        Picker(selection: $settings.replayFrameRate) {
+                            ForEach(SettingsStore.replayFrameRates, id: \.self) { rate in
+                                Text("\(rate) fps", bundle: .module).tag(rate)
+                            }
+                        } label: {
+                            Text("Replay frame rate", bundle: .module)
+                        }
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                    Toggle(isOn: $settings.replayPrefersHEVC) {
+                        Text("Use HEVC (smaller memory buffer)", bundle: .module)
+                    }
+                }
+            }
+            SettingsRow(String(localized: "Replay audio", bundle: .module)) {
+                Picker(selection: $settings.replaySound) {
+                    Text("System and Microphone", bundle: .module).tag(ReplaySound.all)
+                    Text("System Only", bundle: .module).tag(ReplaySound.system)
+                    Text("Microphone Only", bundle: .module).tag(ReplaySound.microphone)
+                    Text("No Sound", bundle: .module).tag(ReplaySound.none)
+                } label: {
+                    Text("Replay audio", bundle: .module)
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            SettingsRow(String(localized: "Replay display", bundle: .module)) {
+                Picker(selection: $settings.replayTargetMode) {
+                    ForEach(ReplayTargetMode.allCases) { mode in
+                        Text(verbatim: mode.localizedTitle).tag(mode)
+                    }
+                } label: {
+                    Text("Replay display", bundle: .module)
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            SettingsRow(String(localized: "Replay HUD", bundle: .module)) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Picker(selection: $settings.replayHUDPosition) {
+                        ForEach(ReplayHUDPosition.allCases) { position in
+                            Text(verbatim: position.localizedTitle).tag(position)
+                        }
+                    } label: {
+                        Text("Status indicator", bundle: .module)
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+
+                    Toggle(isOn: $settings.replayShowsSaveToast) {
+                        Text("Show toast notification after saving", bundle: .module)
+                    }
+                    Toggle(isOn: $settings.replayPlaysSaveSound) {
+                        Text("Play confirmation sound after saving", bundle: .module)
+                    }
+                    Toggle(isOn: $settings.replayPauseInLowPowerMode) {
+                        Text("Pause in Low Power Mode", bundle: .module)
+                    }
+                }
+            }
+
+            SettingsDivider()
+
             SettingsRow(String(localized: "After recording", bundle: .module), help: [
                 HelpTopic(String(localized: "After recording", bundle: .module), hasDestination
                     ? Text("Copy puts the recording on the clipboard. Quick Access shows it as a card in the corner of the screen, to copy, save, or drag into another app. Save puts it in the folder chosen in General. Upload sends it to your default destination.", bundle: .module)
@@ -279,6 +439,10 @@ struct RecordingSettingsView: View {
     private func refreshInputMonitoring() {
         permissions?.refresh([.inputMonitoring])
         permissionTick += 1
+    }
+
+    private static func zoomLabel(_ scale: Double) -> String {
+        scale.formatted(.number.precision(.fractionLength(0...1))) + "×"
     }
 
     private func allowInputMonitoring() {

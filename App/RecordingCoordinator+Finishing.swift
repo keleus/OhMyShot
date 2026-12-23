@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import CoreGraphics
 import Foundation
 import OMSCapture
@@ -251,22 +252,29 @@ extension RecordingCoordinator {
     ) async -> KeepOutcome {
         let probe = LatencyProbe("recording.keep")
         let output = draft.info?.output ?? .video
-        let destination = draft.movieURL.deletingPathExtension().appendingPathExtension(output == .gif ? "gif" : "mp4")
+        let destination = draft.movieURL.deletingPathExtension().appendingPathExtension(output == .gif ? "gif" : output == .audio ? "m4a" : "mp4")
         do {
+            let draft = await isolateVoiceIfWanted(in: draft)
             let file = try await makeFile(of: draft, as: output, at: destination)
             let targetBytes = plan?.choices.targetSizeBytes ?? 0
-            let sizeReport = targetBytes > 0
-                ? RecordingSizeReport(actualBytes: file.byteCount, targetBytes: targetBytes)
-                : nil
             let (resolvedTelemetry, recoveredDraftTelemetry) = await recordingTelemetry(for: draft, output: output, file: file, supplied: telemetry)
             if let resolvedTelemetry {
-                try await keepStudioRecording(
+                if output == .studio {
+                    try await keepStudioRecording(
+                        draft, file: file, plan: plan, displayID: displayID, resolvedTelemetry: resolvedTelemetry,
+                        recoveredDraftTelemetry: recoveredDraftTelemetry, interruption: interruption,
+                        sizeReport: RecordingSizeReport.measuring(file.url, targetBytes: targetBytes), isRecovery: isRecovery, probe: probe
+                    )
+                    return .studio
+                }
+                try await keepCursorCameraVideoRecording(
                     draft, file: file, plan: plan, displayID: displayID, resolvedTelemetry: resolvedTelemetry,
-                    recoveredDraftTelemetry: recoveredDraftTelemetry, interruption: interruption,
-                    sizeReport: sizeReport, isRecovery: isRecovery, probe: probe
+                    interruption: interruption, targetBytes: targetBytes, copiesToClipboard: copiesToClipboard,
+                    isRecovery: isRecovery, probe: probe
                 )
-                return .studio
+                return .plain
             }
+            let sizeReport = RecordingSizeReport.measuring(file.url, targetBytes: targetBytes)
             let entry = try await deliver(
                 file, startedAt: draft.info?.startedAt ?? .now, appName: draft.info?.appName ?? plan?.appName,
                 pixelsPerPoint: draft.info?.pixelsPerPoint, displayID: displayID, countsAsRecording: plan != nil,
@@ -293,7 +301,7 @@ extension RecordingCoordinator {
     private func recordingTelemetry(
         for draft: RecordingDrafts.Draft, output: RecordingOutput, file: KeptFile, supplied: StudioTelemetry?
     ) async -> (StudioTelemetry?, StudioDraftTelemetry?) {
-        guard supplied == nil, output == .studio,
+        guard supplied == nil, output != .gif,
               let data = try? Data(contentsOf: draft.telemetryURL),
               let savedDraft = try? JSONDecoder().decode(StudioDraftTelemetry.self, from: data)
         else { return (supplied, nil) }
@@ -320,9 +328,20 @@ extension RecordingCoordinator {
             releaseDelivery?()
         }
         let keptDraft = linkStudioDraft(draft, to: entry)
+        let clickScale = plan?.choices.clickZoomScale ?? settings.recordingClickZoomScale
+        let singleClick = plan?.choices.clickToZoom ?? settings.recordingClickToZoom
+        let followMouse = plan?.choices.followMouse ?? settings.recordingFollowMouse
+        let followScale = plan?.choices.followZoomScale ?? settings.recordingFollowZoomScale
+        let sharpZoom = settings.recordingSharpZoom
+        let autoOptions = AutoZoom.Options(targetScale: clickScale, zoomsOnSingleClick: singleClick)
         var project = StudioProject(
-            zooms: AutoZoom.zooms(for: resolvedTelemetry, duration: file.duration),
-            showsCursor: plan?.showsCursor ?? recoveredDraftTelemetry?.showsCursor ?? true
+            zooms: AutoZoom.zooms(for: resolvedTelemetry, duration: file.duration, options: autoOptions),
+            showsCursor: plan?.showsCursor ?? recoveredDraftTelemetry?.showsCursor ?? true,
+            clickZoomScale: clickScale,
+            zoomsOnSingleClick: singleClick,
+            followMouse: followMouse,
+            followZoomScale: followScale,
+            sharpTextZoom: sharpZoom
         )
         project.cursor.showsClicks = plan?.choices.showsClicks ?? recoveredDraftTelemetry?.showsClicks ?? true
         project.showsKeys = plan?.choices.showsKeystrokes ?? recoveredDraftTelemetry?.showsKeystrokes ?? true
@@ -343,6 +362,98 @@ extension RecordingCoordinator {
             notice.show(sizeReport.summary, near: NSEvent.mouseLocation)
         }
         await openKeptStudio(entry, project: project, saveResult: saveResult, isRecovery: isRecovery)
+    }
+
+    /// Saves a regular Video recording that had Click to Zoom or Follow Mouse enabled: stores a full-bleed
+    /// Studio project beside it, renders the zoomed/following MP4 immediately so clipboard & Quick Access work
+    /// as usual, and keeps the non-destructive project editable in the Studio timeline editor afterward.
+    private func keepCursorCameraVideoRecording(
+        _ draft: RecordingDrafts.Draft, file: KeptFile, plan: Plan?, displayID: CGDirectDisplayID,
+        resolvedTelemetry: StudioTelemetry, interruption: Interruption?, targetBytes: Int,
+        copiesToClipboard: Bool, isRecovery: Bool, probe: LatencyProbe
+    ) async throws {
+        var entry = try history.add(
+            movingFileAt: file.url,
+            name: fileName(startedAt: draft.info?.startedAt ?? .now, appName: draft.info?.appName ?? plan?.appName),
+            kind: .recording, pixelWidth: file.pixelWidth, pixelHeight: file.pixelHeight,
+            appName: draft.info?.appName ?? plan?.appName,
+            duration: file.duration, pixelsPerPoint: draft.info?.pixelsPerPoint
+        )
+        let releaseDelivery = acquireDeliveryLease?(entry.id)
+        defer { releaseDelivery?() }
+        let keptDraft = linkStudioDraft(draft, to: entry)
+        let clickZoom = plan?.choices.clickToZoom ?? settings.recordingClickToZoom
+        let clickScale = plan?.choices.clickZoomScale ?? settings.recordingClickZoomScale
+        let followMouse = plan?.choices.followMouse ?? settings.recordingFollowMouse
+        let followScale = plan?.choices.followZoomScale ?? settings.recordingFollowZoomScale
+        let sharpZoom = settings.recordingSharpZoom
+        let autoOptions = AutoZoom.Options(targetScale: clickScale, zoomsOnSingleClick: true)
+        var project = StudioProject(
+            background: .color(red: 0, green: 0, blue: 0),
+            padding: 0,
+            cornerRadius: 0,
+            shadow: 0,
+            zooms: clickZoom ? AutoZoom.zooms(for: resolvedTelemetry, duration: file.duration, options: autoOptions) : [],
+            showsKeys: false,
+            automaticZooms: clickZoom,
+            showsCursor: plan?.showsCursor ?? true,
+            clickZoomScale: clickScale,
+            zoomsOnSingleClick: clickZoom,
+            followMouse: followMouse,
+            followZoomScale: followScale,
+            sharpTextZoom: sharpZoom
+        )
+        project.cursor.showsClicks = plan?.choices.showsClicks ?? false
+        await keepStudioSounds(from: keptDraft.movieURL, for: entry)
+        if keptDraft.info?.keptHistoryID != nil { try? FileManager.default.removeItem(at: keptDraft.movieURL) }
+        let saveResult = saveStudioProject(resolvedTelemetry, project: project, camera: nil, for: entry)
+        if saveResult.isComplete { drafts.remove(keptDraft) }
+
+        if saveResult.savedTelemetry {
+            let sourceURL = history.fileURL(for: entry)
+            let renderOutput = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).mp4")
+            defer { try? FileManager.default.removeItem(at: renderOutput) }
+            do {
+                showStudioExport(0)
+                defer { showStudioExport(nil) }
+                let openedProject = project.opened(for: resolvedTelemetry, duration: file.duration)
+                let renderer = StudioRenderer(
+                    telemetry: resolvedTelemetry, project: openedProject, duration: file.duration,
+                    recordingSize: CGSize(width: file.pixelWidth, height: file.pixelHeight), background: nil
+                )
+                let composition = try await StudioComposition.make(
+                    source: AVURLAsset(url: sourceURL), renderer: renderer,
+                    cuts: openedProject.cuts, speeds: openedProject.speeds,
+                    sounds: [], clips: openedProject.clips, freezeFrames: openedProject.freezeFrames,
+                    mediaFolder: history.studioURL(for: entry)
+                )
+                let movie = try await StudioExporter.export(composition, to: renderOutput) { [weak self] fraction in
+                    Task { @MainActor in self?.showStudioExport(fraction) }
+                }
+                entry = try history.replaceStudioMovie(
+                    of: entry, withFileAt: movie.url,
+                    pixelWidth: movie.pixelWidth, pixelHeight: movie.pixelHeight, duration: movie.duration,
+                    project: try JSONEncoder().encode(openedProject)
+                )
+            } catch {
+                Log.recording.error("Cursor-camera video render failed; keeping raw recording with Studio project: \(Log.kind(of: error), privacy: .public), \(error.localizedDescription, privacy: .private)")
+            }
+        }
+
+        // Only now do we know which file survived: the rendered MP4 or the original after a failed render.
+        let sizeReport = RecordingSizeReport.measuring(history.fileURL(for: entry), targetBytes: targetBytes)
+        if plan != nil { onRecordingCompleted?() }
+        onKept?(entry)
+        await present(entry, displayID: displayID, copiesToClipboard: copiesToClipboard, sizeReport: sizeReport)
+        probe.end()
+        if let interruption {
+            presentInterruptionKept(interruption, keptDuration: file.duration, sizeReport: sizeReport)
+        } else if let sizeReport, !isRecovery {
+            notice.show(sizeReport.summary, near: NSEvent.mouseLocation)
+            VoiceOver.announce(sizeReport.summary)
+        } else if !isRecovery {
+            VoiceOver.announce(String(localized: "Recording stopped."))
+        }
     }
 
     private func linkStudioDraft(_ draft: RecordingDrafts.Draft, to entry: HistoryItem) -> RecordingDrafts.Draft {
@@ -629,6 +740,9 @@ extension RecordingCoordinator {
         case .video, .studio:
             let movie = try await RecordingFinisher.finish(draft.movieURL, to: destination)
             return KeptFile(url: movie.url, pixelWidth: movie.pixelWidth, pixelHeight: movie.pixelHeight, duration: movie.duration, byteCount: movie.byteCount)
+        case .audio:
+            let sound = try await RecordingFinisher.finishSound(draft.movieURL, to: destination)
+            return KeptFile(url: sound.url, pixelWidth: 0, pixelHeight: 0, duration: sound.duration, byteCount: sound.byteCount)
         case .gif:
             VoiceOver.announce(String(localized: "Making the GIF."))
             // As large as things were on screen: half the pixels of a Retina recording.
@@ -640,6 +754,29 @@ extension RecordingCoordinator {
             probe.end()
             Log.recording.notice("Made a GIF of \(gif.frameCount, privacy: .public) frames at \(options.framesPerSecond, privacy: .public) fps")
             return KeptFile(url: gif.url, pixelWidth: gif.pixelWidth, pixelHeight: gif.pixelHeight, duration: gif.duration, byteCount: gif.byteCount)
+        }
+    }
+
+    /// Isolates the voice in the draft's microphone when it began with Voice Isolation on, and notes that it has. A movie
+    /// isolated before a crash, before that was noted, carries a mark that keeps it from being isolated again. When it
+    /// can't be, the draft is kept as it was recorded, its microphone untouched.
+    private func isolateVoiceIfWanted(in draft: RecordingDrafts.Draft) async -> RecordingDrafts.Draft {
+        guard var info = draft.info, info.isolatesVoice == true else { return draft }
+        let probe = LatencyProbe("recording.voice")
+        do {
+            let outcome = try await VoiceIsolation.isolate(movieAt: draft.movieURL, using: draft.voiceURL)
+            probe.end()
+            Log.recording.notice("Voice isolation: \(String(describing: outcome), privacy: .public)")
+        } catch {
+            try? FileManager.default.removeItem(at: draft.voiceURL)
+            Log.recording.error("Voice isolation failed; keeping the microphone as recorded: \(Log.kind(of: error), privacy: .public), \(String(describing: error), privacy: .public)")
+        }
+        info.isolatesVoice = nil
+        do {
+            return try drafts.record(info, for: draft)
+        } catch {
+            Log.recording.error("Noting the voice isolated on draft \(draft.id.uuidString, privacy: .public) failed: \(Log.kind(of: error), privacy: .public)")
+            return draft
         }
     }
 

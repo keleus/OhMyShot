@@ -58,6 +58,12 @@ extension OverlayController {
         framesScreenshotWindows && options.allInOne?.capturesClickedWindow == true
     }
 
+    /// Whether what a click on a window or a drag chooses with nothing chosen yet is marked up in place at once rather
+    /// than framed: Settings' Go straight to Mark Up. A window captured in one click is captured still.
+    var marksUpChosenAreas: Bool {
+        framesScreenshotWindows && options.allInOne?.marksUpChosenArea == true
+    }
+
     private func visibleArea(of rect: CGRect, on display: DisplayInfo) -> CGRect? {
         let area = rect.intersection(display.frame)
         guard !area.isNull, area.width >= 1, area.height >= 1 else { return nil }
@@ -74,15 +80,15 @@ extension OverlayController {
                 setUpRecording(on: targetDisplay, target: .window(target))
             case .markUp:
                 guard let area = visibleArea(of: target.frame, on: targetDisplay) else { return }
-                startAllInOneAnnotation(on: targetDisplay, area: area)
+                startAllInOneAnnotation(on: targetDisplay, area: area, windows: [target])
             case .markUpTool(let toolID):
                 guard let area = visibleArea(of: target.frame, on: targetDisplay) else { return }
-                startAllInOneAnnotation(on: targetDisplay, area: area, initialTool: toolID)
+                startAllInOneAnnotation(on: targetDisplay, area: area, windows: [target], initialTool: toolID)
             case .color:
                 turnToColor()
             case .selfTimer(let seconds):
                 finishVisibleWindows(.selfTimer(currentSelfTimerDelay ?? seconds), in: target.frame, on: targetDisplay, targets: [target], windowID: target.id)
-            case .scroll, .text, .translate, .screenshot, .copyAndClose:
+            case .scroll, .text, .translate, .screenshot, .copyAndClose, .copyWithoutHistory:
                 finishVisibleWindows(mode, in: target.frame, on: targetDisplay, targets: [target], windowID: target.id)
             }
             return
@@ -95,7 +101,7 @@ extension OverlayController {
             startScrollingSetup(on: targetDisplay, area: target.frame, windowID: target.id)
         case .annotate:
             // A window is annotated where it is on the frozen screen.
-            annotateVisibleWindow(target.frame, on: targetDisplay)
+            annotateVisibleWindow(target.frame, on: targetDisplay, windows: [target])
         case .screenshot, .text, .color, .measure:
             end(.window(target, modifiers: modifiers))
         }
@@ -119,34 +125,38 @@ extension OverlayController {
             case .record: recordWindows(in: unionFrame, from: view.display, fallback: targetDisplay)
             case .markUp:
                 guard let area = visibleArea(of: unionFrame, on: targetDisplay) else { return }
-                startAllInOneAnnotation(on: targetDisplay, area: area)
+                startAllInOneAnnotation(on: targetDisplay, area: area, windows: targets)
             case .markUpTool(let toolID):
                 guard let area = visibleArea(of: unionFrame, on: targetDisplay) else { return }
-                startAllInOneAnnotation(on: targetDisplay, area: area, initialTool: toolID)
+                startAllInOneAnnotation(on: targetDisplay, area: area, windows: targets, initialTool: toolID)
             case .color:
                 turnToColor()
             case .selfTimer(let seconds):
                 finishVisibleWindows(.selfTimer(currentSelfTimerDelay ?? seconds), in: unionFrame, on: targetDisplay, targets: targets)
-            case .scroll, .text, .translate, .screenshot, .copyAndClose:
+            case .scroll, .text, .translate, .screenshot, .copyAndClose, .copyWithoutHistory:
                 finishVisibleWindows(mode, in: unionFrame, on: targetDisplay, targets: targets)
             }
             return
         }
         if purpose == .annotate {
             let targetDisplay = Self.displayForSetup(targets: targets, in: currentLayout) ?? view.display
-            annotateVisibleWindow(unionFrame, on: targetDisplay)
+            annotateVisibleWindow(unionFrame, on: targetDisplay, windows: targets)
             return
         }
         end(.windows(targets, modifiers: modifiers))
     }
 
     /// Frames the windows chosen together, their part on the display most of them are on, to choose what to do with
-    /// them; with Settings' one-click window capture they are captured at once instead.
+    /// them; with Settings' one-click window capture they are captured at once instead, and with Go straight to Mark Up
+    /// that part is marked up in place.
     private func frameWindows(_ targets: [WindowTarget], in unionFrame: CGRect, modifiers: NSEvent.ModifierFlags) {
         guard let display = Self.displayForSetup(targets: targets, in: currentLayout) else { return }
         let area = unionFrame.intersection(display.frame)
         if capturesClickedWindows {
             captureClickedWindows(targets, area: area, on: display, modifiers: modifiers)
+        } else if marksUpChosenAreas {
+            guard let visible = visibleArea(of: unionFrame, on: display) else { return }
+            startAllInOneAnnotation(on: display, area: visible, windows: targets)
         } else {
             startAllInOneSetup(on: display, area: area, targets: targets)
         }
@@ -158,9 +168,9 @@ extension OverlayController {
         endAllInOne(mode, area, on: display, windowID: windowID, targets: mode == .text ? targets : nil)
     }
 
-    private func annotateVisibleWindow(_ rect: CGRect, on display: DisplayInfo) {
+    private func annotateVisibleWindow(_ rect: CGRect, on display: DisplayInfo, windows: [WindowTarget]) {
         guard let area = visibleArea(of: rect, on: display) else { return }
-        startAnnotating(on: display.id, area: area)
+        startAnnotating(on: display.id, area: area, windows: windows)
     }
 
     private func recordWindows(in unionFrame: CGRect, from display: DisplayInfo, fallback: DisplayInfo) {

@@ -46,6 +46,9 @@ final class RecordingSetupView: AreaSetupView<RecordingBar> {
         bar.onCameraStyle = { [weak self] style in self?.setCameraStyle(style) }
         bar.onResolution = { [weak self] resolution in self?.chooseResolution(resolution) }
         bar.onTargetSize = { [weak self] mb, stops in self?.chooseTargetSize(mb: mb, stopsAtLimit: stops) }
+        bar.onCursorCamera = { [weak self] clickZoom, clickScale, follow, followScale in
+            self?.chooseCursorCamera(clickToZoom: clickZoom, clickZoomScale: clickScale, followMouse: follow, followZoomScale: followScale)
+        }
         bar.onRecord = { [weak self] in self?.record() }
         bar.onCancel = { [weak self] in self?.onCancel?() }
         sizeCapsule.isHidden = true
@@ -92,6 +95,12 @@ final class RecordingSetupView: AreaSetupView<RecordingBar> {
 
     override func adjustmentEnded() {
         onChange?(target, choices)
+    }
+
+    /// Return records; Tab types the size and the arrows move it while what is chosen is an area.
+    override var frameShortcutRows: [ShortcutPanel.Row] {
+        [ShortcutPanel.Row(key: KeyCap.returnKey, label: String(localized: "Start recording", bundle: .module))]
+            + fitShortcut + (adjustableArea != nil ? sizeShortcut : []) + moveShortcut + closingShortcuts
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -272,6 +281,15 @@ final class RecordingSetupView: AreaSetupView<RecordingBar> {
         guard clamped != choices.targetSizeMB || stopsAtLimit != choices.stopsAtTargetSize else { return }
         choices.targetSizeMB = clamped
         choices.stopsAtTargetSize = stopsAtLimit
+        update()
+        onChange?(target, choices)
+    }
+
+    private func chooseCursorCamera(clickToZoom: Bool, clickZoomScale: Double, followMouse: Bool, followZoomScale: Double) {
+        choices.clickToZoom = clickToZoom
+        choices.clickZoomScale = SettingsStore.clampedRecordingZoom(clickZoomScale)
+        choices.followMouse = followMouse
+        choices.followZoomScale = SettingsStore.clampedRecordingZoom(followZoomScale)
         update()
         onChange?(target, choices)
     }

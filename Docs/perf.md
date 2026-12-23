@@ -1,10 +1,360 @@
 # Performance log
 
-Every milestone ends with a power gate. Numbers here are measured, never estimated. Reproduce them with
+The log distinguishes measured CPU time and footprint from macOS process energy estimates. Use
 `Scripts/power-sample.sh` (CPU, idle wakeups, footprint) and `Scripts/latency.sh` (latency probes).
 
 Targets: idle CPU 0.0% (60 s average), fewer than 1 idle wakeup per second, footprint under 30 MB after
 launch and under 60 MB after use.
+
+## OhMyShot 0.12.0 build 18 on Apple silicon
+
+The following checks use an M3 Max running macOS 27.3 and Xcode 27.2 (27B5019j).
+The comparison build was the local 0.11.1 build 17 after the engine split and the first round of recording
+work. Both builds use the same 1920 × 1080 scrolling window, H.264 High at quality 0.6, a 60 fps request,
+4:2:0 SDR input, hardware encoding, no frame reordering and a two-second keyframe limit.
+
+### Recording cost
+
+A standalone driver linked the Release recording objects on each side of the comparison.
+It captured only a generated 960 × 540 point window scrolling at 80 points per second with no audio,
+cursor or click effects. The independent tests alternated A, B, B, A and then B, A, A, B. Tracking
+alternated B, A, A, B. A was the earlier build. Each run sampled at least 60 seconds.
+The writer accepted 40,313 frames across 12 runs with zero reported drops. CPU uses 100% per logical core.
+
+| Window | Version | Runs | App | Encoder | replayd | Raw combined | App mJ/frame | M instructions/frame | Delivered fps |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Independent | Before | 4 | 2.85% | 2.05% | 4.66% | 9.56% | 0.828 | 1.385 | 55.61 |
+| Independent | 0.12.0 | 4 | 2.66% | 2.02% | 4.125% | 8.80% | 0.769 | 1.318 | 55.27 |
+| Tracked | Before | 2 | 3.76% | 2.085% | 3.905% | 9.75% | 0.965 | 1.458 | 56.10 |
+| Tracked | 0.12.0 | 2 | 3.26% | 2.09% | 3.83% | 9.18% | 0.813 | 1.232 | 56.77 |
+
+Means include every run. During the 20-second animation-only controls, replayd used
+1.75% to 7.70% CPU with no stream running. Those background readings remain in the raw totals.
+Tracking averaged 17.87 process interrupt wakeups per second before and
+4.07 after. Interrupt wakeups during recording and idle wakeups at rest are separate counters.
+
+Independent capture had 48 of 48 earlier and 47 of 48 later five-second intervals in common frame-rate and core-placement bands. Comparing those
+bands gave 2.85% and 2.68% app CPU and 0.828 and 0.768 mJ per frame.
+
+Tracked capture had 23 of 24 earlier and 24 of 24 later five-second intervals in common frame-rate and core-placement bands. Comparing those
+bands gave 3.79% and 3.26% app CPU and 0.962 and 0.813 mJ per frame.
+Bands span 5 fps and 10 percentage points of performance-core time. Each shared band is weighted by
+its smaller sample count. This descriptive comparison cannot remove all scheduler or desktop effects.
+
+The raw independent-window mean fell from 9.56% to 8.80%, and the tracked mean from 9.75% to 9.18%.
+Both results are below the 15% project budget. The independent-window result is still 2.06 percentage
+points above the historical 6.74%. App and encoder time together averaged 4.68%, compared with 4.77%
+in the old sample. The replayd service averaged 4.125% in the latest independent runs, compared with 1.97% then.
+The small number of runs and variation in system activity limit the conclusions we can draw.
+
+The earlier measurement included 2.91% in the app and 1.86% in the encoder.
+Service time includes other clients. The earlier sample has no adjacent idle interval or per-core counters.
+Across the three measured processes, estimated energy per frame averaged 2.698 and 2.358 mJ for the
+independent window, and 2.401 and 2.219 mJ with tracking. App energy per frame fell by 7.1% and 15.8%,
+respectively. These counters include other work in the shared services. Process energy comes from changes in macOS
+`ri_energy_nj` over the same interval as the frames. It does not measure whole-device battery drain.
+The number of complete images delivered by ScreenCaptureKit varies with display cadence. A frozen desktop
+can produce just one frame and a final hold. The drop count measures frames rejected by the writer.
+
+The high-rate screen path sends the original 420v buffers to VideoToolbox. AVAssetWriter still writes
+the video, separate audio tracks and recoverable movie fragments. A bounded queue accounts for packets
+that arrive while the file writer is busy. The last held frame can finish even with all live slots in use.
+The direct path is limited to 60 fps SDR screen captures up to 1920 × 1080 or the portrait equivalent.
+Recording clicks in BGRA, camera input, other frame rates, larger dimensions and unsupported encoder
+configurations keep the original AVAssetWriter path.
+
+Display-bound recording checks the selected ID, PID, visibility and geometry before each frame.
+A matching frame can defer a redundant 50 ms tracking poll, up to 250 ms between session checks.
+Motion confirmation keeps its 20 ms interval. Stale, missing and hidden windows cannot defer checks.
+Recording keeps the original 60 Hz cursor sampling for Studio. The timer uses existing pointer events
+when they supply the location. It compares cursor size and hotspot directly.
+
+To include a background service measurement before and after the scrolling test, set
+`OMS_RECORDING_SERVICE_BASELINE=1` with either opt-in command below. The test reports unadjusted service
+usage and marks a service unavailable if its process IDs change. Per-frame counters use only the frames
+written during sampling. A repeated end frame is accounted for separately.
+
+### Video and recovery checks
+
+Six paired fixtures used 1080p60 H.264 High and HEVC Main at 0.45, 0.6 and 0.8 quality with moving
+fine detail, color ramps, two pauses and a 48 kHz stereo track. All 942 decoded frames, the audio,
+timings and coded image data matched the previous build. The first supplemental information unit differed
+in each pair. The compressed movies are therefore not byte-identical.
+
+The writer accepted every frame at 60 fps, in bursts of four and at 150 fps in a faster-than-real-time
+input test. The tests also covered a ten-second still frame, an audio source that fell silent before
+the video ended, cancellation and an unpaced burst. The unpaced input overran the original writer.
+The new path wrote all 120 frames in each of two such runs. These are synthetic workloads.
+A snapshot of each eight-second movie taken 7.53 seconds into recording decoded to six seconds of video
+(360 frames) and 6.016 seconds of audio. Completed movies contained 480 frames and eight seconds of audio.
+
+### Application build and recognition
+
+The clean ad hoc Release app occupied **29,255,918 bytes**. The local Apple Development build occupied
+**29,437,358 bytes**. Both counts exclude symlinks and optional model packs. The clean ZIP occupied
+15,458,090 bytes. Extraction preserved the app's signature, 189 files and 18 symlinks.
+Both builds passed the framework, entitlement, update URL and symbol checks. The Xcode app's clean and
+incremental Build reports and both Release build logs contained zero compiler warnings or errors.
+All 10 Metal kernels produced the original AIR bytes and the uncompressed Metal library was identical.
+The shipped metadata still contains all 27 actions and 10 automatic shortcuts.
+
+The main app settled at 27 MB in all three cold preparation tests after both workers exited.
+The 34-image corpus produced the same text and scores in all 204 readings, with a mean content CER of
+0.663%. The updated reader's per-run median was 297–303 ms and p95 was 494–541 ms.
+The 120 formulas, 989 generated token IDs for 19 local model jobs and four image feature buffers
+(3,663,872 bytes) matched exactly. These results apply to the tested fixtures and model versions.
+
+## Staged changes on Apple silicon (2026-12-20)
+
+Local changes based on `95ca8a9d`, 0.11.1 build 17. M3 Max, macOS 27.3 (26C60), Xcode 27.2
+(27B5019j), arm64. Only the built-in display was connected, 2056 × 1329 points at 2×.
+The earlier entries below describe different builds. The samples here cover the fixtures named in each row.
+
+### OCR warmup and memory
+
+Build with `Scripts/release.sh --build-only`, then run `python3 -B Scripts/measure-vision-warmup.py --runs 3`.
+Each sample uses a disposable, locally signed app with its own bundle ID and home. It omits the share extension
+and leaves global shortcuts, usage reporting, updates and Replay off. The script waits for the build-specific
+cache receipt, checks the parent is still running and its children have exited, then reads the footprint at
+82 seconds from launch or 10 seconds after completion, whichever is later. A missing cache or interrupted
+warmup fails the measurement.
+
+| Cold run | Before, main process | Isolated warmup, main process | Time to cache from launch |
+| --- | ---: | ---: | ---: |
+| 1 | 57 MB | 27 MB | 49.75 s |
+| 2 | 68 MB | 27 MB | 55.60 s |
+| 3 | 67 MB | 28 MB | 49.08 s |
+
+The median fell from 67 to 27 MB. Repeating the test after the engine split gave 27 MB in all three
+runs. The cache was ready at 49.82, 52.04 and 52.42 seconds respectively. The earlier
+83 MB reading used another cold launch. The before column is a fresh measurement of that build with the
+same isolated profile setup and `Scripts/power-sample.sh 60 --pid "$pid" --json`, starting at 15 seconds.
+The 60 measured intervals took 67–68 seconds. On the final build, the repeatable script also verified both
+workers had exited. Background tests ran during sampling, so compilation times include contention.
+
+The recording follow-up's three concurrent-suite measurements were 78, 27 and 27 MB. The first
+measurement had AppKit menu navigation activity up to two seconds before sampling. The workers had
+already exited. That timing cannot establish what caused the extra memory. After the other tests
+finished, four new cold launches in old, new, new, old order all measured 27 MB at 82 seconds.
+Each used a distinct home and app ID, observed both workers exit and recorded no menu navigation.
+
+Core ML stores this compilation under the app's identity. Each background pass launches the same binary
+in a headless mode, before AppKit starts, to recognize synthetic text. Only language settings are passed.
+The app retains its existing slot for the duration of that pass. A busy slot defers work, and a foreground
+reading can acquire it before the next pass. A successful warmup records the same cache receipt. There
+is no permanent helper. Interactive OCR continues to use the existing in-process Vision path.
+
+This changes what stays resident after preparation. The worker still consumes memory and CPU during
+compilation, and a real OCR session can leave its own allocations in the app. The 60 MB check here covers
+the post-warmup state only. The first run still includes a ten-second scheduling delay and model compilation.
+A fresh process reading each prepared language set took 0.25–0.28 s for Chinese plus English and
+0.16–0.18 s for English alone in three verification runs.
+
+On three relaunches with the cache ready, the app used 26, 26 and 27 MB. With 60 intervals per run,
+mean CPU was 0.000%, 0.000% and 0.025%. There were zero idle wakeups. The receipt's modification
+time stayed unchanged across all three restarts. Interrupting a cold worker in another isolated profile
+left no receipt. The retry succeeded, moving aside the profile's cache triggered another warmup,
+and terminating the parent stopped that worker.
+
+A separate harness linked the Release modules and used isolated defaults. It laid out the General pane
+behind the wallpaper and closed it after one second, three times in the same process. Each time the window
+controller's weak reference cleared and the resource tracker returned to idle. The footprint at 5 / 30 / 90
+seconds was 41 / 41 / 43 MB, 41 / 41 / 43 MB and 40 / 40 / 40 MB. Initial layout took 370 / 224 / 247 ms.
+The bare process began at 7953 KB. This measures the window lifecycle in isolation. It does not include
+the application menu, a full history or OCR. `SettingsWindowReleaseTests` also opens Shortcuts and checks
+the lifetime of its recorders and SwiftUI environment.
+
+### Keyboard and selection latency
+
+`Scripts/latency.sh hotkey.area.frozen 10m io.github.fzlzjerry.ohmyshot --pid "$pid" --minimum 50 --json`
+reads visible, frozen and ready times from one invocation. The other modes are `allInOne` and `window`.
+Live selection uses `.live` and has no frozen timestamp. Cancellations and failures are separate outcomes.
+A controlled log fixture read back 11 / 87 / 125 ms and one cancellation and one failure. A separate 125 ms
+sleep was measured at 130.05 ms. These verify the logging path only. For a comparison, repeat 50 successful
+physical shortcut invocations per mode, freeze setting and telemetry setting with the same layout and
+permissions. Count missed first clicks separately. No current hardware shortcut p95 is available.
+
+### OCR and searchable PDFs
+
+The benchmark in `Tools/ocr-bench` renders 34 fixtures including mixed Chinese and English text,
+code, tables and a long page. The same driver was linked to the OCR frameworks from the 42.88 MB
+baseline (A) and the extracted 29.40 MB app (B). The order was A, B, B, A, A, B.
+The first request is separate from the tool's reported percentiles.
+
+| L1 series | First calls (ms) | p50 (ms) | p95 (ms) | Slowest image (ms) |
+| --- | --- | --- | --- | --- |
+| A | 393 / 312 / 309 | 260 / 246 / 266 | 502 / 428 / 497 | 3752 / 3742 / 3691 |
+| B | 318 / 315 / 328 | 248 / 248 / 259 | 430 / 420 / 440 | 3695 / 3690 / 3664 |
+
+All 204 readings matched the saved text and per-image scores. Mean content character error stayed at
+0.663%. The median p95 was 497 ms for A and 430 ms for B. Other tests were running concurrently,
+so these timings alone cannot establish a speedup. The mixed-size sample still has a long tail. The
+300 ms goal is for a typical 1000 × 600 region.
+
+A separate comparison of the two Release text readers used the same synthetic pictures and local
+model packs. The responses matched for Vision, paired recognition, individual lines with their boxes
+and confidence, detected formulas, merged text, a VLM formula and an unreadable file. The formula
+corpus returned the same LaTeX on all 120 inputs, with exact agreement on 212,336,640 preprocessed
+float values. With the local PaddleOCR-VL 1.8 pack, all 989 raw token IDs for 19 OCR, formula, table
+and chart jobs matched. Four image feature buffers (1,855,488 bytes) matched byte for byte. A trial
+that replaced the patch convolution with a matrix multiplication changed all four buffers despite
+matching the final tokens. The reader retains the original convolution. These checks establish
+equivalence on this corpus. Other images, hardware and model versions may give different results.
+
+After the recording and Metal changes, the 29,403,595-byte baseline and the extracted 29,403,899-byte
+app were compared again. All 204 L1 readings matched, as did all 120 formula results, 19 local model
+jobs, 989 token IDs and four feature buffers. The Metal comparison uses the original and current builds
+of MLX 0.32.3 with the same toolchain and deployment target.
+
+In a separate Debug check, 12 synthetic 1200 × 760 pages exported at 1× with a border took 2.98 s with
+Vision ready. Maximum resident set was 131.6 MiB for the whole test process. One warm page took 0.30 s
+and 86.7 MiB. English and Chinese were each searchable on 12 pages. Neither the masked token nor a
+decoy history-index token appeared in extracted text. These figures cover generated fixtures only.
+
+### Recording
+
+#### Follow-up on 1080p60 CPU use
+
+The independent-window benchmark skips display-bound window checks. The follow-up measured
+both paths using the same generated 960 × 540 point scrolling window and H.264 at 1920 × 1080. Both
+builds requested 60 fps and used the same hardware encoder settings. A standalone driver linked the
+Release objects from before and after this change. No other screen content, sound or mouse events
+were captured. All CPU percentages use one logical core as 100%. Encoder and replayd are system-wide
+readings, so other programs can contribute.
+
+| Window mode | Build | Runs | App CPU | Encoder | replayd | Combined | Instructions per frame | Written fps |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Independent | Before | 4 | 5.12% | 2.84% | 1.97% | 9.92% | 1.516 M | 57.54 |
+| Independent | After | 4 | 4.98% | 2.83% | 1.96% | 9.76% | 1.465 M | 56.35 |
+| Tracked | Before | 2 | 8.15% | 3.09% | 1.41% | 12.65% | 3.376 M | 57.29 |
+| Tracked | After | 2 | 6.45% | 3.14% | 1.41% | 11.00% | 1.518 M | 57.23 |
+
+Each run lasted at least 60 seconds. Tracked runs alternated A, B, B, A, with A the original build.
+Independent runs used B, A, A, B followed by A, B, B, A. All 12 runs together wrote 41,110 frames.
+The writer reported zero drops. ScreenCaptureKit sends new pictures only when content changes.
+The measured picture rates vary with display cadence and idle callbacks. The means above use all
+runs. Matching five-second intervals in the same 5 fps and 10 percentage point performance-core
+bands gave 5.38% and 5.16% app CPU on the independent path (44 and 42 of 48 intervals respectively).
+Small differences here are within the variation between runs.
+
+Two separate sources of work were visible.
+
+- Recording converted all the sample attachments to Swift dictionaries to read a single status. Of 416
+  stack samples on the recording queue, 35 passed through the array conversion. Direct lookup on the
+  same ten frames, 2,000 reads per frame, took 0.30 µs per read at the median, down from 3.52 µs.
+  The old and new checks agreed on all 1,411 live callbacks, including 204 idle callbacks.
+- Tracking a window checked all visible windows on every admitted frame and during tracking polls.
+  The new path asks WindowServer about the selected ID. The PID, current frame and visibility checks
+  still run for every frame, with a list fallback for a missing description. With 21 on-screen windows,
+  looking up the test window went from 419 to 148 µs in a 160-query check. The tracked path used
+  55.0% fewer process instructions per written frame and 20.9% less app CPU in the alternating runs.
+
+Core scheduling can also change CPU time without a comparable change in work. In a 100-second
+control recording, two unrelated computation workers were enabled during seconds 20–40 and 60–80.
+Excluding the first five seconds of each phase, the original app averaged 6.03% CPU with the workers
+off and 2.22% with them running. Performance cores accounted for 15.6% and 99.6% of the process's
+CPU time. The estimated process energy rose from 0.28 to 0.69 mJ per frame. The old 6.74% and 11.86%
+measurements did not capture these counters, so their precise difference cannot be attributed
+retrospectively. No background load, priority change or frame-rate reduction ships in the application.
+
+For repeat measurements run the two opt-in tests separately on a Mac with Screen Recording permission.
+They also report process instructions, cycles and estimated energy per frame where supported.
+
+```sh
+OMS_RECORDING_SERVICE_BASELINE=1 OMS_RECORDING_CAPTURE_BENCHMARK=1 swift test --package-path Packages/OhMyShotKit --no-parallel --filter stillAndScrollingWindowAt1080p
+OMS_RECORDING_SERVICE_BASELINE=1 OMS_RECORDING_TRACKED_BENCHMARK=1 swift test --package-path Packages/OhMyShotKit --no-parallel --filter trackedScrollingWindowAt1080p60
+```
+
+#### Earlier measurements after splitting the engines
+
+For the previous build a standalone driver linked the Release recording objects and extracted private frameworks.
+It captured only a test window owned by its process, using H.264,
+1920 × 1080 output, no audio, cursor or click effects. A 960 × 540 point window displayed a static or
+scrolling pattern at 80 points/s. One run per condition, at least 60 seconds each. The last two CPU columns
+use system service time and can include another process's work. Static content is held for its duration.
+
+| Input | Frames written | Duration (s) | App CPU | Encoder CPU | replayd CPU | Dropped | Stop (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Still, 30 fps | 20 | 63.74 | 0.46% | 0.03% | 0.61% | 0 | 26.9 |
+| Still, 60 fps | 1 | 63.68 | 0.91% | 0.02% | 0.90% | 0 | 20.0 |
+| Scroll, 30 fps | 1887 | 64.22 | 2.87% | 1.56% | 1.13% | 0 | 9.9 |
+| Scroll, 60 fps | 3690 | 63.95 | 6.40% | 3.47% | 1.99% | 0 | 21.0 |
+
+The scrolling 60 fps run used 11.86% combined against a 15% goal. The opt-in
+`OMS_RECORDING_CAPTURE_BENCHMARK=1` test `stillAndScrollingWindowAt1080p` checks dimensions,
+frame production and duration. Real microphone and system audio synchronization, multi-display
+reconnection and cursor effects need separate runs.
+
+A second comparison ran the synthetic 1080p60 scrolling window in A, B, B, A order.
+A was rebuilt from the recording sources before the split, using the previous Release flags and
+frameworks. B used the objects and extracted frameworks immediately after that split. Combined CPU
+was 11.25% and 12.04% for A, 12.56% and 11.50% for B. All four runs had zero reported drops.
+The earlier 6.74% result came from another session. Concurrent system service activity and CPU
+frequency can affect these figures. Two runs per build are insufficient to establish a trend.
+
+### Installed size
+
+The arm64 Release app is **29,403,899 bytes (29.40 MB)** before distribution signing. The engine
+split produced a 29,403,595-byte app, and the recording changes added 304 bytes. The current app is
+13,476,239 bytes (31.43%) smaller than the 42.88 MB shared runtime build and 596,101 bytes below the
+30,000,000-byte target.
+
+Run `Scripts/release.sh --build-only`. It sums ordinary files in the signed app, skipping symbolic links.
+An independent build and the normal working copy gave the same total. The local ZIP was 15,482,922
+bytes. Extraction restored all 189 files and 18 links. The optional model packs are separate downloads.
+
+| Component (bytes) | Initial | First pass | Shared runtime | Current |
+| --- | ---: | ---: | ---: | ---: |
+| Main executable | 22,385,248 | 21,686,880 | 13,681,040 | 13,437,264 |
+| Text reader | 17,289,248 | 14,213,024 | 7,455,376 | 4,091,712 |
+| MCP helper | 6,542,592 | 6,559,424 | 101,584 | 101,392 |
+| Share extension and resources | 6,325,005 | 2,885,205 | 2,745,877 | 1,800,738 |
+| Frameworks | 2,739,255 | 2,739,255 | 11,973,711 | 5,442,425 |
+| Resources | 8,413,689 | 6,865,874 | 6,865,874 | 4,474,414 |
+| Metadata and signature files | 54,292 | 54,292 | 56,676 | 55,954 |
+| **Total** | **63,749,329** | **55,003,954** | **42,880,138** | **29,403,899** |
+
+The first pass split out OMSProcessSupport and optimized the UI and compiled string catalogs.
+The second pass shared the app's private frameworks between processes and removed the embedded
+Swift import files after linking. The original compiler products retain the files needed by Xcode.
+
+The engine split isolates the following code and resources.
+
+- Only the reader links MLX. Direct binding of dense and packed weights removes MLXNN. Compile-time
+  and link-time elimination of unused code applies to the statically linked inference libraries.
+  The original Metal library compresses from 2,401,016 to 198,000 bytes. The 50 generated CPU and Metal
+  kernel strings compress from 1,149,196 bytes including terminators to 88,252 bytes. Each string was
+  read back through its C++ accessor and compared byte for byte. The reader restores these on demand.
+  The full model still runs locally. See [the VLM pack](ocr.md) and [the build steps](release.md).
+- The CLI loads OMSRuntime for Studio editing, rendering and export. Capture telemetry, draft recovery,
+  history, controls, the timeline and windows link into the app. Both processes use the same rendering
+  code, fonts and media primitives. The CLI works while the app is closed. The share extension uses
+  only OMSProcessSupport from the app's frameworks. The app and reader share OMSRecognition.
+
+Release builds use Swift whole-module and link-time optimization with the usual floating-point rules.
+Stripping local symbols from the four private frameworks saved 565,056 bytes. Their 4,669 exports were
+unchanged. Each of the eight products had a matching dSYM with debug information and passed
+`dwarfdump --verify`. The frameworks total includes the unchanged 2,739,255-byte Sparkle framework.
+The controls and assets for automatic updates remain in the app.
+
+Xcode now sees explicit product boundaries for shared Swift modules. The three missing-dependency
+diagnostics for OMSCore and OMSOCR disappeared in both Debug and Release, including an empty Release
+build directory. Dependency scanning remains enabled. The follow-up removed the remaining
+76 C++17 extension warnings in MLX's Metal headers and the three metadata warnings in targets with no
+App Intents. Each of the ten AIR files and the complete Metal library matched the original bytes.
+The app's 27 actions and 10 automatic shortcuts matched the baseline. See [release builds](release.md)
+for the package settings and compatibility checks.
+
+The extracted ZIP passed strict local signature verification, entitlement and linked-framework checks.
+All 18,974 original localization entries matched. Five Instant Replay strings used by Shortcuts gained
+translations in five languages. The catalog renditions and rendered app and share icons matched at
+seven sizes. No distribution signing, notarization, live update or third-party share host was tested.
+
+The headless comparison exercised MCP discovery, edits, project persistence, zoom, cuts, titles,
+color adjustments, captions, source-bound masks and review blocking. Three two-second source projects
+produced 18 identical preview images and 156 identical decoded video frames. At normal speed all 88,800
+decoded audio samples matched. With a speed change, repeat exports of the original also varied at
+the sample level. Timing, sample count, level and dominant frequency were checked separately.
 
 ## M0 — foundations (2026-10-07)
 
@@ -3006,3 +3356,177 @@ The fixture marked every tenth capture as a favorite and held every hundredth. I
 the same callback the app uses; both versions counted 4,950 captures, including 450 favorites, at 5,000.
 The preview column is elapsed time until the counts are ready, not time the window is blocked. The actual
 deletion pass and its rechecks for favorites and captures still in use are unchanged.
+
+## Instant Replay — rolling memory and clip export (2026-12-11)
+
+Apple M3 Max, macOS 27.3 (26C5035r), Xcode 27.2, Release. The same benchmark ran against `eed8546e`
+and the updated recording sources, in the same SwiftPM harness with OMSPixels, OMSCore and OMSRecording.
+One warm-up was discarded per version. Each figure is the median of three fresh test processes.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Buffer 450 s of already-packed stereo system and mono mic audio | 41.8 ms | 39.9 ms |
+| Process peak RSS after buffering | 249 MiB | 180 MiB |
+| Export the last 5 s to MOV | 76.4 ms | 66.9 ms |
+| Export the last 300 s to MOV | 2.64 s | 2.32 s |
+| Process peak RSS through the 300 s export | 832 MiB | 197 MiB |
+| Ingest 6,000 Float32 audio callbacks, including live mic metering | 8.86 ms | 6.77 ms |
+
+The export fixture submits 120 hardware H.264 frames (320 × 180 at 60 fps), then leaves the screen still.
+Both audio tracks continue at 48 kHz in 10 ms chunks. The configured window is 300 s; the test checks
+both MOV durations and both AAC tracks. The last row uses a separate fixture: 30 s of prebuilt PCM
+sample buffers, five ingestions per process; setup is outside the timer. These are not measurements
+of ScreenCaptureKit, power use, or the subsequent MP4 finishing pass.
+
+Expired samples release their payloads as whole video GOPs or individual audio chunks leave the ring.
+Saving uses a keyframe index and binary searches on the audio timelines instead of copying the full
+history for a quick slice. The writer retimes video on demand and batches contiguous PCM without
+joining gaps, changing channel layouts, or bringing audio from before the clip into its first sample.
+
+Reproduce each fixture separately:
+
+```sh
+OMS_REPLAY_BENCHMARK=1 swift test --package-path Packages/OhMyShotKit -c release -Xswiftc -DDEBUG --filter stillDisplayWithContinuousAudio
+OMS_REPLAY_BENCHMARK=1 swift test --package-path Packages/OhMyShotKit -c release -Xswiftc -DDEBUG --filter livePCMIngestion
+```
+
+### Turning replay on and leaving it on (2026-12-11)
+
+This is a capture test, not an export test. On the same M3 Max, ScreenCaptureKit captured only the
+test process's own scrolling window behind the desktop, at 1670 × 1080, HEVC, with a 300 s ring.
+No microphone, system audio, personal screen content, or media export was involved. Each column
+is the median of three fresh Release processes. A strict 2 ms main-queue timer ran only during
+`ReplayBuffer.start()`. Steady-state counts are from four seconds of motion after one second of warm-up.
+
+| Measurement | Before, 60 fps | After, explicit 60 fps | After, default 30 fps |
+| --- | ---: | ---: | ---: |
+| Longest main-queue timer gap while arming | 195.4 ms | 2.1 ms | 2.1 ms |
+| Time until capture started | 229 ms | 231 ms | 234 ms |
+| Encoded frames/s during motion | 57.9 | 57.7 | 29.5 |
+| Capture process CPU (% of one core) | 2.34% | 1.99% | 1.08% |
+| Video encoder service CPU | 2.00% | 1.75% | 1.00% |
+| `replayd` CPU | 1.75% | 1.75% | 1.00% |
+
+Timing the original synchronous calls separately isolated 91 ms creating the hardware encoder,
+109 ms in `SCStream.init`, and less than 0.1 ms configuring it and attaching outputs. Moving both
+initializers to the serial capture queue lets the main queue run during this work; it does **not**
+make the hardware start in 2 ms. The new default requests 30 fps at the capture source as well as
+the encoder. Explicit 60 fps settings and regular recordings are unaffected.
+
+Daemon CPU figures are system-wide process totals. WindowServer used 46–54% of a core even during
+the paired off intervals. These measurements do not establish a whole-desktop refresh rate.
+
+```sh
+OMS_REPLAY_CAPTURE_BENCHMARK=1 OMS_REPLAY_CAPTURE_FPS=30 swift test --package-path Packages/OhMyShotKit -c release -Xswiftc -DDEBUG --filter armAndBufferOwnWindow
+```
+
+## Live Translate — a changing subtitle (2026-12-11)
+
+M3 Max, macOS 27.3. On a 1920×1080 English timetable, three lines stayed put while the last line
+alternated nine times. With Vision warm, the median for OCR **and translation-unit grouping** was
+**129 ms** reading the whole page and **81 ms** re-reading the changed band. Both paths returned the
+same unit texts on every frame. This is not translation latency; a scroll that changes most of the
+page still needs a full read.
+
+```sh
+OMS_LIVE_REPLAY=1 swift test --package-path Packages/OhMyShotKit -c release -Xswiftc -DDEBUG --filter benchmarkCaptionChanges
+```
+
+In a separate native-window replay, ScreenCaptureKit watched a 1640×850 test window using a
+640-pixel-wide preview. With the English–Simplified Chinese pack installed and warm, changing the
+departure from 07:30 to 08:45 took **0.99 s** until Copy Translation returned the updated Chinese
+text in one Release run; that includes polling, capture, OCR and local translation. An unchanged
+window could be moved without reading it again. No cloud service was used.
+
+### Fast scrolling
+
+A separate 3-second replay scrolled a 680×380 pt AppKit window through 43 rows. It fed wheel and
+momentum events to the test process, checked the actual overlay layer and Copy Translation about
+every 20 ms, and counted translation batches with an in-memory provider.
+
+| Wheel replay, Release on M3 Max | Before | After |
+| --- | ---: | ---: |
+| Samples with the old overlay visible during motion | 137 / 140 | 1 / 137 |
+| Translation requests during motion | 3 | 0 |
+| Stop to copyable final page | 0.41 s | 0.60 s |
+
+The extra settling time is intentional: the first sample after the wheel event was clear, and the
+overlay stayed clear through momentum. With **no** wheel events, both continuous movement and jumps
+of a whole viewport also stayed clear after motion was detected and sent no intermediate requests.
+A delayed provider that returned despite cancellation did not publish its old page. These are
+scheduling measurements, not network translation timings. The gesture and visual-motion regressions
+run with `swift test --package-path Packages/OhMyShotKit --filter LiveTranslationScrollTests`.
+
+## Settings — a closed window's panes (2026-12-15)
+
+Issue #148 found every closed Settings window still in memory: its navigator, each pane it had shown, and all of the
+Shortcuts pane's recorders, one more set each time Settings opened. The window made each pane once and kept it in
+the closure it gave its content (`SettingsRootView`). A pane is hosted in an `NSViewControllerRepresentable`, so it
+takes in the content's SwiftUI environment, and closures in that environment hold a copy of the content: of its
+closure, so of the panes. `leaks --trace` on a test process followed a pane's environment to a closure, to the copy
+of the content, to its closure, to the dictionary of panes. The controller and the window were freed; the panes and
+the content kept each other. The panes now belong to the window controller (`SettingsPanes`), which the content
+reaches weakly. `SettingsWindowReleaseTests` checks that a window opened on General, moved to Shortcuts and closed
+leaves none of them.
+
+Apple M3 Max, macOS 27.3 (26C60), Debug (`Scripts/build.sh Debug`), a fresh process for each column, no malloc
+stack logging. A round opened Settings on General, went to Shortcuts 3 s later and closed every window 3 s after that
+(`ohmyshot-dev://open-settings?tab=general`, `?tab=shortcuts`, `debug/close-windows`). `heap` and `footprint`
+read the app 5 s after the close.
+
+| After | Footprint, before → after | Navigators, General and Shortcuts panes left | Recorders left |
+| --- | ---: | ---: | ---: |
+| Launch, 25 s | 24 → 23 MB | 0 → 0 | 0 → 0 |
+| Round 1 | 74 → 67 MB | 1 → 0 | 62 → 0 |
+| Round 2 | 88 → 70 MB | 2 → 0 | 124 → 0 |
+| Round 3 | 101 → 71 MB | 3 → 0 | 186 → 0 |
+| 20 s idle | 101 → 71 MB | 3 → 0 | 186 → 0 |
+
+- **Each closed window kept 13–14 MB** (rounds 2 and 3), with its `RetentionSelection` and `SettingsSearchTarget`.
+- **What the first window leaves is still over the after-use budget:** 71 MB against 60, 56 MB of it Malloc Small.
+  An earlier run of the fix read 67, 68, 67 and 66 MB after four rounds. What holds it wasn't looked into; M0 found
+  SwiftUI's and AppKit's caches staying after the first window.
+
+### Metal shader archives in an idle app
+
+The same report found about 200 MB of `NSConcreteData`, held through Metal's `MTLLoadedFile` and an
+`AGX…FamilyBinaryArchive`, in an idle app on macOS 27.2 (26B123) and an M4: blocks of 128.4, 28.8, 25.1 and
+17.9 MB. Three of those sizes match shader archives of macOS 27.3 (26C60) to 0.1 MiB:
+
+| Size | File |
+| ---: | --- |
+| 128.4 MiB | `CoreImage.framework/…/ci_uberwrapper_bin.metallib` |
+| 25.1 MiB | `CoreImage.framework/…/ubershader_archive_bin.metallib` |
+| 17.9 MiB | `RenderBox.framework/…/archive.metallib` (SwiftUI's renderer) |
+
+No `.metallib` under `/System/Library` here is 28.8 MiB.
+
+Core Image loads its two on a context's first render, a software renderer's too. In the app that happens when Core
+Animation draws a layer's `CIFilter`, as it does for the editor's blur and pixelate marks (their `blendWithAlphaMask`
+compositing filter): with the Dev app's demo editor, which has a pixelated mark, `malloc_history` put the
+`AGXG15XFamilyBinaryArchive` objects under `+[CIContext _singletonContext]`. It happens too in the app's own
+contexts, three of which are never let go: `MediaColorAdjustments.sharedContext` (recording and GIF adjustments),
+`StudioCompositor.context` (Studio) and `Straightening.context` (a page read straightened).
+
+Scratch command-line tools (`swiftc -O`) on the M3 Max:
+
+| Probe | Footprint |
+| --- | --- |
+| A `CIContext` kept after one 800 × 200 render | 7 → 171 MB; 10 MB 2 s later, 9 MB at 30 s |
+| Rendering with it again | 170 MB; 10 MB 2 s later |
+| A second context's first render, the first one kept | 1.4 MB more: one copy for the process |
+| `clearCaches()` right after a render | 172 MB, unchanged |
+| Every context let go right after a render | 11 MB; a new context's first render then took 6.8 ms |
+| A software-renderer context | 173 MB, as a GPU one |
+| A layer with a `CIFilter` compositing filter, in a window off the screen | 6 → 175 MB; 15 MB 2 s later, the layer still there |
+| One Vision `RecognizeTextRequest` | 192 MB just after; 32 MB 3 s later |
+
+None of it was `NSConcreteData` here: `heap` found no block over 5 MB, in the tools or in the Dev app after a test
+reading (`debug/text-test`) and with the demo editor. Core Image let it go about 2 s after the last render, the
+context still alive. So on this Mac nothing the app holds keeps the archives, and letting the static contexts go
+after use would change nothing measurable here. The report's idle blocks weren't reproduced. What would decide them
+on the reporter's Mac is who holds the largest block: `leaks --trace=<address> <pid>`, or its allocation stack after
+a relaunch with `MallocStackLogging=lite` (`malloc_history <pid> <address>`). If one of the static contexts holds
+it, letting that context go after use should free it, as letting every context go did here, for a few milliseconds
+on the next first render (6.8–10.1 ms here). Core Animation's context and SwiftUI's renderer are the system's, and
+the app can't release theirs.

@@ -4,8 +4,7 @@ import CoreText
 import CoreImage.CIFilterBuiltins
 import Foundation
 import ImageIO
-import OMSCore
-import OMSDesign
+import OMSMedia
 import SwiftUI
 
 /// Films one frame of a Studio recording: the background, the recording framed on it with its shadow and
@@ -55,10 +54,13 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
     let cameraMatte: StudioCameraMatte?
     public var hadCameraMatteFallback: Bool { cameraMatte?.hadFallback == true }
     private let redactions: [StudioProject.RedactionMask]
+    private let textOverlays: [StudioProject.TextOverlay]
     private let lock = NSLock()
     /// A bounded working set of caption pictures; evicted text is drawn again if the user seeks back.
     private var captionImages: [String: CIImage] = [:]
     private var captionImageOrder: [String] = []
+    private var textOverlayImages: [String: CIImage] = [:]
+    private var textOverlayImageOrder: [String] = []
     static let captionCacheLimit = 64
 
     var cachedCaptionCount: Int { lock.withLock { captionImages.count } }
@@ -157,6 +159,8 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
         self.project = project
         self.cameraMatte = project.camera.background == .original ? nil : (cameraMatte ?? StudioCameraMatte(quality: .preview))
         redactions = project.redactions.compactMap { $0.normalized(duration: duration) }
+        let overlayLimit = project.clips.isEmpty ? duration : max(duration, project.clips.reduce(0) { $0 + $1.playedDuration })
+        textOverlays = project.textOverlays.compactMap { $0.normalized(duration: overlayLimit) }
         self.recordingSize = recordingSize
         pixelsPerPoint = telemetry.width > 0 ? Double(recordingSize.width) / telemetry.width : telemetry.pixelsPerPoint
         track = preparedTrack ?? StudioTrack(telemetry: telemetry, project: project, duration: duration)
@@ -340,8 +344,48 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
             movie = bubble(look, picture: picture, cutout: cutout, opacity: bubbleOpacity, over: movie)
         }
         if let caption = caption(at: time) { movie = caption.composited(over: movie) }
+        movie = drawingTextOverlays(over: movie, at: time)
         let output = movie.cropped(to: CGRect(origin: .zero, size: layout.canvas))
         return project.colorAdjustments.apply(to: output)
+    }
+
+    /// Each side of a dissolve uses its own clock. Obscure the source before drawing anything derived
+    /// from it, including a blurred background, and before blending the two images.
+    func image(source: CIImage, camera: CIImage?, segment: StudioComposition.Segment, at movieTime: Double) -> CIImage {
+        let time = segment.sourceTime(at: movieTime)
+        guard let mediaAsset = segment.mediaAsset else { return image(source: source, camera: camera, at: time) }
+        return externalClipImage(source: source, mediaAsset: mediaAsset, sourceTime: time, at: movieTime)
+    }
+
+    public func externalClipImage(source: CIImage, mediaAsset: String, sourceTime: Double, at timelineTime: Double) -> CIImage {
+        let source = redacted(source, at: sourceTime, mediaAsset: mediaAsset)
+        let frame = layout.frame
+        let filled = Self.filling(source, into: frame)
+            .applyingFilter("CIBlendWithAlphaMask", parameters: [kCIInputMaskImageKey: mask, kCIInputBackgroundImageKey: CIImage.empty()])
+        var movie = project.background == .blur ? blurredBackground(source) : background
+        if let shadow { movie = shadow.composited(over: movie) }
+        movie = filled.composited(over: movie)
+        movie = drawingTextOverlays(over: movie, at: timelineTime)
+        let output = movie.cropped(to: CGRect(origin: .zero, size: layout.canvas))
+        return project.colorAdjustments.apply(to: output)
+    }
+
+    /// Blends an outgoing movie frame into an incoming movie frame using a smooth crossfade (`progress` in `0...1`).
+    public static func blendCrossfade(from outgoing: CIImage, to incoming: CIImage, progress: Double, canvas: CGSize) -> CIImage {
+        let t = min(max(progress, 0), 1)
+        let eased = t * t * (3 - 2 * t)
+        let bounds = CGRect(origin: .zero, size: canvas)
+        let fadedIncoming = Self.faded(incoming, opacity: eased)
+        return fadedIncoming.composited(over: outgoing).cropped(to: bounds)
+    }
+
+    /// Applies a fade-to-black dip (`blackness` in `0...1`, where `1` is solid black).
+    public static func applyFadeToBlack(_ image: CIImage, blackness: Double, canvas: CGSize) -> CIImage {
+        let b = min(max(blackness, 0), 1)
+        guard b > 1e-4 else { return image }
+        let bounds = CGRect(origin: .zero, size: canvas)
+        let veil = CIImage(color: CIColor(red: 0, green: 0, blue: 0, alpha: b)).cropped(to: bounds)
+        return veil.composited(over: image).cropped(to: bounds)
     }
 
     private func drawingClicks(
@@ -371,6 +415,10 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
     /// wrongly.
     func isStill(from a: Double, to b: Double) -> Bool {
         guard !redactions.contains(where: { $0.isActive(at: a) != $0.isActive(at: b) }) else { return false }
+        for overlay in textOverlays {
+            let oa = overlay.opacity(at: a), ob = overlay.opacity(at: b)
+            if abs(oa - ob) > 1e-4 { return false }
+        }
         guard track.frame(at: a) == track.frame(at: b) else { return false }
         if project.motionBlur, exposures(at: a).count != 1 || exposures(at: b).count != 1 { return false }
         if project.cursor.showsClicks, !activeClicks(at: a).isEmpty || !activeClicks(at: b).isEmpty { return false }
@@ -392,7 +440,7 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
 
     /// What the camera shows at `state`: the corner of what it shows, in the recording's pixels (y up), and
     /// how much larger it draws them.
-    struct View: Equatable {
+    @_spi(StudioUI) public struct View: Equatable {
         let x: Double
         let y: Double
         let scale: Double
@@ -421,13 +469,13 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
     }
 
     /// What the camera shows at `time` (the recording's seconds).
-    func view(at time: Double) -> View {
+    @_spi(StudioUI) public func view(at time: Double) -> View {
         view(track.frame(at: time))
     }
 
     /// Whether the recording shows at `point` (the movie's pixels, y up) at `time`: inside its frame, and the camera
     /// not filling it (no more than half faded in, on its way in or out).
-    func showsRecording(atMovie point: CGPoint, at time: Double) -> Bool {
+    @_spi(StudioUI) public func showsRecording(atMovie point: CGPoint, at time: Double) -> Bool {
         guard layout.frame.contains(point) else { return false }
         guard let camera, camera.pane == nil else { return true }
         return camera.plan.levels(at: time).fill < 0.5
@@ -435,7 +483,7 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
 
     /// The spot of the recording drawn at `point` (the movie's pixels, y up) while the camera shows `view`; a point
     /// outside the recording's frame gives a spot outside the recording.
-    func spot(atMovie point: CGPoint, in view: View) -> StudioProject.Zoom.Spot {
+    @_spi(StudioUI) public func spot(atMovie point: CGPoint, in view: View) -> StudioProject.Zoom.Spot {
         let width = Double(recordingSize.width), height = Double(recordingSize.height)
         guard width > 0, height > 0, view.scale > 0 else { return .init(x: 0.5, y: 0.5) }
         let x = view.x + (point.x - layout.frame.minX) / view.scale
@@ -445,7 +493,7 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
 
     /// Where `spot` is drawn on the movie (its pixels, y up) while the camera shows `view`: `spot(atMovie:in:)`
     /// the other way.
-    func moviePoint(of spot: StudioProject.Zoom.Spot, in view: View) -> CGPoint {
+    @_spi(StudioUI) public func moviePoint(of spot: StudioProject.Zoom.Spot, in view: View) -> CGPoint {
         let width = Double(recordingSize.width), height = Double(recordingSize.height)
         return CGPoint(
             x: layout.frame.minX + (spot.x * width - view.x) * view.scale,
@@ -455,7 +503,7 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
 
     /// The part of the recording a zoom at `scale` held on `spot` shows once it is fully in, kept inside the
     /// cropped recording as the framing keeps it, as spots: its top-left and bottom-right corners.
-    func shown(around spot: StudioProject.Zoom.Spot, scale: Double) -> (topLeft: StudioProject.Zoom.Spot, bottomRight: StudioProject.Zoom.Spot) {
+    @_spi(StudioUI) public func shown(around spot: StudioProject.Zoom.Spot, scale: Double) -> (topLeft: StudioProject.Zoom.Spot, bottomRight: StudioProject.Zoom.Spot) {
         let crop = project.effectiveCrop
         let halfW = Double(crop.width) * 0.5 / max(scale, 1)
         let halfH = Double(crop.height) * 0.5 / max(scale, 1)
@@ -475,15 +523,57 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
     }
 
     /// The recording drawn as the camera shows it in `view`, cut to `rect` (the frame unless given), its edge
-    /// pixels reaching past it so the frame's edge stays solid.
+    /// pixels reaching past it so the frame's edge stays solid. When zoomed (`view.scale > 1.01`) and
+    /// `project.sharpTextZoom` is enabled, uses Catmull-Rom bicubic upscaling plus adaptive luminance sharpening
+    /// on the tight visible crop so text remains crisp up to 10× magnification without color fringing.
     private func screen(_ source: CIImage, _ view: View, cutTo rect: CGRect? = nil) -> CIImage {
         let input = project.crop == nil ? source : source.cropped(to: cropPixelRect(in: source.extent))
-        return input
+        let targetRect = rect ?? layout.frame
+        guard project.sharpTextZoom, view.scale > 1.01, targetRect.width > 0, targetRect.height > 0 else {
+            return input
+                .clampedToExtent()
+                .transformed(by: CGAffineTransform(translationX: -view.x, y: -view.y))
+                .transformed(by: CGAffineTransform(scaleX: view.scale, y: view.scale))
+                .transformed(by: CGAffineTransform(translationX: layout.frame.minX, y: layout.frame.minY))
+                .cropped(to: targetRect)
+        }
+        let invScale = 1.0 / view.scale
+        let guardBand = 4.0
+        let sourceMinX = floor(view.x + (targetRect.minX - layout.frame.minX) * invScale - guardBand)
+        let sourceMinY = floor(view.y + (targetRect.minY - layout.frame.minY) * invScale - guardBand)
+        let sourceMaxX = ceil(view.x + (targetRect.maxX - layout.frame.minX) * invScale + guardBand)
+        let sourceMaxY = ceil(view.y + (targetRect.maxY - layout.frame.minY) * invScale + guardBand)
+        let sourceRegion = CGRect(
+            x: sourceMinX, y: sourceMinY,
+            width: max(2, sourceMaxX - sourceMinX),
+            height: max(2, sourceMaxY - sourceMinY)
+        )
+        let cropped = input
             .clampedToExtent()
-            .transformed(by: CGAffineTransform(translationX: -view.x, y: -view.y))
-            .transformed(by: CGAffineTransform(scaleX: view.scale, y: view.scale))
-            .transformed(by: CGAffineTransform(translationX: layout.frame.minX, y: layout.frame.minY))
-            .cropped(to: rect ?? layout.frame)
+            .cropped(to: sourceRegion)
+            .transformed(by: CGAffineTransform(translationX: -sourceRegion.minX, y: -sourceRegion.minY))
+        // Catmull-Rom bicubic spline (B = 0, C = 0.5) preserves crisp glyph strokes far better than bilinear.
+        let upscaled = cropped.applyingFilter("CIBicubicScaleTransform", parameters: [
+            kCIInputScaleKey: view.scale,
+            kCIInputAspectRatioKey: 1.0,
+            "inputB": 0.0,
+            "inputC": 0.5,
+        ])
+        // Adaptive luminance-only sharpening keeps high-magnification text razor-sharp without chroma halos.
+        let zoomFactor = min(1.0, log2(max(view.scale, 1.0)) / log2(StudioProject.maxZoomScale))
+        let sharpness = 0.22 + 0.52 * zoomFactor
+        let sharpenRadius = min(2.2, 0.75 + 0.16 * view.scale)
+        let sharpened = upscaled
+            .clampedToExtent()
+            .applyingFilter("CISharpenLuminance", parameters: [
+                kCIInputSharpnessKey: sharpness,
+                kCIInputRadiusKey: sharpenRadius,
+            ])
+        let dx = layout.frame.minX + (sourceRegion.minX - view.x) * view.scale
+        let dy = layout.frame.minY + (sourceRegion.minY - view.y) * view.scale
+        return sharpened
+            .transformed(by: CGAffineTransform(translationX: dx, y: dy))
+            .cropped(to: targetRect)
     }
 
     /// The recording as `views` show it, averaged: drawn once as `center` shows it, with room around the
@@ -571,10 +661,10 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
             .transformed(by: CGAffineTransform(translationX: frame.extent.minX + frame.extent.maxX, y: 0))
     }
 
-    private func redacted(_ source: CIImage, at time: Double) -> CIImage {
+    private func redacted(_ source: CIImage, at time: Double, mediaAsset: String? = nil) -> CIImage {
         var result = source
         let extent = source.extent
-        for mask in redactions where mask.isActive(at: time) {
+        for mask in redactions where mask.mediaAsset == mediaAsset && mask.isActive(at: time) {
             let rect = CGRect(
                 x: extent.minX + extent.width * mask.rect.minX, y: extent.minY + extent.height * (1 - mask.rect.maxY),
                 width: extent.width * mask.rect.width, height: extent.height * mask.rect.height
@@ -625,17 +715,26 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
         return frame.applyingFilter("CIBlendWithMask", parameters: [kCIInputBackgroundImageKey: behind, kCIInputMaskImageKey: matte])
     }
 
+    /// The uncropped rectangle, shared with the editor so handles line up on a different aspect ratio.
+    static func filledBounds(size: CGSize, in rect: CGRect) -> CGRect {
+        guard size.width > 0, size.height > 0 else { return .zero }
+        let scale = max(rect.width / size.width, rect.height / size.height)
+        let width = size.width * scale, height = size.height * scale
+        return CGRect(x: rect.midX - width / 2, y: rect.midY - height / 2, width: width, height: height)
+    }
+
     /// `image` scaled to cover `rect`, centered, and cut to it. Its edge pixels reach past it first: scaled
     /// as it is, its outermost pixels blend with the clear beyond them, and what is under them shows through.
     static func filling(_ image: CIImage, into rect: CGRect) -> CIImage {
         let extent = image.extent
         guard extent.width > 0, extent.height > 0 else { return CIImage.empty() }
-        let scale = max(rect.width / extent.width, rect.height / extent.height)
+        let bounds = filledBounds(size: extent.size, in: rect)
+        let scale = bounds.width / extent.width
         return image
             .clampedToExtent()
             .transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
             .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-            .transformed(by: CGAffineTransform(translationX: rect.midX - extent.width * scale / 2, y: rect.midY - extent.height * scale / 2))
+            .transformed(by: CGAffineTransform(translationX: bounds.minX, y: bounds.minY))
             .cropped(to: rect)
     }
 
@@ -832,7 +931,7 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
     private func captionImage(_ text: String) -> CIImage {
         let unit = pixelsPerPoint * layout.scale
         // The live display's reading face: rounded, with fixed-width figures.
-        let font = Theme.Typeface.reading(size: 26 * unit, weight: .semibold)
+        let font = MediaTypeface.reading(size: 26 * unit, weight: .semibold)
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
             .font: font, .foregroundColor: CGColor(gray: 0, alpha: 0.85),
         ]))
@@ -903,11 +1002,108 @@ nonisolated public final class StudioRenderer: @unchecked Sendable {
         return context.makeImage().map { CIImage(cgImage: $0) } ?? CIImage.empty()
     }
 
-    /// The arrow drawn for the Arrow style, once, at four pixels a point like the cursors written down: the
+    /// Renders any active title / text overlays at `time` onto `movie`.
+    private func drawingTextOverlays(over movie: CIImage, at time: Double) -> CIImage {
+        guard !textOverlays.isEmpty else { return movie }
+        var movie = movie
+        let canvas = layout.canvas
+        for overlay in textOverlays {
+            let opacity = overlay.opacity(at: time)
+            guard opacity > 0.001 else { continue }
+            let rendered = cachedTextOverlayImage(overlay)
+            guard !rendered.extent.isEmpty else { continue }
+            let centerX = overlay.x * canvas.width
+            let centerY = (1 - overlay.y) * canvas.height
+            let placed = rendered.transformed(by: CGAffineTransform(
+                translationX: centerX - rendered.extent.width / 2,
+                y: centerY - rendered.extent.height / 2
+            ))
+            movie = Self.faded(placed, opacity: opacity).composited(over: movie)
+        }
+        return movie
+    }
+
+    private func cachedTextOverlayImage(_ overlay: StudioProject.TextOverlay) -> CIImage {
+        let key = "\(overlay.text)|\(overlay.fontSize)|\(overlay.style.rawValue)|\(overlay.textColor)|\(overlay.backgroundColor)|\(Int(layout.canvas.width))"
+        lock.lock()
+        if let cached = textOverlayImages[key] {
+            lock.unlock()
+            return cached
+        }
+        lock.unlock()
+        let made = makeTextOverlayImage(overlay)
+        lock.lock()
+        if textOverlayImages[key] == nil {
+            if textOverlayImageOrder.count == Self.captionCacheLimit {
+                textOverlayImages.removeValue(forKey: textOverlayImageOrder.removeFirst())
+            }
+            textOverlayImageOrder.append(key)
+            textOverlayImages[key] = made
+        }
+        let result = textOverlayImages[key] ?? made
+        lock.unlock()
+        return result
+    }
+
+    private func makeTextOverlayImage(_ overlay: StudioProject.TextOverlay) -> CIImage {
+        let trimmed = overlay.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return CIImage.empty() }
+        let unit = max(0.5, pixelsPerPoint * layout.scale)
+        let fontSize = overlay.fontSize * unit
+        let font = NSFont.systemFont(ofSize: fontSize, weight: .semibold)
+        let textColor = CGColor(
+            srgbRed: overlay.textColor.red, green: overlay.textColor.green,
+            blue: overlay.textColor.blue, alpha: overlay.textColor.alpha
+        )
+        let attributed = NSAttributedString(string: trimmed, attributes: [
+            .font: font,
+            .foregroundColor: textColor,
+        ])
+        let line = CTLineCreateWithAttributedString(attributed)
+        var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+        let textWidth = CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
+        let textHeight = ascent + descent
+        let padX: Double = overlay.style == .plain ? 10 * unit : 24 * unit
+        let padY: Double = overlay.style == .plain ? 6 * unit : 12 * unit
+        let room = 14 * unit
+        let boxWidth: Double = overlay.style == .banner
+            ? min(layout.canvas.width * 0.92, max(textWidth + padX * 2, layout.canvas.width * 0.5))
+            : min(layout.canvas.width * 0.92, textWidth + padX * 2)
+        let boxHeight = textHeight + padY * 2
+        let pixelWidth = max(2, Int((boxWidth + room * 2).rounded(.up)))
+        let pixelHeight = max(2, Int((boxHeight + room * 2).rounded(.up)))
+        guard let context = CGContext(
+            data: nil, width: pixelWidth, height: pixelHeight, bitsPerComponent: 8, bytesPerRow: 0,
+            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return CIImage.empty() }
+
+        let box = CGRect(x: room, y: room, width: boxWidth, height: boxHeight)
+        if overlay.style != .plain {
+            let radius = overlay.style == .pill ? boxHeight / 2 : 12 * unit
+            let path = CGPath(roundedRect: box, cornerWidth: radius, cornerHeight: radius, transform: nil)
+            context.saveGState()
+            context.setShadow(offset: CGSize(width: 0, height: -2 * unit), blur: 10 * unit, color: CGColor(gray: 0, alpha: 0.22))
+            context.addPath(path)
+            context.setFillColor(CGColor(
+                srgbRed: overlay.backgroundColor.red, green: overlay.backgroundColor.green,
+                blue: overlay.backgroundColor.blue, alpha: overlay.backgroundColor.alpha
+            ))
+            context.fillPath()
+            context.restoreGState()
+        } else {
+            context.setShadow(offset: CGSize(width: 0, height: -1.5 * unit), blur: 6 * unit, color: CGColor(gray: 0, alpha: 0.45))
+        }
+        let drawWidth = min(textWidth, boxWidth - padX)
+        context.textPosition = CGPoint(x: box.midX - drawWidth / 2, y: box.midY - (ascent - descent) / 2)
+        CTLineDraw(line, context)
+        return context.makeImage().map { CIImage(cgImage: $0) } ?? CIImage.empty()
+    }
+
+    /// The arrow drawn for the Arrow style, once, at eight pixels a point so it stays razor-sharp up to 10× zoom: the
     /// classic pointer, 12 points wide and 19 tall, black with a white edge 1.2 points wide outside it, its tip
-    /// the hot spot. It is drawn here, not taken from the system, so it is sharp at any size.
+    /// the hot spot.
     static func arrowLook() -> CursorLook? {
-        let scale = 4.0, margin = 3.0, boxWidth = 12.0, boxHeight = 19.0
+        let scale = 8.0, margin = 3.0, boxWidth = 12.0, boxHeight = 19.0
         let width = boxWidth + margin * 2, height = boxHeight + margin * 2
         guard let context = CGContext(
             data: nil, width: Int(width * scale), height: Int(height * scale), bitsPerComponent: 8, bytesPerRow: 0,

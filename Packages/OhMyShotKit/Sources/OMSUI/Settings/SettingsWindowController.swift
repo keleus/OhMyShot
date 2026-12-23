@@ -188,6 +188,7 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
 
     private let navigator: SettingsNavigator
     private let retention: RetentionSelection
+    private let panes: SettingsPanes
     private var windowLease: ActiveResources.Lease?
 
     public init(dependencies: SettingsDependencies) {
@@ -198,12 +199,12 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
         navigator.hiddenRows = {
             Self.hiddenRowTitles(for: dependencies)
         }
-        var panes: [SettingsTab: NSViewController] = [:]
-        let root = SettingsRootView(navigator: navigator) { tab in
-            if let pane = panes[tab] { return pane }
-            let pane = Self.makeContent(for: tab, dependencies: dependencies, retention: retention, target: navigator.target)
-            panes[tab] = pane
-            return pane
+        let panes = SettingsPanes { tab in
+            Self.makeContent(for: tab, dependencies: dependencies, retention: retention, target: navigator.target)
+        }
+        self.panes = panes
+        let root = SettingsRootView(navigator: navigator, settings: dependencies.settings) { [weak panes] tab in
+            panes?.pane(for: tab) ?? NSHostingController(rootView: EmptyView())
         }
         let content = NSHostingController(rootView: root)
         // The window keeps its size whichever pane is chosen; a pane taller than it scrolls. Its smallest and largest
@@ -252,6 +253,9 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
 
     /// The title of Settings › Text's Model packs row, to land on.
     public static var modelPacksRow: String { String(localized: "Model packs", bundle: .module) }
+
+    /// The title of Settings › Recording's Instant Replay row, to land on.
+    public static var instantReplayRow: String { String(localized: "Instant Replay", bundle: .module) }
 
     /// Shows `tab`, scrolled to the row titled `row` and lighting it up for a moment, as a search does.
     public func show(_ tab: SettingsTab, landingOn row: String? = nil) {
@@ -320,13 +324,20 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
         }
     }
 
-    static func hiddenRowTitles(for dependencies: SettingsDependencies) -> Set<String> {
+    /// The titles of the rows the panes don't draw now, which a search doesn't find.
+    /// - Parameter glassIsAvailable: Whether this Mac draws Liquid Glass, without which General has no Appearance row.
+    static func hiddenRowTitles(
+        for dependencies: SettingsDependencies, glassIsAvailable: Bool = SettingsWindowGlass.isAvailable
+    ) -> Set<String> {
         var hidden = Set<String>()
         if dependencies.updates == nil {
             hidden.insert(String(localized: "Updates", bundle: .module))
         }
         if dependencies.iCloudSync == nil {
             hidden.insert(String(localized: "iCloud Sync", bundle: .module))
+        }
+        if !glassIsAvailable {
+            hidden.insert(String(localized: "Appearance", bundle: .module))
         }
         if dependencies.uploadRecords.records.isEmpty {
             hidden.insert(String(localized: "Recent uploads", bundle: .module))
@@ -381,7 +392,10 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
                 retention: retention,
                 updates: dependencies.updates,
                 iCloudSync: dependencies.iCloudSync,
-                onReset: { dependencies.backgrounds.setAutomatic(nil) },
+                onReset: {
+                    dependencies.backgrounds.setAutomatic(nil)
+                    EditorToolPreferences.shared.restoreDefaults()
+                },
                 launcherTiles: dependencies.launcherTiles
             ))
         case .capture:
@@ -429,6 +443,27 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
         // The window keeps its size whichever pane is chosen; a pane taller than it scrolls.
         controller.sizingOptions = []
         return controller
+    }
+}
+
+/// The settings window's panes, each made the first time it is chosen and the same one after, kept by the window
+/// controller. The window's content reaches them weakly: a pane takes in the content's environment, whose closures
+/// hold the content, so panes the content held were never let go, and every Settings window closed left its panes
+/// behind, the Shortcuts pane's recorders with them. Asked for a pane once the controller has gone, the content gets an
+/// empty one.
+private final class SettingsPanes {
+    private let make: (SettingsTab) -> NSViewController
+    private var made: [SettingsTab: NSViewController] = [:]
+
+    init(make: @escaping (SettingsTab) -> NSViewController) {
+        self.make = make
+    }
+
+    func pane(for tab: SettingsTab) -> NSViewController {
+        if let pane = made[tab] { return pane }
+        let pane = make(tab)
+        made[tab] = pane
+        return pane
     }
 }
 

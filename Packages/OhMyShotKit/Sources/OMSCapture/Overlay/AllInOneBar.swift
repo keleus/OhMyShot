@@ -73,7 +73,7 @@ final class AllInOneBar: NSView {
             case .scroll: self = .scroll
             case .record: self = .record
             case .selfTimer: self = .selfTimer
-            case .screenshot, .copyAndClose, .color: return nil
+            case .screenshot, .copyAndClose, .copyWithoutHistory, .color: return nil
             }
         }
 
@@ -261,6 +261,13 @@ final class AllInOneBar: NSView {
     /// A chip's tooltip, for tests.
     func help(for choice: Choice) -> String? {
         buttons[choice]?.toolTip
+    }
+
+    /// All-In-One's modes Customize Toolbar… leaves off the bar, which keep their letters; none on Capture Area's bar,
+    /// which has no modes.
+    var modesLeftOut: [AllInOneModeItem] {
+        guard buttons[.auto]?.isHidden == false else { return [] }
+        return AllInOneModeItem.allCases.filter { buttons[$0.choice]?.isHidden == true }
     }
 
     /// Automatic selection can highlight both its mode and the window under the pointer.

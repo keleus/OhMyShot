@@ -11,6 +11,7 @@ final class InPlaceToolbar: NSView {
     enum Action: CaseIterable {
         case undo
         case redo
+        case background
         case openInEditor
         case save
         case pin
@@ -24,6 +25,14 @@ final class InPlaceToolbar: NSView {
     /// Double-clicking a single-shot tool chip locks or unlocks it so it stays in hand across marks.
     var onLockTool: ((AnnotationTool) -> Void)?
     var onAction: ((Action) -> Void)?
+    /// The keys the chips' tags name, as Settings › Shortcuts has them.
+    var shortcuts: EditorShortcuts = .shared {
+        didSet { showKeys() }
+    }
+    /// Whether Settings keep tools in hand, so that the tags offer no double-click to keep one.
+    var toolPreferences: EditorToolPreferences = .shared {
+        didSet { showKeys() }
+    }
 
     /// The rail's tools that in-place annotation offers, grouped and ordered as the editor's rail has them:
     /// pointing, drawing, words and numbers, hiding and showing. The picture's own group drops out.
@@ -44,6 +53,17 @@ final class InPlaceToolbar: NSView {
     private var selected: AnnotationTool? = .select
     private var isLocked = false
     private var displayOptions: NSObjectProtocol?
+    private var shortcutsChange: NSObjectProtocol?
+    private var toolPreferencesChange: NSObjectProtocol?
+
+    private let backgroundName: String?
+    var appliesBackground = true {
+        didSet { applyAppearance() }
+    }
+    var offersBackground: Bool {
+        get { actionChips[.background]?.isHidden == false }
+        set { actionChips[.background]?.isHidden = !newValue }
+    }
 
     var hasSelectChip: Bool { toolChips[.select] != nil }
     /// The actions on the bar, in their order, for tests.
@@ -69,11 +89,13 @@ final class InPlaceToolbar: NSView {
     ///   - offersPin: whether Pin is available.
     ///   - offersUpload: whether Upload is available (only while a destination is set up).
     ///   - offersCopyAndClose: whether Copy & Close is available.
+    ///   - backgroundName: optional screenshot background preset name to toggle for this area.
     ///   - layout: user customization of item order, visibility, and More menu level.
     init(
         offersPin: Bool = false, offersUpload: Bool = false, offersCopyAndClose: Bool = false,
-        layout: ItemLayout = ItemLayout()
+        backgroundName: String? = nil, layout: ItemLayout = ItemLayout()
     ) {
+        self.backgroundName = backgroundName
         super.init(frame: .zero)
         wantsLayer = true
         layer?.masksToBounds = false
@@ -90,8 +112,13 @@ final class InPlaceToolbar: NSView {
         let runs = InPlaceToolbarItem.runs(
             in: layout, offersPin: offersPin, offersUpload: offersUpload, offersCopyAndClose: offersCopyAndClose
         )
+        var insertedBackground = false
         for run in runs {
             if !stack.arrangedSubviews.isEmpty { addDivider() }
+            if backgroundName != nil, !insertedBackground, run.first?.group == .finish {
+                stack.addArrangedSubview(makeActionChip(.background))
+                insertedBackground = true
+            }
             for item in run {
                 let chip: RailChip
                 if let tool = item.annotationTool {
@@ -104,6 +131,10 @@ final class InPlaceToolbar: NSView {
                 itemChips[item] = chip
                 stack.addArrangedSubview(chip)
             }
+        }
+        if backgroundName != nil, !insertedBackground {
+            if !stack.arrangedSubviews.isEmpty { addDivider() }
+            stack.addArrangedSubview(makeActionChip(.background))
         }
         overflowItems = InPlaceToolbarItem.menuItems(
             in: layout, offersPin: offersPin, offersUpload: offersUpload, offersCopyAndClose: offersCopyAndClose
@@ -125,6 +156,12 @@ final class InPlaceToolbar: NSView {
         setAccessibilityRole(.toolbar)
         setAccessibilityLabel(String(localized: "Mark Up", bundle: .module))
         applyAppearance()
+        shortcutsChange = NotificationCenter.default.addObserver(forName: EditorShortcuts.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.showKeys() }
+        }
+        toolPreferencesChange = NotificationCenter.default.addObserver(forName: EditorToolPreferences.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.showKeys() }
+        }
     }
 
     @available(*, unavailable)
@@ -134,6 +171,8 @@ final class InPlaceToolbar: NSView {
 
     isolated deinit {
         if let displayOptions { NSWorkspace.shared.notificationCenter.removeObserver(displayOptions) }
+        if let shortcutsChange { NotificationCenter.default.removeObserver(shortcutsChange) }
+        if let toolPreferencesChange { NotificationCenter.default.removeObserver(toolPreferencesChange) }
     }
 
     override var fittingSize: NSSize {
@@ -232,6 +271,12 @@ final class InPlaceToolbar: NSView {
                 default: true
                 }
                 chip.isEnabled = enabled
+                if action == .background {
+                    chip.state = appliesBackground ? .on : .off
+                    chip.contentTintColor = appliesBackground ? .controlAccentColor : .labelColor
+                    chip.layer?.backgroundColor = appliesBackground ? highlight : chip.isHovered ? hover : .clear
+                    continue
+                }
                 // Copy is what finishing means here: its check carries the accent.
                 chip.contentTintColor = !enabled ? .tertiaryLabelColor : action == .copy ? .controlAccentColor : .labelColor
                 chip.layer?.backgroundColor = enabled && chip.isHovered ? hover : .clear
@@ -256,7 +301,9 @@ final class InPlaceToolbar: NSView {
 
     private func makeToolChip(_ tool: AnnotationTool) -> RailChip {
         let name = tool.name
-        let chip = makeChip(symbol: tool.symbol, name: name, help: tool.help)
+        let chip = makeChip(
+            symbol: tool.symbol, name: name, help: tool.help(key: shortcuts.key(for: tool.shortcut), keepsToolsInHand: toolPreferences.keepsToolsInHand)
+        )
         chip.setButtonType(.onOff)
         if tool.isPutDownAfterMark {
             chip.onDoubleClick = { [weak self] in self?.onLockTool?(tool) }
@@ -269,8 +316,12 @@ final class InPlaceToolbar: NSView {
         let (symbol, name, help): (String, String, String) = switch action {
         case .undo: ("arrow.uturn.backward", String(localized: "Undo", bundle: .module), String(localized: "Undo (⌘Z)", bundle: .module))
         case .redo: ("arrow.uturn.forward", String(localized: "Redo", bundle: .module), String(localized: "Redo (⇧⌘Z)", bundle: .module))
+        case .background: (
+            "square.on.square", String(localized: "Screenshot background", bundle: .module),
+            String(localized: "Apply “\(backgroundName ?? "")” to this screenshot (⇧⌘B)", bundle: .module)
+        )
         case .openInEditor: ("arrow.up.forward.square", String(localized: "Open in Editor", bundle: .module), String(localized: "Open in the editor, to zoom, crop, or set a background (⌘E)", bundle: .module))
-        case .save: ("square.and.arrow.down", String(localized: "Save", bundle: .module), String(localized: "Save to the export folder (⌘S)", bundle: .module))
+        case .save: ("square.and.arrow.down", String(localized: "Save", bundle: .module), Self.saveHelp(key: shortcuts.key(for: .save)))
         case .pin: ("pin", String(localized: "Pin to Screen", bundle: .module), String(localized: "Pin over the selection (⇧⌘P)", bundle: .module))
         case .upload: ("icloud.and.arrow.up", String(localized: "Upload", bundle: .module), String(localized: "Upload to the default destination (⇧⌘U)", bundle: .module))
         case .copyAndClose: ("arrow.right.doc.on.clipboard", String(localized: "Copy & Close", bundle: .module), String(localized: "Copy and finish, without a Quick Access card (⇧⌘C)", bundle: .module))
@@ -278,9 +329,23 @@ final class InPlaceToolbar: NSView {
         case .copy: ("checkmark", String(localized: "Copy", bundle: .module), String(localized: "Copy and finish (Return)", bundle: .module))
         }
         let chip = makeChip(symbol: symbol, name: name, help: help)
-        chip.setButtonType(.momentaryChange)
+        chip.setButtonType(action == .background ? .onOff : .momentaryChange)
         actionChips[action] = chip
         return chip
+    }
+
+    /// Save's tag, with the key that saves now.
+    static func saveHelp(key: EditorKey?) -> String {
+        key.map { String(localized: "Save to the export folder (\($0.displayString))", bundle: .module) }
+            ?? String(localized: "Save to the export folder", bundle: .module)
+    }
+
+    /// Names in the chips' tags the keys that pick the tools and save now.
+    private func showKeys() {
+        for (tool, chip) in toolChips {
+            chip.toolTip = tool.help(key: shortcuts.key(for: tool.shortcut), keepsToolsInHand: toolPreferences.keepsToolsInHand)
+        }
+        actionChips[.save]?.toolTip = Self.saveHelp(key: shortcuts.key(for: .save))
     }
 
     private func makeChip(symbol: String, name: String, help: String) -> RailChip {

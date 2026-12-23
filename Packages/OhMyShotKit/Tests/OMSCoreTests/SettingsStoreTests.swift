@@ -17,6 +17,66 @@ struct SettingsStoreTests {
         #expect(!ReplaySound.none.keepsSystem && !ReplaySound.none.keepsMicrophone)
     }
 
+    @Test func instantReplaySettingsPersistClampAndReset() throws {
+        let suite = "OMSCoreTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsStore(defaults: defaults)
+
+        #expect(!settings.replayEnabled)
+        #expect(settings.replayDuration == .seconds30)
+        #expect(settings.replayResolution == .p1080)
+        #expect(settings.replayFrameRate == 30)
+        #expect(settings.replayPrefersHEVC)
+        #expect(!settings.replayMicrophoneMuted)
+        #expect(settings.replayHUDPosition == .topRight)
+        #expect(settings.replayShowsSaveToast)
+        #expect(settings.replayPlaysSaveSound)
+        #expect(settings.replayTargetMode == .activeDisplay)
+        #expect(settings.replayDisplays.count == 0)
+        #expect(!settings.replayPauseInLowPowerMode)
+
+        settings.replayEnabled = true
+        settings.replayDuration = .minutes2
+        settings.replayResolution = .p1440
+        settings.replayFrameRate = 60
+        settings.replayPrefersHEVC = false
+        settings.replayMicrophoneMuted = true
+        settings.replayHUDPosition = .bottomLeft
+        settings.replayShowsSaveToast = false
+        settings.replayPlaysSaveSound = false
+        settings.replayTargetMode = .selectedDisplays
+        let display = DisplayInfo(
+            id: 1, name: "Studio", frame: .zero, pixelSize: .zero, backingScale: 2, maximumPotentialEDR: 1,
+            identity: .init(uuid: UUID(), vendor: 1, model: 2, serial: 3, isBuiltIn: false)
+        )
+        settings.replayDisplays.toggle(display, in: DisplayLayout(displays: [display]), revision: 1)
+        settings.replayPauseInLowPowerMode = true
+
+        let reopened = SettingsStore(defaults: defaults)
+        #expect(reopened.replayEnabled)
+        #expect(reopened.replayDuration == .minutes2)
+        #expect(reopened.replayResolution == .p1440)
+        #expect(reopened.replayFrameRate == 60)
+        #expect(!reopened.replayPrefersHEVC)
+        #expect(reopened.replayMicrophoneMuted)
+        #expect(reopened.replayHUDPosition == .bottomLeft)
+        #expect(!reopened.replayShowsSaveToast)
+        #expect(!reopened.replayPlaysSaveSound)
+        #expect(reopened.replayTargetMode == .selectedDisplays)
+        #expect(reopened.replayDisplays.remembered == settings.replayDisplays.remembered)
+        #expect(reopened.replayDisplays.count == 1)
+        #expect(reopened.replayPauseInLowPowerMode)
+
+        reopened.resetToDefaults()
+        #expect(!reopened.replayEnabled)
+        #expect(reopened.replayFrameRate == 30)
+        #expect(reopened.replayDuration == .seconds30)
+        #expect(reopened.replayHUDPosition == .topRight)
+        #expect(reopened.replayTargetMode == .activeDisplay)
+        #expect(reopened.replayDisplays.count == 0)
+    }
+
     /// The recording bar opens with the last of Video and GIF; a Studio take is never kept for the next.
     @Test func studioIsNotKeptForTheNextRecording() throws {
         let suite = "OMSCoreTests-\(UUID().uuidString)"
@@ -31,6 +91,34 @@ struct SettingsStoreTests {
         // Kept by a version before this one.
         defaults.set(RecordingOutput.studio.rawValue, forKey: "recordingOutput")
         #expect(SettingsStore(defaults: defaults).recordingOutput == .video)
+    }
+
+    /// Sound alone is Record Audio's: the bar never opens on it, whatever was kept.
+    @Test func soundAloneIsNeverKeptAsTheBarsChoice() throws {
+        let suite = "OMSCoreTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsStore(defaults: defaults)
+        settings.recordingOutput = .gif
+        settings.recordingOutput = .audio
+        #expect(settings.recordingOutput == .gif)
+        #expect(SettingsStore(defaults: defaults).recordingOutput == .gif)
+        defaults.set(RecordingOutput.audio.rawValue, forKey: "recordingOutput")
+        #expect(SettingsStore(defaults: defaults).recordingOutput == .video)
+    }
+
+    /// Voice Isolation changes how a voice sounds: off until it is turned on, and kept once it is.
+    @Test func voiceIsolationIsOffUntilTurnedOn() throws {
+        let suite = "OMSCoreTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = SettingsStore(defaults: defaults)
+        #expect(!settings.recordingIsolatesVoice)
+        settings.recordingIsolatesVoice = true
+        #expect(SettingsStore(defaults: defaults).recordingIsolatesVoice)
+        settings.resetToDefaults()
+        #expect(!settings.recordingIsolatesVoice)
+        #expect(!SettingsStore(defaults: defaults).recordingIsolatesVoice)
     }
 
     @Test func watermarkStyleFileCounterAndExtendedPreferencesPersistAndClamp() throws {

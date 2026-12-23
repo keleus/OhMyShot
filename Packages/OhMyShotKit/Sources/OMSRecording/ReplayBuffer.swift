@@ -5,49 +5,66 @@ import OMSCore
 import OSLog
 import ScreenCaptureKit
 
-/// The last 15 seconds of a display, kept while it runs so what just happened can be saved (macOS 27's
-/// SCClipBufferingOutput).
+/// Continuous hardware-encoded rolling Instant Replay buffer for one display (macOS 15+).
 ///
-/// ScreenCaptureKit keeps the buffer itself, encoded, in its own process; this runs the stream and asks it
-/// for a clip. What the spike measured (Docs/perf.md › Replay spike) shapes it: the stream has to hand its
-/// frames to the app too, or the buffer holds no video, so they come and are dropped; the buffer encodes
-/// H.264 at the stream's size, so the frames are scaled to fit 4096; it keeps samples by time, so after 15
-/// still seconds there is nothing to save; the export refuses a file that is there already; and a clip has
-/// the system's sound first, then the microphone, each a track of its own.
-@available(macOS 27, *)
+/// Runs a low-overhead ScreenCaptureKit stream feeding `ReplayRingBuffer` directly on the stream's serial
+/// utility queue. Video frames are hardware-encoded (HEVC or H.264) into a rolling in-memory GOP ring
+/// (15 seconds up to 5 minutes) with zero SSD writes while buffering and instant passthrough clip export.
 @MainActor
 public final class ReplayBuffer {
     /// What to buffer and how.
     public struct Request {
+        /// Configure the source before handing it to the buffer; it is read-only while starting or capturing.
         public var filter: SCContentFilter
-        /// The frames' size in pixels, as `size(fitting:_:)` makes it.
+        /// The frames' size in pixels (even dimensions).
         public var width: Int
         public var height: Int
         public var framesPerSecond: Int
+        /// Rolling buffer duration in seconds (e.g. 15, 30, 60, 120, 180, 300).
+        public var duration: TimeInterval
+        /// Whether to prefer HEVC hardware encoding (smaller RAM ring and >4096 px support).
+        public var prefersHEVC: Bool
         public var showsCursor: Bool
-        /// The microphone buffered with the system's sound, or nil for none.
+        /// Whether system audio is captured into the rolling buffer.
+        public var capturesSystemAudio: Bool
+        /// The microphone buffered alongside system audio, or nil when excluded.
         public var microphone: RecordingAudio.Microphone?
-        /// Leaves this app's own sounds out. A stream of one of this app's windows hears only this app, and
-        /// with nothing to hear, the clip came out a few frames long.
+        /// Initial live mute state for the microphone.
+        public var isMicrophoneMuted: Bool
+        /// Leaves this app's own sounds out. A stream of one of this app's windows hears only this app, so
+        /// scripted debug checks may set this to false.
         public var excludesOwnSound: Bool
 
         public init(
-            filter: SCContentFilter, width: Int, height: Int, framesPerSecond: Int, showsCursor: Bool, microphone: RecordingAudio.Microphone?,
+            filter: SCContentFilter,
+            width: Int,
+            height: Int,
+            framesPerSecond: Int,
+            duration: TimeInterval = 30,
+            prefersHEVC: Bool = true,
+            showsCursor: Bool,
+            capturesSystemAudio: Bool = true,
+            microphone: RecordingAudio.Microphone?,
+            isMicrophoneMuted: Bool = false,
             excludesOwnSound: Bool = true
         ) {
             self.filter = filter
             self.width = width
             self.height = height
             self.framesPerSecond = framesPerSecond
+            self.duration = duration
+            self.prefersHEVC = prefersHEVC
             self.showsCursor = showsCursor
+            self.capturesSystemAudio = capturesSystemAudio
             self.microphone = microphone
+            self.isMicrophoneMuted = isMicrophoneMuted
             self.excludesOwnSound = excludesOwnSound
         }
     }
 
     public enum ReplayError: Error, Equatable {
         case notRunning
-        /// Nothing on screen changed in the last 15 seconds, so the buffer holds no frame.
+        /// No video frames have arrived yet since buffering began.
         case nothingChanged
     }
 
@@ -59,47 +76,105 @@ public final class ReplayBuffer {
         case bufferFailed
     }
 
-    /// How much is kept: ScreenCaptureKit's most.
+    /// Legacy 15-second baseline constant.
     nonisolated public static let length: TimeInterval = 15
-    /// The longest side the buffer's encoder takes: H.264's, with no choosing HEVC.
+    /// The longest side H.264 hardware encoding accepts.
     nonisolated public static let largestSide = RecordingFormat.largestH264Side
+    /// The longest side HEVC hardware encoding accepts (8K UHD).
+    nonisolated public static let largestHEVCSide = 8192
 
     public let request: Request
     public private(set) var isRunning = false
     private var isStarting = false
+    private var isStopping = false
     private var stopRequestedWhileStarting = false
     /// The buffer stopped on its own, and why: the stream ended (the display went away, Screen Recording was
     /// turned off) or the buffer failed. Either way it is gone.
     public var onStopped: ((Ending) -> Void)?
 
     private var stream: SCStream?
-    private var buffering: SCClipBufferingOutput?
+    private var ring: ReplayRingBuffer?
+    private let exports = ReplayExports()
     private let output = ReplayOutput()
-    private let queue = DispatchSerialQueue(label: "OhMyShot.replay", qos: .utility)
+    private let worker = ReplayCaptureWorker()
     private var leases: [ActiveResources.Lease] = []
     private var activity: (any NSObjectProtocol)?
-    /// Kept from App Nap, so the frames the buffer needs keep coming; never from idle sleep, nor the display from its
-    /// own: the buffer runs while the Mac is left alone, unlike a recording.
+    /// Kept from App Nap so frames keep arriving; never blocks idle sleep or display sleep because Instant Replay
+    /// runs continuously in the background, unlike an active screen recording.
     static let activityOptions: ProcessInfo.ActivityOptions = [.userInitiatedAllowingIdleSystemSleep]
 
     public init(_ request: Request) {
         self.request = request
     }
 
-    /// The audio tracks a saved clip has, in order: the system's sound, then the microphone when buffered.
+    /// The audio tracks configured for this buffer, in track order.
     public var audioTracks: [RecordingWriter.Track] {
-        [.systemAudio] + (request.microphone == nil ? [] : [.microphone])
+        (request.capturesSystemAudio ? [.systemAudio] : []) + (request.microphone == nil ? [] : [.microphone])
     }
 
-    /// The size a display of `width` × `height` pixels is buffered at: as it is, or scaled to fit
-    /// `largestSide` on both sides; both even.
+    /// The video encoding format chosen for this buffer.
+    public var encodingFormat: RecordingFormat {
+        RecordingFormat.choose(
+            width: request.width,
+            height: request.height,
+            framesPerSecond: request.framesPerSecond,
+            prefersHEVC: request.prefersHEVC
+        )
+    }
+
+    /// Current rolling buffer duration in seconds; updates the live ring immediately without restarting the stream.
+    public var maxDuration: TimeInterval {
+        get { ring?.maxDuration ?? request.duration }
+        set { ring?.maxDuration = newValue }
+    }
+
+    /// Live microphone mute state; toggles immediately without restarting the stream.
+    public var isMicrophoneMuted: Bool {
+        get { ring?.isMicrophoneMuted ?? request.isMicrophoneMuted }
+        set { ring?.isMicrophoneMuted = newValue }
+    }
+
+    /// Live fill and memory stats for HUD, overlay, and menu bar display.
+    public var stats: ReplayRingBuffer.Stats {
+        ring?.stats() ?? ReplayRingBuffer.Stats(
+            bufferedSeconds: 0,
+            maxDuration: request.duration,
+            estimatedBytes: 0,
+            videoSampleCount: 0,
+            hasVideo: false
+        )
+    }
+
+    /// Loudest microphone meter reading (`0...1`) since last call; nil when the microphone is not buffered.
+    public func takeMicrophoneLevel() -> Double? {
+        guard request.microphone != nil else { return nil }
+        return ring?.takeMicrophoneLevel() ?? 0
+    }
+
+    /// The size a display of `width` × `height` pixels is buffered at within H.264's 4096-pixel hardware limit; both even.
     nonisolated public static func size(fitting width: Int, _ height: Int) -> (width: Int, height: Int) {
-        let scale = min(1, Double(largestSide) / Double(max(width, height, 1)))
-        func fitted(_ side: Int) -> Int { max(2, min(largestSide, Int((Double(side) * scale).rounded())) & ~1) }
+        size(fitting: width, height, maxSide: largestSide)
+    }
+
+    /// The size a display of `width` × `height` pixels is buffered at for `resolution` and codec preference; both even.
+    nonisolated public static func size(
+        fitting width: Int,
+        _ height: Int,
+        resolution: RecordingResolution,
+        prefersHEVC: Bool
+    ) -> (width: Int, height: Int) {
+        let resolved = resolution.resolvedSize(sourceWidth: width, sourceHeight: height)
+        let cap = prefersHEVC ? largestHEVCSide : largestSide
+        return size(fitting: resolved.width, resolved.height, maxSide: cap)
+    }
+
+    nonisolated private static func size(fitting width: Int, _ height: Int, maxSide: Int) -> (width: Int, height: Int) {
+        let scale = min(1, Double(maxSide) / Double(max(width, height, 1)))
+        func fitted(_ side: Int) -> Int { max(2, min(maxSide, Int((Double(side) * scale).rounded())) & ~1) }
         return (fitted(width), fitted(height))
     }
 
-    static func configuration(for request: Request) -> SCStreamConfiguration {
+    static func configuration(for request: Request) -> sending SCStreamConfiguration {
         let configuration = SCStreamConfiguration()
         configuration.width = request.width
         configuration.height = request.height
@@ -111,99 +186,134 @@ public final class ReplayBuffer {
         configuration.showsCursor = request.showsCursor
         configuration.scalesToFit = true
         configuration.preservesAspectRatio = true
-        configuration.capturesAudio = true
+        configuration.capturesAudio = request.capturesSystemAudio
         configuration.excludesCurrentProcessAudio = request.excludesOwnSound
         configuration.sampleRate = RecordingAudio.sampleRate
         configuration.channelCount = 2
         configuration.captureMicrophone = request.microphone != nil
         configuration.microphoneCaptureDeviceID = request.microphone?.deviceID
-        configuration.streamName = "OhMyShot Replay"
+        configuration.streamName = "OhMyShot Instant Replay"
         return configuration
     }
 
-    /// Starts buffering. Throws when the stream cannot start; nothing is left running then.
-    public func start() async throws {
-        guard !isRunning, !isStarting else { return }
+    /// Starts buffering if the display is still wanted after preparation. A failed or withdrawn start leaves no stream running.
+    public func start(whileWanted wanted: @MainActor () -> Bool = { true }) async throws {
+        guard !isRunning, !isStarting, !isStopping, wanted() else { return }
         isStarting = true
         stopRequestedWhileStarting = false
-        let stream = SCStream(filter: request.filter, configuration: Self.configuration(for: request), delegate: output)
+        defer {
+            isStarting = false
+            stopRequestedWhileStarting = false
+        }
+
+        let format = encodingFormat
+        nonisolated(unsafe) let filter = request.filter
+        let (ringBuffer, stream) = try await worker.prepare(
+            format: format, duration: request.duration, filter: filter,
+            configuration: Self.configuration(for: request), output: output
+        )
+        if stopRequestedWhileStarting || Task.isCancelled || !wanted() {
+            await worker.close(ringBuffer)
+            try Task.checkCancellation()
+            return
+        }
+
+        ringBuffer.isMicrophoneMuted = request.isMicrophoneMuted
+        output.attach(ring: ringBuffer)
         output.onStop = { [weak self] error in
             Task { @MainActor in await self?.stopped(.streamStopped, error) }
         }
-        output.onFail = { [weak self] error in
-            Task { @MainActor in await self?.stopped(.bufferFailed, error) }
-        }
-        let buffering: SCClipBufferingOutput
+
         do {
-            try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: queue)
+            try stream.addStreamOutput(output, type: .screen, sampleHandlerQueue: worker.queue)
+            if request.capturesSystemAudio {
+                try stream.addStreamOutput(output, type: .audio, sampleHandlerQueue: worker.queue)
+            }
+            if request.microphone != nil {
+                try stream.addStreamOutput(output, type: .microphone, sampleHandlerQueue: worker.queue)
+            }
             try await stream.startCapture()
-            let clipOutput = SCClipBufferingOutput(delegate: output)
-            try stream.addClipBufferingOutput(clipOutput)
-            buffering = clipOutput
+            try Task.checkCancellation()
         } catch {
-            isStarting = false
-            stopRequestedWhileStarting = false
+            output.detach()
             try? await stream.stopCapture()
+            await worker.close(ringBuffer)
             throw error
         }
-        isStarting = false
-        if stopRequestedWhileStarting {
-            stopRequestedWhileStarting = false
-            try? stream.removeClipBufferingOutput(buffering)
+
+        if stopRequestedWhileStarting || !wanted() {
+            output.detach()
             try? await stream.stopCapture()
-            Log.recording.notice("Replay cancelled during startup")
+            await worker.close(ringBuffer)
+            Log.recording.notice("Instant Replay cancelled during startup")
             return
         }
-        self.buffering = buffering
+
+        self.ring = ringBuffer
         self.stream = stream
         isRunning = true
         leases = [ActiveResources.shared.acquire(.captureStream)]
-        activity = ProcessInfo.processInfo.beginActivity(options: Self.activityOptions, reason: "Keeping the last seconds of the screen")
-        Log.recording.notice("Replay buffering \(self.request.width, privacy: .public)x\(self.request.height, privacy: .public) at \(self.request.framesPerSecond, privacy: .public) fps, microphone \(self.request.microphone != nil, privacy: .public)")
+        activity = ProcessInfo.processInfo.beginActivity(options: Self.activityOptions, reason: "Keeping Instant Replay buffer")
+        Log.recording.notice("Instant Replay buffering \(format.width, privacy: .public)x\(format.height, privacy: .public) \(format.codec.rawValue, privacy: .public) at \(format.framesPerSecond, privacy: .public) fps for \(Int(self.request.duration), privacy: .public)s (mic: \(self.request.microphone != nil, privacy: .public))")
     }
 
-    /// Writes the last `length` seconds to `url`, a `.mov` (anything there is removed first: the export
-    /// refuses a file that is there). Throws `nothingChanged` when the buffer holds no frame.
-    public func save(to url: URL) async throws {
-        guard isRunning, let buffering else { throw ReplayError.notRunning }
-        try? FileManager.default.removeItem(at: url)
-        do {
-            try await buffering.exportClip(to: url, duration: Self.length)
-        } catch let error as NSError where error.domain == "com.apple.ReplayKit.RPRecordingErrorDomain" && error.code == -5822 {
-            // "Failed due to failure to process first sample buffer": replayd found no video samples.
-            throw ReplayError.nothingChanged
+    /// Exports the most recent `duration` seconds (defaults to the buffer's configured window) to `url` (a `.mov`)
+    /// without interrupting ongoing buffering.
+    @discardableResult
+    public func save(
+        to url: URL,
+        duration: TimeInterval? = nil,
+        sound: ReplaySound = .all
+    ) async throws -> ReplayRingBuffer.ExportOutcome {
+        let export = beginSaving(to: url, duration: duration, sound: sound)
+        return try await withTaskCancellationHandler { try await export.value } onCancel: { export.cancel() }
+    }
+
+    /// Reserve the ring synchronously, even if a display disappears before the export task can run.
+    public func beginSaving(
+        to url: URL, duration: TimeInterval?, sound: ReplaySound
+    ) -> Task<ReplayRingBuffer.ExportOutcome, any Error> {
+        guard isRunning, let ring else { return Task { throw ReplayError.notRunning } }
+        let system = request.capturesSystemAudio && sound.keepsSystem
+        let mic = request.microphone != nil && sound.keepsMicrophone
+        return exports.begin {
+            do {
+                return try await ring.export(to: url, duration: duration, includeSystemAudio: system, includeMicrophone: mic)
+            } catch ReplayRingBuffer.ExportError.noFrames {
+                throw ReplayError.nothingChanged
+            }
         }
     }
 
-    /// Stops buffering and lets the buffer go.
+    /// Stops capture first, retaining only the ring while a save is still reading it.
     public func stop() async {
         if isStarting {
             stopRequestedWhileStarting = true
             return
         }
         guard isRunning else { return }
-        isRunning = false
-        if let buffering, let stream { try? stream.removeClipBufferingOutput(buffering) }
-        buffering = nil
-        if let stream { try? await stream.stopCapture() }
-        stream = nil
-        release()
-        Log.recording.notice("Replay stopped")
+        await tearDown(stopStream: true)
+        Log.recording.notice("Instant Replay stopped")
     }
 
     private func stopped(_ ending: Ending, _ error: any Error) async {
         guard isRunning else { return }
-        Log.recording.error("The replay stopped on its own (\(String(describing: ending), privacy: .public)): \(String(describing: error), privacy: .public)")
+        Log.recording.error("Instant Replay stopped on its own (\(String(describing: ending), privacy: .public)): \(String(describing: error), privacy: .public)")
+        await tearDown(stopStream: ending == .bufferFailed)
+        onStopped?(ending)
+    }
+
+    private func tearDown(stopStream: Bool) async {
         isRunning = false
-        // A buffer that failed leaves its stream running, with the system's capture indicator on: stop it.
-        if ending == .bufferFailed, let stream {
-            if let buffering { try? stream.removeClipBufferingOutput(buffering) }
-            try? await stream.stopCapture()
-        }
-        buffering = nil
+        isStopping = true
+        defer { isStopping = false }
+        output.detach()
+        if stopStream, let stream { try? await stream.stopCapture() }
         stream = nil
         release()
-        onStopped?(ending)
+        await exports.finish()
+        if let ring { await worker.close(ring) }
+        ring = nil
     }
 
     private func release() {
@@ -213,21 +323,77 @@ public final class ReplayBuffer {
     }
 }
 
-/// Takes the replay stream's frames, which the buffer needs the app to take, and drops them; hears the
-/// stream stop and the buffer fail. Called on the stream's queue: never isolated to the main actor.
-@available(macOS 27, *)
-nonisolated private final class ReplayOutput: NSObject, SCStreamOutput, SCStreamDelegate, SCClipBufferingOutputDelegate, @unchecked Sendable {
-    /// Set before the stream starts: the stream ended, or the buffer failed while it went on.
-    var onStop: (@Sendable (any Error) -> Void)?
-    var onFail: (@Sendable (any Error) -> Void)?
+/// Unplugging a screen must stop both audio and video immediately, even during a long clip export.
+@MainActor
+final class ReplayExports {
+    private var pending: [UUID: Task<ReplayRingBuffer.ExportOutcome, any Error>] = [:]
 
-    func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {}
+    func begin(
+        _ export: @escaping @MainActor () async throws -> ReplayRingBuffer.ExportOutcome
+    ) -> Task<ReplayRingBuffer.ExportOutcome, any Error> {
+        let id = UUID()
+        let task = Task {
+            defer { pending[id] = nil }
+            return try await export()
+        }
+        pending[id] = task
+        return task
+    }
+
+    func finish() async {
+        for export in pending.values { _ = await export.result }
+    }
+}
+
+private actor ReplayCaptureWorker {
+    nonisolated let queue = DispatchSerialQueue(label: "OhMyShot.replay", qos: .utility)
+    nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
+
+    func prepare(
+        format: RecordingFormat, duration: TimeInterval, filter: sending SCContentFilter,
+        configuration: sending SCStreamConfiguration, output: ReplayOutput
+    ) throws -> sending (ReplayRingBuffer, SCStream) {
+        try Task.checkCancellation()
+        let ring = try ReplayRingBuffer(format: format, maxDuration: duration)
+        return (ring, SCStream(filter: filter, configuration: configuration, delegate: output))
+    }
+
+    func close(_ ring: ReplayRingBuffer) {
+        ring.close()
+    }
+}
+
+/// Receives screen, system audio, and microphone sample buffers directly on the stream's serial utility queue
+/// and feeds `ReplayRingBuffer` with zero main-actor hops.
+nonisolated private final class ReplayOutput: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendable {
+    var onStop: (@Sendable (any Error) -> Void)?
+    private let lock = NSLock()
+    private var ring: ReplayRingBuffer?
+
+    func attach(ring: ReplayRingBuffer) {
+        lock.withLock { self.ring = ring }
+    }
+
+    func detach() {
+        lock.withLock { self.ring = nil }
+    }
+
+    func stream(_ stream: SCStream, didOutputSampleBuffer sampleBuffer: CMSampleBuffer, of type: SCStreamOutputType) {
+        guard sampleBuffer.isValid else { return }
+        switch type {
+        case .screen:
+            guard let pixelBuffer = sampleBuffer.completedScreenImage else { return }
+            lock.withLock { ring }?.appendVideoFrame(pixelBuffer, presentationTime: sampleBuffer.presentationTimeStamp)
+        case .audio:
+            lock.withLock { ring }?.appendAudio(sampleBuffer, to: .systemAudio)
+        case .microphone:
+            lock.withLock { ring }?.appendAudio(sampleBuffer, to: .microphone)
+        @unknown default:
+            break
+        }
+    }
 
     func stream(_ stream: SCStream, didStopWithError error: any Error) {
         onStop?(error)
-    }
-
-    func clipBufferingOutput(_ clipBufferingOutput: SCClipBufferingOutput, didFailWithError error: any Error) {
-        onFail?(error)
     }
 }

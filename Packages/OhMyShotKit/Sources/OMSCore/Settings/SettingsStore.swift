@@ -43,6 +43,14 @@ public final class SettingsStore {
         didSet { defaults.set(playSounds, forKey: Key.playSounds) }
     }
 
+    /// The Settings window shows what is behind it through Liquid Glass, as the capture menu in the menu bar does,
+    /// rather than on its opaque background (Settings › General › Appearance). Off by default: Liquid Glass is kept for
+    /// small controls, and rows of settings read best on an opaque ground. Only macOS 26 and later draw it, and Reduce
+    /// Transparency and Increase Contrast keep the window opaque whatever this says.
+    public var settingsWindowUsesGlass: Bool {
+        didSet { defaults.set(settingsWindowUsesGlass, forKey: Key.settingsWindowUsesGlass) }
+    }
+
     /// Whether this app may send daily usage counts.
     public var sendsUsageData: Bool {
         didSet {
@@ -62,6 +70,17 @@ public final class SettingsStore {
     public var automationEnabled: Bool {
         didSet { defaults.set(automationEnabled, forKey: Key.automationEnabled) }
     }
+
+    /// Whether the built-in local MCP server bridge is enabled for AI-assisted video editing (Claude Code, Codex, Cursor).
+    /// Off by default: zero background sockets or listeners until explicitly turned on.
+    public var mcpEnabled: Bool {
+        didSet {
+            defaults.set(mcpEnabled, forKey: Key.mcpEnabled)
+            if mcpEnabled != oldValue { onMCPEnabledChange?(mcpEnabled) }
+        }
+    }
+
+    @ObservationIgnored public var onMCPEnabledChange: ((Bool) -> Void)?
 
     /// Bundle identifiers the user allowed to send commands, or `command-line` for scripts.
     public var approvedAutomationCallers: [String] {
@@ -224,6 +243,14 @@ public final class SettingsStore {
         didSet { defaults.set(captureTextOpensInWindow, forKey: Key.captureTextOpensInWindow) }
     }
 
+    /// Capture Text's selection, highlighted while its text is read, breathes once the reading takes over a second and
+    /// fades once the text is copied (quickly, with the beep, when there was none). Off, it keeps still and goes at once,
+    /// for captures one after another; so do Capture Formula's, Translate Area's, and Translate Text's. On by default;
+    /// Reduce Motion keeps it still whatever this says.
+    public var animatesTextSelection: Bool {
+        didSet { defaults.set(animatesTextSelection, forKey: Key.animatesTextSelection) }
+    }
+
     /// After Capture Text: also show a card with what was copied. Off by default: the selection's
     /// highlight fading out says the text is on the clipboard.
     public var showTextResult: Bool {
@@ -357,6 +384,12 @@ public final class SettingsStore {
     /// The actual-size lens's size; Small leaves more of the screen visible.
     public var captureLoupeSize: CaptureLoupeSize {
         didSet { defaults.set(captureLoupeSize.rawValue, forKey: Key.captureLoupeSize) }
+    }
+
+    /// When the capture overlay lists the keys that work right then in a panel in a corner of the screen: always (the
+    /// default, so they are found without knowing ?), once ? is pressed, or never.
+    public var shortcutHints: ShortcutHints {
+        didSet { defaults.set(shortcutHints.rawValue, forKey: Key.shortcutHints) }
     }
 
     /// The shape Shift keeps while an area is dragged out, as "16:9"; empty for a square.
@@ -531,6 +564,12 @@ public final class SettingsStore {
         didSet { defaults.set(recordingMicrophoneID, forKey: Key.recordingMicrophoneID) }
     }
 
+    /// Whether the voice is isolated in the microphone of a recording once it is recorded, its background noise taken
+    /// away (`VoiceIsolation`). Off: it changes the voice too, and finishing takes longer.
+    public var recordingIsolatesVoice: Bool {
+        didSet { defaults.set(recordingIsolatesVoice, forKey: Key.recordingIsolatesVoice) }
+    }
+
     /// Whether the small bar with the time, Pause, Restart, Delete, and Stop shows by what is recorded.
     public var recordingShowsControls: Bool {
         didSet { defaults.set(recordingShowsControls, forKey: Key.recordingShowsControls) }
@@ -575,7 +614,8 @@ public final class SettingsStore {
     /// Studio, which leaves the pointer and the camera out for Studio to draw, is never followed by another by mistake.
     public var recordingOutput: RecordingOutput {
         didSet {
-            if recordingOutput == .studio {
+            // Sound alone is Record Audio's, never the bar's.
+            if recordingOutput == .studio || recordingOutput == .audio {
                 recordingOutput = oldValue
             } else {
                 defaults.set(recordingOutput.rawValue, forKey: Key.recordingOutput)
@@ -588,14 +628,134 @@ public final class SettingsStore {
         didSet { defaults.set(recordingGIFFrameRate, forKey: Key.recordingGIFFrameRate) }
     }
 
+    /// Whether recordings automatically zoom into clicks up to 10×.
+    public var recordingClickToZoom: Bool {
+        didSet { defaults.set(recordingClickToZoom, forKey: Key.recordingClickToZoom) }
+    }
+
+    /// Zoom factor used for click-to-zoom (1.2× to 10×).
+    public var recordingClickZoomScale: Double {
+        didSet {
+            let clamped = Self.clampedRecordingZoom(recordingClickZoomScale)
+            if clamped != recordingClickZoomScale { recordingClickZoomScale = clamped; return }
+            defaults.set(clamped, forKey: Key.recordingClickZoomScale)
+        }
+    }
+
+    /// Whether the recording camera smoothly follows the mouse pointer throughout the recording.
+    public var recordingFollowMouse: Bool {
+        didSet { defaults.set(recordingFollowMouse, forKey: Key.recordingFollowMouse) }
+    }
+
+    /// Zoom factor used while following the mouse pointer (1.2× to 10×).
+    public var recordingFollowZoomScale: Double {
+        didSet {
+            let clamped = Self.clampedRecordingZoom(recordingFollowZoomScale)
+            if clamped != recordingFollowZoomScale { recordingFollowZoomScale = clamped; return }
+            defaults.set(clamped, forKey: Key.recordingFollowZoomScale)
+        }
+    }
+
+    /// Whether zoomed frames use sharp bicubic + luminance sharpening to keep UI text crisp up to 10×.
+    public var recordingSharpZoom: Bool {
+        didSet { defaults.set(recordingSharpZoom, forKey: Key.recordingSharpZoom) }
+    }
+
+    /// Zoom presets offered in Settings and the recording bar (up to 10×).
+    public static let recordingZoomPresets: [Double] = [1.5, 2.0, 3.0, 5.0, 8.0, 10.0]
+
+    public nonisolated static func clampedRecordingZoom(_ value: Double) -> Double {
+        guard value.isFinite else { return 2.5 }
+        return min(max(value, 1.2), 10.0)
+    }
+
     /// The GIF frame rates Settings offers.
     public static let recordingGIFFrameRates = [10, 15, 20, 30]
 
-    /// What clips saved from the replay keep of the sound buffered with them. Chosen in the menu bar's replay
-    /// menu; remembered, though the replay itself stops when the app quits.
+    /// What clips saved from Instant Replay keep of the sound buffered with them.
     public var replaySound: ReplaySound {
         didSet { defaults.set(replaySound.rawValue, forKey: Key.replaySound) }
     }
+
+    /// Whether Instant Replay stays armed continuously (remembered across app launches).
+    public var replayEnabled: Bool {
+        didSet { defaults.set(replayEnabled, forKey: Key.replayEnabled) }
+    }
+
+    /// How many seconds of recent screen activity Instant Replay keeps in its rolling buffer.
+    public var replayDuration: ReplayDuration {
+        didSet { defaults.set(replayDuration.rawValue, forKey: Key.replayDuration) }
+    }
+
+    public var replayQuickSaveDuration: ReplayDuration {
+        didSet { defaults.set(replayQuickSaveDuration.rawValue, forKey: Key.replayQuickSaveDuration) }
+    }
+
+    public var effectiveReplayQuickSaveDuration: ReplayDuration {
+        replayQuickSaveDuration.limited(to: replayDuration)
+    }
+
+    /// Output resolution cap for Instant Replay buffers. Defaults to 1080p for low memory and CPU overhead.
+    public var replayResolution: RecordingResolution {
+        didSet { defaults.set(replayResolution.rawValue, forKey: Key.replayResolution) }
+    }
+
+    /// Frame rate for Instant Replay buffers (30 or 60 fps).
+    public var replayFrameRate: Int {
+        didSet { defaults.set(replayFrameRate, forKey: Key.replayFrameRate) }
+    }
+
+    /// Effective Instant Replay frame rate: steps down to 30 in Low Power Mode.
+    public var replayFramesPerSecond: Int {
+        ProcessInfo.processInfo.isLowPowerModeEnabled ? min(replayFrameRate, 30) : replayFrameRate
+    }
+
+    /// Whether Instant Replay prefers HEVC hardware encoding (smaller ring buffer and >4096 px support).
+    public var replayPrefersHEVC: Bool {
+        didSet { defaults.set(replayPrefersHEVC, forKey: Key.replayPrefersHEVC) }
+    }
+
+    /// Live microphone mute state for Instant Replay; toggles immediately without restarting active buffers.
+    public var replayMicrophoneMuted: Bool {
+        didSet { defaults.set(replayMicrophoneMuted, forKey: Key.replayMicrophoneMuted) }
+    }
+
+    /// Corner placement for the unobtrusive ShadowPlay-style on-screen status indicator (`.off` hides it).
+    public var replayHUDPosition: ReplayHUDPosition {
+        didSet { defaults.set(replayHUDPosition.rawValue, forKey: Key.replayHUDPosition) }
+    }
+
+    /// Whether saving an Instant Replay clip shows a non-intrusive corner toast notification with quick actions.
+    public var replayShowsSaveToast: Bool {
+        didSet { defaults.set(replayShowsSaveToast, forKey: Key.replayShowsSaveToast) }
+    }
+
+    /// Whether saving an Instant Replay clip plays a crisp confirmation sound (also respects global `playSounds`).
+    public var replayPlaysSaveSound: Bool {
+        didSet { defaults.set(replayPlaysSaveSound, forKey: Key.replayPlaysSaveSound) }
+    }
+
+    /// Which display(s) Instant Replay keeps in its rolling buffer.
+    public var replayTargetMode: ReplayTargetMode {
+        didSet { defaults.set(replayTargetMode.rawValue, forKey: Key.replayTargetMode) }
+    }
+
+    /// Only stable identities go to disk. A legacy list of display numbers proves no device's identity.
+    public var replayDisplays: ReplayDisplaySelection {
+        didSet {
+            defaults.set(replayDisplays.stored, forKey: Key.replayDisplays)
+            defaults.removeObject(forKey: Key.replayDisplayIDs)
+        }
+    }
+
+    /// Whether Instant Replay automatically pauses background buffering while macOS Low Power Mode is active.
+    public var replayPauseInLowPowerMode: Bool {
+        didSet { defaults.set(replayPauseInLowPowerMode, forKey: Key.replayPauseInLowPowerMode) }
+    }
+
+    /// Frame rates offered for Instant Replay.
+    public static let replayFrameRates = [30, 60]
+    public static let defaultReplayFrameRate = 30
 
     /// Hide Desktop Icons: a picture of the wallpaper covers them, and does again after a relaunch.
     public var hidesDesktopIcons: Bool {
@@ -616,6 +776,13 @@ public final class SettingsStore {
     /// to choose what to do with it. Off by default: a click frames the window.
     public var allInOneCapturesClickedWindow: Bool {
         didSet { defaults.set(allInOneCapturesClickedWindow, forKey: Key.allInOneCapturesClickedWindow) }
+    }
+
+    /// A window clicked or an area dragged over in All-In-One with nothing chosen first is marked up in place at once,
+    /// as Mark Up would, rather than framed with the bar of every way to take it (Settings › Capture › All-In-One ›
+    /// Go straight to Mark Up). Off by default: what is chosen is framed.
+    public var allInOneMarksUpChosenArea: Bool {
+        didSet { defaults.set(allInOneMarksUpChosenArea, forKey: Key.allInOneMarksUpChosenArea) }
     }
 
     /// All-In-One opens with the area it last captured, framed to adjust or take again. Off by default: All-In-One opens
@@ -820,9 +987,11 @@ public final class SettingsStore {
             .menuBarSectionOrder: [String](),
             .menuBarHiddenSections: [String](),
             .playSounds: true,
+            .settingsWindowUsesGlass: false,
             .sendsUsageData: false,
             .checksForUpdates: true,
             .automationEnabled: true,
+            .mcpEnabled: false,
             .copyAfterCapture: true,
             .uploadAfterCapture: false,
             .copyLinkAfterUpload: true,
@@ -845,6 +1014,7 @@ public final class SettingsStore {
             .historyRetention: Default.historyRetention.rawValue,
             .showTextResult: false,
             .captureTextOpensInWindow: false,
+            .animatesTextSelection: true,
             .textResultPosition: Default.textResultPosition.rawValue,
             .textResultCloseAfter: Self.defaultTextResultCloseAfter,
             .textRecognitionKeepsLineBreaks: true,
@@ -864,6 +1034,7 @@ public final class SettingsStore {
             .screenshotShowsCursor: false,
             .captureLoupeStyle: Default.captureLoupeStyle.rawValue,
             .captureLoupeSize: Default.captureLoupeSize.rawValue,
+            .shortcutHints: Default.shortcutHints.rawValue,
             .areaShape: Default.areaShape,
             .snapSelectionToText: false,
             .showsCodesInSelection: true,
@@ -887,6 +1058,7 @@ public final class SettingsStore {
             .recordingsHideDock: false,
             .windowShadow: true,
             .allInOneCapturesClickedWindow: false,
+            .allInOneMarksUpChosenArea: false,
             .selfTimerDelay: Default.selfTimerDelay,
             .pinCornerRadius: 12.0,
             .pinShadow: true,
@@ -910,6 +1082,7 @@ public final class SettingsStore {
             .recordingSystemAudio: false,
             .recordingMicrophone: false,
             .recordingMicrophoneID: Default.recordingMicrophoneID,
+            .recordingIsolatesVoice: false,
             .recordingShowsControls: true,
             .recordingCamera: false,
             .recordingCameraID: Default.recordingCameraID,
@@ -922,7 +1095,23 @@ public final class SettingsStore {
             .recordingKeepsKeysForStudio: false,
             .recordingOutput: Default.recordingOutput.rawValue,
             .recordingGIFFrameRate: Default.recordingGIFFrameRate,
+            .recordingClickToZoom: false,
+            .recordingClickZoomScale: Default.recordingClickZoomScale,
+            .recordingFollowMouse: false,
+            .recordingFollowZoomScale: Default.recordingFollowZoomScale,
+            .recordingSharpZoom: true,
             .replaySound: Default.replaySound.rawValue,
+            .replayEnabled: false,
+            .replayDuration: Default.replayDuration.rawValue,
+            .replayQuickSaveDuration: Default.replayQuickSaveDuration.rawValue,
+            .replayResolution: Default.replayResolution.rawValue,
+            .replayFrameRate: Self.defaultReplayFrameRate,
+            .replayPrefersHEVC: true,
+            .replayMicrophoneMuted: false,
+            .replayHUDPosition: Default.replayHUDPosition.rawValue,
+            .replayShowsSaveToast: true,
+            .replayPlaysSaveSound: true,
+            .replayPauseInLowPowerMode: false,
             .quickAccessCorner: Default.quickAccessCorner.rawValue,
             .quickAccessSize: Default.quickAccessSize.rawValue,
             .quickAccessOffsetX: 0.0,
@@ -951,9 +1140,11 @@ public final class SettingsStore {
             hidden: Set(defaults.stringArray(forKey: Key.menuBarHiddenSections) ?? [])
         )
         playSounds = defaults.bool(forKey: Key.playSounds)
+        settingsWindowUsesGlass = defaults.bool(forKey: Key.settingsWindowUsesGlass)
         sendsUsageData = defaults.bool(forKey: Key.sendsUsageData)
         checksForUpdates = defaults.bool(forKey: Key.checksForUpdates)
         automationEnabled = defaults.bool(forKey: Key.automationEnabled)
+        mcpEnabled = defaults.bool(forKey: Key.mcpEnabled)
         approvedAutomationCallers = defaults.stringArray(forKey: Key.approvedAutomationCallers) ?? []
         exportDirectory = defaults.string(forKey: Key.exportDirectory).map { URL(filePath: $0, directoryHint: .isDirectory) }
             ?? URL.picturesDirectory
@@ -963,6 +1154,7 @@ public final class SettingsStore {
         screenshotShowsCursor = defaults.bool(forKey: Key.screenshotShowsCursor)
         captureLoupeStyle = defaults.string(forKey: Key.captureLoupeStyle).flatMap(CaptureLoupeStyle.init(rawValue:)) ?? Default.captureLoupeStyle
         captureLoupeSize = defaults.string(forKey: Key.captureLoupeSize).flatMap(CaptureLoupeSize.init(rawValue:)) ?? Default.captureLoupeSize
+        shortcutHints = defaults.string(forKey: Key.shortcutHints).flatMap(ShortcutHints.init(rawValue:)) ?? Default.shortcutHints
         // Only a shape the picker lists is kept; anything else, a square included, is a square.
         let shape = defaults.string(forKey: Key.areaShape) ?? Default.areaShape
         areaShape = AspectRatio.presets.dropFirst().contains { $0.label == shape } ? shape : Default.areaShape
@@ -995,6 +1187,7 @@ public final class SettingsStore {
         recordingSystemAudio = defaults.bool(forKey: Key.recordingSystemAudio)
         recordingMicrophone = defaults.bool(forKey: Key.recordingMicrophone)
         recordingMicrophoneID = defaults.string(forKey: Key.recordingMicrophoneID) ?? Default.recordingMicrophoneID
+        recordingIsolatesVoice = defaults.bool(forKey: Key.recordingIsolatesVoice)
         recordingShowsControls = defaults.bool(forKey: Key.recordingShowsControls)
         recordingCamera = defaults.bool(forKey: Key.recordingCamera)
         recordingCameraID = defaults.string(forKey: Key.recordingCameraID) ?? Default.recordingCameraID
@@ -1007,10 +1200,32 @@ public final class SettingsStore {
         recordingKeystrokeMode = defaults.string(forKey: Key.recordingKeystrokeMode).flatMap(KeystrokeMode.init(rawValue:)) ?? Default.recordingKeystrokeMode
         recordingKeepsKeysForStudio = defaults.bool(forKey: Key.recordingKeepsKeysForStudio)
         // Studio, kept before it was left out, opens as Video.
-        recordingOutput = defaults.string(forKey: Key.recordingOutput).flatMap(RecordingOutput.init(rawValue:)).flatMap { $0 == .studio ? nil : $0 } ?? Default.recordingOutput
+        recordingOutput = defaults.string(forKey: Key.recordingOutput).flatMap(RecordingOutput.init(rawValue:)).flatMap { $0 == .studio || $0 == .audio ? nil : $0 } ?? Default.recordingOutput
         let gifFrameRate = defaults.integer(forKey: Key.recordingGIFFrameRate)
         recordingGIFFrameRate = Self.recordingGIFFrameRates.contains(gifFrameRate) ? gifFrameRate : Default.recordingGIFFrameRate
+        recordingClickToZoom = defaults.bool(forKey: Key.recordingClickToZoom)
+        recordingClickZoomScale = Self.clampedRecordingZoom(defaults.double(forKey: Key.recordingClickZoomScale))
+        recordingFollowMouse = defaults.bool(forKey: Key.recordingFollowMouse)
+        recordingFollowZoomScale = Self.clampedRecordingZoom(defaults.double(forKey: Key.recordingFollowZoomScale))
+        recordingSharpZoom = defaults.bool(forKey: Key.recordingSharpZoom)
         replaySound = defaults.string(forKey: Key.replaySound).flatMap(ReplaySound.init(rawValue:)) ?? Default.replaySound
+        replayEnabled = defaults.bool(forKey: Key.replayEnabled)
+        replayDuration = ReplayDuration(rawValue: defaults.integer(forKey: Key.replayDuration)) ?? Default.replayDuration
+        replayQuickSaveDuration = ReplayDuration(rawValue: defaults.integer(forKey: Key.replayQuickSaveDuration)) ?? Default.replayQuickSaveDuration
+        replayResolution = defaults.string(forKey: Key.replayResolution).flatMap(RecordingResolution.init(rawValue:)) ?? Default.replayResolution
+        let savedReplayFPS = defaults.integer(forKey: Key.replayFrameRate)
+        replayFrameRate = Self.replayFrameRates.contains(savedReplayFPS) ? savedReplayFPS : Self.defaultReplayFrameRate
+        replayPrefersHEVC = defaults.bool(forKey: Key.replayPrefersHEVC)
+        replayMicrophoneMuted = defaults.bool(forKey: Key.replayMicrophoneMuted)
+        replayHUDPosition = defaults.string(forKey: Key.replayHUDPosition).flatMap(ReplayHUDPosition.init(rawValue:)) ?? Default.replayHUDPosition
+        replayShowsSaveToast = defaults.bool(forKey: Key.replayShowsSaveToast)
+        replayPlaysSaveSound = defaults.bool(forKey: Key.replayPlaysSaveSound)
+        let replayMode = defaults.string(forKey: Key.replayTargetMode)
+        let hasDisplayChoice = defaults.object(forKey: Key.replayDisplayIDs) != nil || defaults.data(forKey: Key.replayDisplays) != nil
+        replayTargetMode = replayMode.flatMap(ReplayTargetMode.init(rawValue:))
+            ?? (replayMode != nil || hasDisplayChoice ? .selectedDisplays : Default.replayTargetMode)
+        replayDisplays = ReplayDisplaySelection(stored: defaults.data(forKey: Key.replayDisplays))
+        replayPauseInLowPowerMode = defaults.bool(forKey: Key.replayPauseInLowPowerMode)
         hidesDesktopIcons = defaults.bool(forKey: Key.hidesDesktopIcons)
         let remembersArea = defaults.bool(forKey: Key.allInOneRemembersArea)
         allInOneRemembersArea = remembersArea
@@ -1043,6 +1258,7 @@ public final class SettingsStore {
         windowShadow = defaults.bool(forKey: Key.windowShadow)
         windowBackground = defaults.string(forKey: Key.windowBackground).flatMap(WindowBackground.init(rawValue:)) ?? .asScreenshots
         allInOneCapturesClickedWindow = defaults.bool(forKey: Key.allInOneCapturesClickedWindow)
+        allInOneMarksUpChosenArea = defaults.bool(forKey: Key.allInOneMarksUpChosenArea)
         // Only while it is remembered: an area kept before (when remembering was on by default, too) would otherwise come
         // back with L long after it was taken.
         allInOneArea = remembersArea
@@ -1095,6 +1311,7 @@ public final class SettingsStore {
         uploadAfterRecording = Self.recordingChoice(Key.uploadAfterRecording, startingAs: Key.uploadAfterCapture, in: defaults)
         historyRetention = defaults.string(forKey: Key.historyRetention).flatMap(HistoryRetention.init(rawValue:)) ?? Default.historyRetention
         captureTextOpensInWindow = defaults.bool(forKey: Key.captureTextOpensInWindow)
+        animatesTextSelection = defaults.bool(forKey: Key.animatesTextSelection)
         showTextResult = defaults.bool(forKey: Key.showTextResult)
         textResultPosition = defaults.string(forKey: Key.textResultPosition).flatMap(TextResultPosition.init(rawValue:)) ?? Default.textResultPosition
         // Invalid types must not become 0 (Never), as integer(forKey:) would make an unreadable string.
@@ -1146,10 +1363,12 @@ public final class SettingsStore {
         menuBarStyle = fresh.menuBarStyle
         menuBarSections = fresh.menuBarSections
         playSounds = fresh.playSounds
+        settingsWindowUsesGlass = fresh.settingsWindowUsesGlass
         sendsUsageData = fresh.sendsUsageData
         checksForUpdates = fresh.checksForUpdates
         automationEnabled = fresh.automationEnabled
         approvedAutomationCallers = fresh.approvedAutomationCallers
+        mcpEnabled = fresh.mcpEnabled
         copyAfterCapture = fresh.copyAfterCapture
         uploadAfterCapture = fresh.uploadAfterCapture
         copyLinkAfterUpload = fresh.copyLinkAfterUpload
@@ -1176,6 +1395,7 @@ public final class SettingsStore {
         asksForFileName = fresh.asksForFileName
         clipboardFormat = fresh.clipboardFormat
         captureTextOpensInWindow = fresh.captureTextOpensInWindow
+        animatesTextSelection = fresh.animatesTextSelection
         showTextResult = fresh.showTextResult
         textResultPosition = fresh.textResultPosition
         textResultCloseAfter = fresh.textResultCloseAfter
@@ -1197,6 +1417,7 @@ public final class SettingsStore {
         screenshotShowsCursor = fresh.screenshotShowsCursor
         captureLoupeStyle = fresh.captureLoupeStyle
         captureLoupeSize = fresh.captureLoupeSize
+        shortcutHints = fresh.shortcutHints
         areaShape = fresh.areaShape
         snapSelectionToText = fresh.snapSelectionToText
         showsCodesInSelection = fresh.showsCodesInSelection
@@ -1224,6 +1445,7 @@ public final class SettingsStore {
         recordingSystemAudio = fresh.recordingSystemAudio
         recordingMicrophone = fresh.recordingMicrophone
         recordingMicrophoneID = fresh.recordingMicrophoneID
+        recordingIsolatesVoice = fresh.recordingIsolatesVoice
         recordingShowsControls = fresh.recordingShowsControls
         recordingShowsKeystrokes = fresh.recordingShowsKeystrokes
         recordingKeystrokeMode = fresh.recordingKeystrokeMode
@@ -1233,10 +1455,29 @@ public final class SettingsStore {
         recordingCameraStyle = fresh.recordingCameraStyle
         recordingOutput = fresh.recordingOutput
         recordingGIFFrameRate = fresh.recordingGIFFrameRate
+        recordingClickToZoom = fresh.recordingClickToZoom
+        recordingClickZoomScale = fresh.recordingClickZoomScale
+        recordingFollowMouse = fresh.recordingFollowMouse
+        recordingFollowZoomScale = fresh.recordingFollowZoomScale
+        recordingSharpZoom = fresh.recordingSharpZoom
         replaySound = fresh.replaySound
+        replayEnabled = fresh.replayEnabled
+        replayDuration = fresh.replayDuration
+        replayQuickSaveDuration = fresh.replayQuickSaveDuration
+        replayResolution = fresh.replayResolution
+        replayFrameRate = fresh.replayFrameRate
+        replayPrefersHEVC = fresh.replayPrefersHEVC
+        replayMicrophoneMuted = fresh.replayMicrophoneMuted
+        replayHUDPosition = fresh.replayHUDPosition
+        replayShowsSaveToast = fresh.replayShowsSaveToast
+        replayPlaysSaveSound = fresh.replayPlaysSaveSound
+        replayTargetMode = fresh.replayTargetMode
+        replayDisplays = fresh.replayDisplays
+        replayPauseInLowPowerMode = fresh.replayPauseInLowPowerMode
         windowShadow = fresh.windowShadow
         windowBackground = fresh.windowBackground
         allInOneCapturesClickedWindow = fresh.allInOneCapturesClickedWindow
+        allInOneMarksUpChosenArea = fresh.allInOneMarksUpChosenArea
         allInOneRemembersArea = fresh.allInOneRemembersArea
         allInOneToolbar = fresh.allInOneToolbar
         allInOneToolbarPlacement = fresh.allInOneToolbarPlacement
@@ -1306,6 +1547,7 @@ public final class SettingsStore {
         static let liveTranslationPlacement = LiveTranslationPlacement.replace
         static let captureLoupeStyle = CaptureLoupeStyle.magnified
         static let captureLoupeSize = CaptureLoupeSize.small
+        static let shortcutHints = ShortcutHints.always
         /// A square.
         static let areaShape = ""
         static let selfTimerDelay = 5
@@ -1325,7 +1567,14 @@ public final class SettingsStore {
         static let recordingKeystrokeMode = KeystrokeMode.all
         static let recordingOutput = RecordingOutput.video
         static let recordingGIFFrameRate = 15
+        static let recordingClickZoomScale = 2.5
+        static let recordingFollowZoomScale = 2.0
         static let replaySound = ReplaySound.all
+        static let replayDuration = ReplayDuration.seconds30
+        static let replayQuickSaveDuration = ReplayDuration.seconds30
+        static let replayResolution = RecordingResolution.p1080
+        static let replayHUDPosition = ReplayHUDPosition.topRight
+        static let replayTargetMode = ReplayTargetMode.activeDisplay
         static let quickAccessCorner = QuickAccessCorner.bottomLeft
         static let quickAccessSize = QuickAccessSize.medium
         static let quickAccessCloseAfter = 0
@@ -1348,9 +1597,11 @@ public final class SettingsStore {
         case menuBarSectionOrder
         case menuBarHiddenSections
         case playSounds
+        case settingsWindowUsesGlass
         case sendsUsageData
         case checksForUpdates
         case automationEnabled
+        case mcpEnabled
         case approvedAutomationCallers
         case exportDirectory
         case recordingExportDirectory
@@ -1358,6 +1609,7 @@ public final class SettingsStore {
         case screenshotShowsCursor
         case captureLoupeStyle
         case captureLoupeSize
+        case shortcutHints
         case areaShape
         case snapSelectionToText
         case showsCodesInSelection
@@ -1385,6 +1637,7 @@ public final class SettingsStore {
         case recordingSystemAudio
         case recordingMicrophone
         case recordingMicrophoneID
+        case recordingIsolatesVoice
         case recordingShowsControls
         case recordingCamera
         case recordingCameraID
@@ -1396,7 +1649,26 @@ public final class SettingsStore {
         case recordingKeepsKeysForStudio
         case recordingOutput
         case recordingGIFFrameRate
+        case recordingClickToZoom
+        case recordingClickZoomScale
+        case recordingFollowMouse
+        case recordingFollowZoomScale
+        case recordingSharpZoom
         case replaySound
+        case replayEnabled
+        case replayDuration
+        case replayQuickSaveDuration
+        case replayResolution
+        case replayFrameRate
+        case replayPrefersHEVC
+        case replayMicrophoneMuted
+        case replayHUDPosition
+        case replayShowsSaveToast
+        case replayPlaysSaveSound
+        case replayTargetMode
+        case replayDisplayIDs
+        case replayDisplays
+        case replayPauseInLowPowerMode
         case copyAfterCapture
         case hidesDesktopIcons
         case allInOneRemembersArea
@@ -1421,6 +1693,7 @@ public final class SettingsStore {
         case windowShadow
         case windowBackground
         case allInOneCapturesClickedWindow
+        case allInOneMarksUpChosenArea
         case allInOneArea
         case quickAccessCorner
         case quickAccessSize
@@ -1460,6 +1733,7 @@ public final class SettingsStore {
         case uploadAfterRecording
         case historyRetention
         case captureTextOpensInWindow
+        case animatesTextSelection
         case showTextResult
         case textResultPosition
         case textResultCloseAfter

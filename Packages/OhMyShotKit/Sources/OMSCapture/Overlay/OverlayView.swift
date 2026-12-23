@@ -74,6 +74,8 @@ final class OverlayView: NSView {
     private var isSimulated = false
     /// In-place annotation has the display: its interface takes the input and draws the selection.
     private(set) var isAnnotating = false
+    /// In-place annotation is about to begin: the display is held for it, taking no input but Escape, which cancels.
+    private(set) var awaitsAnnotation = false
     /// An All-In-One session: its modes on the bar, its letter keys.
     private(set) var isAllInOne = false
     /// Whether the selection's edges snap to text, which the help then says.
@@ -105,6 +107,20 @@ final class OverlayView: NSView {
     let hintPill = ReadingCapsule()
     /// The keys of what is being chosen, a sentence a line, shown by ? near the display's edge.
     let keyList = ReadingCapsule()
+    /// The keys that work right then, a few words each, in a corner of the pointer's display (`ShortcutHints`).
+    let shortcutPanel = ShortcutPanel()
+    /// When the panel shows, as Settings say for the session; none until a session says.
+    private(set) var shortcutHints: ShortcutHints = .off
+    /// ? brought the panel up, where Settings show it only when asked.
+    var shortcutsRequested = false
+    /// The corner the panel stands in; nil while it is away.
+    var shortcutCorner: ShortcutCorner?
+    /// Where the pointer last was over a frame set up on this display, which has the pointer's moves then.
+    var setupPointer: CGPoint?
+    /// A frame set up on this display on its way out, whose keys the panel no longer lists.
+    var departingSubview: NSView?
+    /// A session is being set up: the panel waits until the pointer is placed.
+    private(set) var isResetting = false
     private let crosshairOutline = CAShapeLayer()
     private let crosshair = CAShapeLayer()
     private let loupeShadow = CAShapeLayer()
@@ -127,6 +143,7 @@ final class OverlayView: NSView {
     /// Copying text gets a lighter overlay than a screenshot: no dimming, no magnifier or readings, the
     /// system crosshair, and a selection drawn like selected text.
     private(set) var purpose: OverlayController.Purpose = .screenshot
+    private(set) var selectsLiveTranslation = false
     /// The notation picked colors are copied in, which the magnifier's reading shows while picking.
     private(set) var colorFormat: ColorFormat = .hex
     /// The ruler, while measuring.
@@ -170,11 +187,18 @@ final class OverlayView: NSView {
     /// (Customize Toolbar…); a mode left out keeps its letter.
     func reset(
         pointer globalPointer: CGPoint, mode: Mode, windows: [WindowTarget], showsToolbar: Bool, showsPointer: Bool = true,
-        purpose: OverlayController.Purpose = .screenshot, colorFormat: ColorFormat = .hex,
+        purpose: OverlayController.Purpose = .screenshot, selectsLiveTranslation: Bool = false, colorFormat: ColorFormat = .hex,
         captureLoupeStyle: CaptureLoupeStyle = .magnified, captureLoupeSize: CaptureLoupeSize = .small, measureUnit: MeasureUnit = .points,
         measureTolerance: MeasureTolerance = .medium, measureSnapsToContent: Bool = true,
-        allInOne: Bool = false, modes: ItemLayout = ItemLayout(), snapsToText: Bool = false, selfTimerDelay: Int? = nil
+        allInOne: Bool = false, modes: ItemLayout = ItemLayout(), snapsToText: Bool = false, selfTimerDelay: Int? = nil,
+        shortcutHints: ShortcutHints = .off
     ) {
+        isResetting = true
+        self.shortcutHints = shortcutHints
+        shortcutsRequested = false
+        shortcutCorner = nil
+        setupPointer = nil
+        withoutAnimation { shortcutPanel.layer.isHidden = true }
         clearTransientContent()
         self.mode = mode
         self.windows = windows
@@ -187,10 +211,12 @@ final class OverlayView: NSView {
         showsReading = false
         isSimulated = false
         isAnnotating = false
+        awaitsAnnotation = false
         isDraggingSelection = false
         capturedFrame = nil
         increasedContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         self.purpose = purpose
+        self.selectsLiveTranslation = purpose == .text && selectsLiveTranslation
         self.captureLoupeStyle = captureLoupeStyle
         self.captureLoupeSize = captureLoupeSize
         self.colorFormat = colorFormat
@@ -224,6 +250,8 @@ final class OverlayView: NSView {
             updatePointer(showsPointer && display.frame.contains(globalPointer) ? local(globalPointer) : nil)
             updateHintPill()
         }
+        isResetting = false
+        refreshShortcuts(animated: false)
     }
 
     /// Measure's ruler, cleared, under the crosshair, with the measurements pinned on this display under it.
@@ -283,6 +311,8 @@ final class OverlayView: NSView {
             loupeImage.contents = frame.image
             updatePointer(pointer)
         }
+        // C takes a color once there is a frame, and a frame set up here fits its area to it with B.
+        refreshShortcuts()
     }
 
     func showTransientContent(from snapshots: [TransientCaptureSnapshot], showsInWindowMode: Bool = false) {
@@ -386,7 +416,7 @@ final class OverlayView: NSView {
         reset(
             pointer: globalPointer, mode: .area, windows: [], showsToolbar: false, purpose: .measure, colorFormat: colorFormat,
             captureLoupeStyle: captureLoupeStyle, captureLoupeSize: captureLoupeSize, measureUnit: unit, measureTolerance: tolerance,
-            measureSnapsToContent: snapsToContent
+            measureSnapsToContent: snapsToContent, shortcutHints: shortcutHints
         )
         if let frame { show(frame, frozen: true) }
     }
@@ -397,7 +427,7 @@ final class OverlayView: NSView {
         let frame = capturedFrame
         reset(
             pointer: globalPointer, mode: .area, windows: [], showsToolbar: false, purpose: .color, colorFormat: colorFormat,
-            captureLoupeStyle: captureLoupeStyle, captureLoupeSize: captureLoupeSize
+            captureLoupeStyle: captureLoupeStyle, captureLoupeSize: captureLoupeSize, shortcutHints: shortcutHints
         )
         if let frame { show(frame, frozen: true) }
     }
@@ -472,15 +502,20 @@ final class OverlayView: NSView {
         leaveElements()
         measure?.clear()
         isAnnotating = false
+        awaitsAnnotation = false
         isDraggingSelection = false
         selfTimerDelay = nil
         showsSelfTimerBar = false
         selfTimerBar.isHidden = true
+        setupPointer = nil
         putKeysAway()
         for subview in subviews where subview !== toolbar && subview !== selfTimerBar {
             subview.removeFromSuperview()
         }
+        // The panel goes with the rest, and comes back where the display is shown again, as Settings said.
+        shortcutCorner = nil
         withoutAnimation {
+            shortcutPanel.layer.isHidden = true
             backdrop.contents = nil
             windowPreviews = []
             windowPreviewOcclusion = [:]
@@ -628,7 +663,12 @@ final class OverlayView: NSView {
     /// crosshair, magnifier, and All-In-One bar go, since its interface draws its own.
     func enterAnnotation() {
         isAnnotating = true
+        awaitsAnnotation = false
+        // A frame set up here lists its own keys, out of the pointer's way from where it was; in-place annotation's
+        // toolbar names its own, so the panel goes until then.
+        setupPointer = pointer
         putKeysAway()
+        refreshShortcuts()
         toolbar.isHidden = true
         selfTimerBar.isHidden = true
         withoutAnimation {
@@ -637,6 +677,18 @@ final class OverlayView: NSView {
             }
             for badge in lockedBadges { badge.layer.isHidden = true }
         }
+    }
+
+    /// Holds the display for in-place annotation about to begin (while the windows it marks up are taken): it shows
+    /// what it shows, but no selection is begun or changed meanwhile, the bars go as they will then, and Escape
+    /// cancels, as it will once marking up has begun.
+    func awaitAnnotation() {
+        isAnnotating = true
+        awaitsAnnotation = true
+        putKeysAway()
+        refreshShortcuts()
+        toolbar.isHidden = true
+        selfTimerBar.isHidden = true
     }
 
     /// A secondary display shows only the portion of the confirmed window within its panel.
@@ -656,6 +708,8 @@ final class OverlayView: NSView {
     /// selection overlay, keeping its captured frame and frozen backdrop intact.
     func leaveAnnotation(mode: Mode, windows: [WindowTarget], showsToolbar: Bool, pointer globalPointer: CGPoint) {
         isAnnotating = false
+        awaitsAnnotation = false
+        setupPointer = nil
         putKeysAway()
         for subview in subviews where subview !== toolbar && subview !== selfTimerBar {
             subview.removeFromSuperview()
@@ -722,6 +776,7 @@ final class OverlayView: NSView {
                     layer.isHidden = true
                 }
                 updateHintPill()
+                placeShortcuts()
             }
         } else {
             withoutAnimation { updatePointer(nil) }
@@ -860,6 +915,7 @@ final class OverlayView: NSView {
     private(set) var isDraggingSelection = false
 
     func show(selection: SelectionModel, showsReading: Bool, isDragging: Bool) {
+        let keysBefore = (isDraggingSelection, isKeyboardFraming)
         self.selection = selection
         self.showsReading = showsReading
         self.isDraggingSelection = isDragging
@@ -880,6 +936,14 @@ final class OverlayView: NSView {
             if hidesPicker || restoresPicker || toolbarFades { updatePointer(pointer) }
             updateHintPill()
         }
+        // A drag, and the keyboard's frame, have keys of their own; as the selection grows, the panel only keeps off it.
+        if keysBefore == (isDraggingSelection, isKeyboardFraming) {
+            placeShortcuts()
+        } else if purpose.takesPicture {
+            updateHelp()
+        } else {
+            refreshShortcuts()
+        }
     }
 
     /// Whether the pointer is over a floating bar, where the system's arrow shows and the crosshair and magnifier
@@ -890,6 +954,16 @@ final class OverlayView: NSView {
         if !toolbar.isHidden && toolbar.alphaValue > 0 && toolbar.frame.contains(point) { return true }
         if !selfTimerBar.isHidden && selfTimerBar.alphaValue > 0 && selfTimerBar.frame.contains(point) { return true }
         return false
+    }
+
+    /// What the shortcut panel keeps off where a corner allows: the selection's part on this display, its size, and the
+    /// magnifier with its reading.
+    var shortcutContent: [CGRect] {
+        var rects = [sizePill.layer, loupe, loupePill.layer].filter { !$0.isHidden }.map(\.frame)
+        if mode == .area, let rect = selection.rect?.intersection(display.frame), !rect.isNull, !rect.isEmpty {
+            rects.append(local(rect))
+        }
+        return rects
     }
 
     /// Puts the pointer somewhere without mouse input, for scripted checks; the real (hidden) pointer
@@ -904,6 +978,22 @@ final class OverlayView: NSView {
         layoutToolbar()
         layoutSelfTimerBar()
         withoutAnimation { updateHintPill() }
+        placeShortcuts()
+    }
+
+    /// A frame set up for what comes next lists its keys in the panel from the moment it is on the display.
+    override func didAddSubview(_ subview: NSView) {
+        super.didAddSubview(subview)
+        if subview is ShortcutListing { refreshShortcuts() }
+    }
+
+    /// A frame set up for what comes next takes its keys from the panel as it leaves.
+    override func willRemoveSubview(_ subview: NSView) {
+        super.willRemoveSubview(subview)
+        guard subview is ShortcutListing else { return }
+        departingSubview = subview
+        refreshShortcuts()
+        departingSubview = nil
     }
 
     /// Copying text keeps the system crosshair; a screenshot draws its own crosshair and magnifier.
@@ -974,6 +1064,7 @@ final class OverlayView: NSView {
             break
         case .measure:
             measure?.beginBox(at: point)
+            refreshShortcuts()
         case .screenshot, .text, .annotate, .record, .scroll:
             delegate?.overlayView(self, didPressAt: global(point))
         }
@@ -1019,6 +1110,7 @@ final class OverlayView: NSView {
         }
         if !selectedWindows.isEmpty { leaveElements() }
         withoutAnimation { updateSelectionLayers() }
+        refreshShortcuts()
         announceValue()
         delegate?.overlayView(self, didChangeSelectedWindows: selectedWindows)
     }
@@ -1028,7 +1120,7 @@ final class OverlayView: NSView {
         if mode == .window {
             let press = windowPress ?? (hoveredWindow, pickedElement?.frame)
             windowPress = nil
-            let allowsMultiple = purpose.choosesSeveralWindows
+            let allowsMultiple = purpose.choosesSeveralWindows && !selectsLiveTranslation
             if allowsMultiple, event.modifierFlags.contains(.shift), let target = press.target {
                 toggleSelectedWindow(target)
                 return
@@ -1064,6 +1156,7 @@ final class OverlayView: NSView {
     func finishMeasureBox(with modifiers: NSEvent.ModifierFlags) {
         measure?.endBox(snapping: modifiers.intersection([.command, .shift, .option, .control]).isEmpty)
         setAccessibilityValue(measure?.accessibilityValue)
+        refreshShortcuts()
         announceValue()
     }
 
@@ -1075,6 +1168,7 @@ final class OverlayView: NSView {
         if purpose == .measure, isDraggingMeasureBox {
             measure?.cancelBox()
             setAccessibilityValue(measure?.accessibilityValue)
+            refreshShortcuts()
             return
         }
         // Measure's menu, with something to pin or clear; with neither, a right-click cancels, as it does elsewhere.
@@ -1096,12 +1190,18 @@ final class OverlayView: NSView {
 
     override func keyDown(with event: NSEvent) {
         // In-place annotation answers its own keys; what it leaves reaches here and goes no further, so
-        // Space never switches to choosing a window under it.
+        // Space never switches to choosing a window under it. Until it has begun, Escape cancels here.
         guard !isAnnotating else {
-            super.keyDown(with: event)
+            if awaitsAnnotation, event.keyCode == 53 {
+                delegate?.overlayViewDidCancel(self)
+            } else {
+                super.keyDown(with: event)
+            }
             return
         }
         handleShortcut(event)
+        // What a key does can change what works next: a corner set, a box begun, a delay chosen.
+        refreshShortcuts()
     }
 
     /// ⌘C copies the ruler's measurement; the overlay stays for the next one. Any ⌘ key first puts away the keys ? showed,
@@ -1171,6 +1271,7 @@ final class OverlayView: NSView {
         selectedWindows = windows
         if !selectedWindows.isEmpty { leaveElements() }
         withoutAnimation { updateSelectionLayers() }
+        refreshShortcuts()
     }
 
     /// Shows the screen as it is now instead of as it was frozen, for a recording set up from a frozen All-In-One.
@@ -1278,11 +1379,14 @@ final class OverlayView: NSView {
         // Over what a frame set up for its next step draws on this view (its views lie over this view's own layers),
         // and over the lens raised there.
         keyList.layer.zPosition = 2
+        shortcutPanel.setScale(display.backingScale)
+        // Over a frame set up for its next step too, but under the lens raised over it while an edge is dragged.
+        shortcutPanel.layer.zPosition = 0.5
         windowPreviewLayer.frame = bounds
         windowPreviewLayer.masksToBounds = true
         occludedWindowOutline.frame = bounds
         occludedWindowShade.frame = bounds
-        for sublayer in [backdrop, transientContent, room, windowPreviewLayer, outline, border, occludedWindowShade, occludedWindowOutline, snapEdges, lockedOutline, lockedBorder, crosshairOutline, crosshair, loupeShadow, loupe, loupeRim, hintPill.layer, sizePill.layer, loupePill.layer, keyList.layer] {
+        for sublayer in [backdrop, transientContent, room, windowPreviewLayer, outline, border, occludedWindowShade, occludedWindowOutline, snapEdges, lockedOutline, lockedBorder, crosshairOutline, crosshair, loupeShadow, loupe, loupeRim, hintPill.layer, sizePill.layer, loupePill.layer, shortcutPanel.layer, keyList.layer] {
             root.addSublayer(sublayer)
         }
         withoutAnimation {
@@ -1363,6 +1467,9 @@ final class OverlayView: NSView {
         hintPill.applyAppearance(dark: isDark, contrast: increasedContrast)
         loupePill.applyAppearance(dark: isDark, contrast: increasedContrast)
         keyList.applyAppearance(dark: isDark, contrast: increasedContrast)
+        shortcutPanel.applyAppearance(
+            dark: isDark, contrast: increasedContrast, opaque: NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        )
         for badge in lockedBadges { badge.applyAppearance(dark: isDark, contrast: increasedContrast) }
         // Text: the selection reads as selected text (the system's selection color, lightly filled,
         // edged in the accent), over an undimmed screen. Screenshot: a white edge over a soft outline.
@@ -1427,6 +1534,9 @@ final class OverlayView: NSView {
     private func updatePointer(_ point: CGPoint?) {
         let hadPointer = pointer != nil
         pointer = point
+        // The panel goes where the pointer is, and keeps out of its way and the magnifier's; C takes a color only with
+        // the pointer here, so its coming and going changes the keys too.
+        defer { hadPointer == (point != nil) ? placeShortcuts() : refreshShortcuts() }
         updateHintPill()
         let pointerLayers: [CALayer] = [crosshair, crosshairOutline, loupeShadow, loupe, loupeRim, loupePill.layer]
         if let point, wantsSystemCursor(at: global(point)) {

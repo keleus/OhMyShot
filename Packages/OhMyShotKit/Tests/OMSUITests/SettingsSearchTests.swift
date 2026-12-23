@@ -71,11 +71,11 @@ struct SettingsSearchTests {
         #expect(tab.row(matching: query) == row)
     }
 
-    /// Settings have no auto zoom (Studio zooms in each project), so a search for it finds nothing, and Recording has
-    /// no row for zoom.
-    @Test func autoZoomFindsNothing() {
-        #expect(SettingsTab.found("auto zoom").isEmpty)
-        #expect(SettingsTab.recording.row(matching: "zoom") == nil)
+    /// Recording's Cursor camera row is found by zoom and follow-mouse queries; unrelated queries find nothing.
+    @Test func cursorCameraRowFindsZoomAndFollowMouse() {
+        #expect(SettingsTab.recording.row(matching: "zoom") == "Cursor camera")
+        #expect(SettingsTab.recording.row(matching: "follow mouse") == "Cursor camera")
+        #expect(SettingsTab.found("nonexistent-setting-xyz").isEmpty)
     }
 
     /// Usage data collection is disabled and hidden in this fork, so search never surfaces it.
@@ -156,6 +156,7 @@ struct SettingsSearchTests {
         #expect(SettingsTab.text.row(matching: "Claude") == "Cloud reading")
         #expect(SettingsTab.text.row(matching: "Ollama") == "Cloud reading")
         #expect(SettingsTab.text.row(matching: "Cloud translation") == "Cloud translation")
+        #expect(SettingsTab.text.row(matching: "DeepL") == "Cloud translation")
         #expect(SettingsTab.text.row(matching: "machine translation") == "Cloud translation")
         #expect(SettingsTab.text.row(matching: "AppText") == "Text from apps")
         #expect(SettingsTab.text.row(matching: "Formula format") == "Formula format")
@@ -177,6 +178,56 @@ struct SettingsSearchTests {
         #expect(SettingsTab.found("toolbar").first?.tab == .capture)
         #expect(SettingsTab.capture.row(matching: "copy & close") == "All-In-One")
         #expect(SettingsTab.capture.row(matching: "reorder") == "All-In-One")
+    }
+
+    /// Go straight to Mark Up is found in All-In-One's row.
+    @Test func goingStraightToMarkUpIsFound() {
+        #expect(SettingsTab.capture.row(matching: "Go straight to Mark Up") == "All-In-One")
+        #expect(SettingsTab.found("straight to Mark Up").first?.tab == .capture)
+    }
+
+    /// Shortcut Hints is found by its name and by what people call a list of keys.
+    @Test func shortcutHintsAreFound() {
+        #expect(SettingsTab.found("Shortcut Hints").first?.tab == .capture)
+        for query in ["Shortcut Hints", "cheat sheet", "key list", "question mark"] {
+            #expect(SettingsTab.capture.row(matching: query) == "Shortcut Hints", "\(query)")
+        }
+        // The Shortcuts pane, named by the search, still comes first.
+        #expect(SettingsTab.found("shortcut").first?.tab == .shortcuts)
+    }
+
+    /// The tool Mark Up starts with and keeping tools in hand are found by their names and by what people call them.
+    @Test func markUpsToolsAreFound() {
+        #expect(SettingsTab.capture.row(matching: "Keep tools in hand") == "Mark Up")
+        #expect(SettingsTab.capture.row(matching: "Last tool used") == "Mark Up")
+        #expect(SettingsTab.capture.row(matching: "Start with") == "Mark Up")
+        for query in ["default tool", "continuous", "sticky tool", "keep tool selected"] {
+            #expect(SettingsTab.found(query).first?.tab == .capture, "\(query)")
+            #expect(SettingsTab.capture.row(matching: query) == "Mark Up", "\(query)")
+        }
+    }
+
+    /// The Settings window's Liquid Glass background is found by its name and by what people call it, in General's
+    /// Appearance row.
+    @Test func theWindowsGlassIsFound() {
+        #expect(SettingsTab.general.row(matching: "Liquid Glass") == "Appearance")
+        for query in ["glass", "translucent", "see-through", "blur"] {
+            #expect(SettingsTab.found(query).first?.tab == .general, "\(query)")
+            #expect(SettingsTab.general.row(matching: query) == "Appearance", "\(query)")
+        }
+        // Capture shows a Transparent background; General only knows the word.
+        #expect(SettingsTab.found("transparent").first?.tab == .capture)
+    }
+
+    /// Animate the selection is found in Text's Capture Text row, by its name and by what people call the way the
+    /// selection moves.
+    @Test func theSelectionsAnimationIsFound() {
+        for query in ["Animate the selection", "animate", "animation", "fade", "breathing", "highlight"] {
+            #expect(SettingsTab.text.row(matching: query) == "Capture Text", "\(query)")
+        }
+        for query in ["Animate the selection", "animate", "fade", "breathing"] {
+            #expect(SettingsTab.found(query).first?.tab == .text, "\(query)")
+        }
     }
 
     @Test func hiddenRowsOmitUnrenderedConditionalRows() throws {
@@ -227,5 +278,15 @@ struct SettingsSearchNewRowsTests {
         #expect(SettingsTab.screenshots.row(matching: "dock") == "Hide")
         #expect(SettingsTab.recording.row(matching: "dock") == "Hide")
         #expect(SettingsTab.capture.row(matching: "remembers area or window") == "Selecting")
+    }
+
+    @Test func theTranslationServicesAndTheServersOnThisMacAreFound() {
+        #expect(SettingsTab.text.row(matching: "Lara") == "Cloud translation")
+        #expect(SettingsTab.text.row(matching: "Translation Services") == "Cloud translation")
+        #expect(SettingsTab.text.row(matching: "Gemini") == "Cloud reading")
+        #expect(SettingsTab.text.row(matching: "LM Studio") == "Cloud reading")
+        #expect(SettingsTab.text.row(matching: "Jan") == "Cloud reading")
+        #expect(SettingsTab.text.row(matching: "Osaurus") == "Cloud reading")
+        #expect(SettingsTab.text.row(matching: "Local AI") == "Cloud reading")
     }
 }

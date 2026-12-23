@@ -8,18 +8,20 @@ import OMSCore
 import OMSDesign
 import OMSRecording
 import OMSStudio
+import OMSStudioUI
 import OMSUI
 import OSLog
 import ScreenCaptureKit
 
-/// Turns Record Screen into a recording kept in the history.
+/// Turns Record Screen into a recording kept in the history, and Record Audio into one of sound alone.
 ///
 /// The overlay chooses what to record (an area, a window, or a display), what it is kept as, and what it
 /// takes along (on the recording bar); a countdown gives a moment to get ready; while recording, the area
 /// is outlined, the control bar sits beside it, and the menu bar shows the time. Stopped, the movie is
 /// finished into an MP4 or made into a GIF (the menu bar showing how far along), kept in the history,
 /// copied, and given a Quick Access card. The movie is written in fragments in the drafts folder while it
-/// records, so a recording cut short by a crash is finished at the next launch.
+/// records, so a recording cut short by a crash is finished at the next launch. Record Audio skips the overlay:
+/// it records the sound the bar last chose, with the control bar at the foot of the pointer's display, and keeps an M4A.
 final class RecordingCoordinator {
     let settings: SettingsStore
     let displays: DisplayTopology
@@ -69,8 +71,8 @@ final class RecordingCoordinator {
     var copiedToClipboard: ((UUID) -> Void)?
     /// The composition root shows it in the menu bar.
     var onStatus: ((Status) -> Void)?
-    /// The keys of Record Screen, told to VoiceOver as the way to stop; nil when it has none.
-    var shortcutKeys: (() -> String?)?
+    /// The keys of Record Screen, or of Record Audio for sound alone, told to VoiceOver as the way to stop; nil when it has none.
+    var shortcutKeys: ((RecordingOutput) -> String?)?
     /// Toggles Draw on Screen mid-recording when the control bar's Draw chip is pressed.
     var onDrawOnScreen: (() -> Void)?
     /// Optional extra window IDs owned by OhMyShot (e.g. Live Translate overlay) to include in area/display recordings.
@@ -244,6 +246,58 @@ final class RecordingCoordinator {
         }
     }
 
+    /// Record Audio reuses the recording bar when it has sound enabled. With both
+    /// sources off, ask for this recording only. Permission alone never selects a source.
+    func recordAudio() {
+        switch phase {
+        case .starting, .recording: return stop()
+        case .countingDown: return cancelCountdown()
+        case .idle: break
+        }
+        guard !overlay.isActive, !choosingAudio else { return }
+        let pointer = NSEvent.mouseLocation
+        let appName = NSWorkspace.shared.frontmostApplication?.localizedName
+        guard let choices = audioChoices(), !overlay.isActive, case .idle = phase,
+              let display = displays.layout.displays.first(where: { $0.frame.contains(pointer) }) ?? displays.layout.primary
+        else { return }
+        record(.display, on: display, choices: choices, appName: appName)
+    }
+
+    private var choosingAudio = false
+
+    func audioChoices() -> RecordingChoices? {
+        var choices = RecordingChoices(
+            output: .audio, systemAudio: settings.recordingSystemAudio, microphone: settings.recordingMicrophone,
+            microphoneID: settings.recordingMicrophoneID
+        )
+        guard !choices.recordsAnything else { return choices }
+        choosingAudio = true
+        defer { choosingAudio = false }
+        let previous = NSWorkspace.shared.frontmostApplication.flatMap { $0 == .current ? nil : $0 }
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Record Audio")
+        alert.informativeText = String(localized: "Choose what to record this time. Your recording bar settings will stay the same.")
+        alert.addButton(withTitle: String(localized: "Microphone")).keyEquivalent = ""
+        alert.addButton(withTitle: String(localized: "Computer Audio"))
+        alert.addButton(withTitle: String(localized: "Both"))
+        alert.addButton(withTitle: String(localized: "Cancel")).keyEquivalent = "\u{1b}"
+        NSApp.activate(ignoringOtherApps: true)
+        let response = alert.runModal()
+        if let previous, NSApp.isActive {
+            NSApp.yieldActivation(to: previous)
+            previous.activate(from: .current, options: [])
+        }
+        switch response {
+        case .alertFirstButtonReturn: choices.microphone = true
+        case .alertSecondButtonReturn: choices.systemAudio = true
+        case .alertThirdButtonReturn:
+            choices.microphone = true
+            choices.systemAudio = true
+        default: return nil
+        }
+        return choices
+    }
+
     /// The recording bar's choices as Settings have them, and what remembers a change to them and shows the camera:
     /// for Record Screen, and for a recording All-In-One sets up.
     private func configureOverlayForRecording() {
@@ -252,7 +306,9 @@ final class RecordingCoordinator {
             microphoneID: settings.recordingMicrophoneID, showsClicks: settings.recordingShowsClicks,
             showsKeystrokes: settings.recordingShowsKeystrokes, camera: settings.recordingCamera, cameraID: settings.recordingCameraID,
             cameraStyle: settings.recordingCameraStyle, resolution: settings.recordingResolution,
-            targetSizeMB: settings.recordingTargetSizeMB, stopsAtTargetSize: settings.recordingStopsAtTargetSize
+            targetSizeMB: settings.recordingTargetSizeMB, stopsAtTargetSize: settings.recordingStopsAtTargetSize,
+            clickToZoom: settings.recordingClickToZoom, clickZoomScale: settings.recordingClickZoomScale,
+            followMouse: settings.recordingFollowMouse, followZoomScale: settings.recordingFollowZoomScale
         )
         overlay.onRecordingSetupChange = { [weak self] target, display, choices in
             guard let self else { return }
@@ -269,6 +325,10 @@ final class RecordingCoordinator {
             settings.recordingResolution = choices.resolution
             settings.recordingTargetSizeMB = choices.targetSizeMB
             settings.recordingStopsAtTargetSize = choices.stopsAtTargetSize
+            settings.recordingClickToZoom = choices.clickToZoom
+            settings.recordingClickZoomScale = choices.clickZoomScale
+            settings.recordingFollowMouse = choices.followMouse
+            settings.recordingFollowZoomScale = choices.followZoomScale
         }
         overlay.onRecordingCameraCommand = { [weak self] command in self?.camera.perform(command) }
         overlay.recordingCameraFills = { [weak self] in self?.camera.isFilling ?? false }
@@ -301,8 +361,10 @@ final class RecordingCoordinator {
             if plan.choices.recordsMicrophone, !(await permissions.requestIfNeeded(.microphone)) {
                 Log.recording.notice("Recording without the microphone: access is off")
                 microphoneDenied = true
-                VoiceOver.announce(String(localized: "Microphone access is off in System Settings. Recording without it."))
                 plan.choices.microphone = false
+                if plan.choices.recordsAnything {
+                    VoiceOver.announce(String(localized: "Microphone access is off in System Settings. Recording without it."))
+                }
             }
             if Self.showsKeystrokes(plan), !KeyMonitor.isAllowed {
                 // The bar asked for access and shows it is off; the system is never asked from here, where its
@@ -311,6 +373,7 @@ final class RecordingCoordinator {
                 plan.choices.showsKeystrokes = false
             }
             guard case .countingDown = phase else { return }
+            guard plan.choices.recordsAnything else { return refuseSoundWithoutMicrophone() }
             phase = .countingDown(plan)
             // Restarting brings the camera back; choosing on the bar showed it already.
             showCamera(for: plan)
@@ -318,7 +381,7 @@ final class RecordingCoordinator {
             let area = Self.area(of: plan)
             if case .area = plan.target { outline.show(area, layout: displays.layout, style: settings.recordingHighlight) }
             guard seconds > 0 else { return await start(plan) }
-            let keys = shortcutKeys?()
+            let keys = shortcutKeys?(plan.choices.output)
             VoiceOver.announce(keys.map { String(localized: "Recording in \(seconds) seconds. Press \($0) to cancel.") }
                 ?? String(localized: "Recording in \(seconds) seconds."))
             countdown.start(
@@ -328,6 +391,19 @@ final class RecordingCoordinator {
                 Task { await self?.start(plan) }
             }
         }
+    }
+
+    /// Sound alone whose only sound was the microphone, refused once its access turned out to be off: nothing is left to
+    /// record.
+    private func refuseSoundWithoutMicrophone() {
+        phase = .idle
+        showStatusAfterRecording()
+        NSSound.beep()
+        VoiceOver.announce(String(localized: "Microphone access is off, so there is no sound to record. Turn on OhMyShot in System Settings, Privacy and Security, Microphone."))
+        notice.show(
+            String(localized: "Microphone access is off, so there is no sound to record. Turn on OhMyShot in System Settings › Privacy & Security › Microphone."),
+            near: NSEvent.mouseLocation
+        )
     }
 
     func cancelCountdown() {
@@ -347,11 +423,15 @@ final class RecordingCoordinator {
         finishing += 1
         defer { finished() }
         let probe = LatencyProbe("recording.start")
+        guard plan.choices.output.recordsScreen else { return await startSound(plan, probe: probe) }
         var draft: RecordingDrafts.Draft?
         do {
             let (keys, rings) = showInputOverlays(for: plan)
             // Studio films the camera from a movie of its own, so its bubble stays out of the picture.
+            // Video recordings with Click to Zoom or Follow Mouse also capture pointer telemetry so the
+            // cursor and sharp zoom are rendered cleanly without double cursors.
             let studio = plan.choices.output == .studio
+            let capturesTelemetry = studio || plan.choices.usesCursorCamera
             await hideDesktopForStartup()
             var shown = Set([keys?.windowID, rings?.windowID, studio ? nil : camera.windowID].compactMap(\.self))
             if case .window = plan.target {
@@ -380,24 +460,58 @@ final class RecordingCoordinator {
             }
             let created = try drafts.create(.init(
                 startedAt: .now, appName: plan.appName, output: plan.choices.output,
-                pixelsPerPoint: outputPixelsPerPoint
+                pixelsPerPoint: outputPixelsPerPoint, isolatesVoice: isolatesVoice(plan)
             ))
             draft = created
             resetRecordingTimeline()
-            // Studio draws the cursor and the clicks again from what the pointer did, so neither is in the picture.
+            // Studio (and Video with cursor camera) draws the cursor and clicks from telemetry, so neither is baked into raw frames.
             let resolvedMic = plan.choices.recordsMicrophone ? RecordingAudio.Microphone.resolve(plan.choices.microphoneID) : nil
             let recorder = try ScreenRecorder(ScreenRecorder.Request(
                 filter: source.filter, sourceRect: source.sourceRect, format: format,
                 audio: RecordingAudio(system: plan.choices.recordsSystemAudio, microphone: resolvedMic?.microphone),
                 // Rings in place of the system's circles, never both.
-                showsCursor: plan.showsCursor && !studio, showsClicks: plan.choices.showsClicks && rings == nil && !studio,
+                showsCursor: plan.showsCursor && !capturesTelemetry, showsClicks: plan.choices.showsClicks && rings == nil && !capturesTelemetry,
                 movieURL: created.movieURL, usesDisplayBoundWindowFilter: source.usesDisplayBoundWindowFilter
             ))
             try await startSession(recorder, plan: plan, draft: created, source: source, pixelsPerPoint: outputPixelsPerPoint ?? 1,
-                                   keys: keys, studio: studio, microphoneFellBack: resolvedMic?.fellBack == true, probe: probe)
+                                   keys: keys, studio: studio, capturesTelemetry: capturesTelemetry,
+                                   microphoneFellBack: resolvedMic?.fellBack == true, probe: probe)
         } catch {
             reportStartFailure(error, draft: draft)
         }
+    }
+
+    /// Starts recording sound alone: a stream of the display the plan names, whose pictures are thrown away.
+    private func startSound(_ plan: Plan, probe: LatencyProbe) async {
+        var draft: RecordingDrafts.Draft?
+        do {
+            let source = try await capturer.recordingSource(for: .display, on: plan.display)
+            guard ensureDiskSpaceToStart() else {
+                phase = .idle
+                dismissStartupChrome()
+                return
+            }
+            let created = try drafts.create(.init(
+                startedAt: .now, appName: plan.appName, output: .audio, isolatesVoice: isolatesVoice(plan)
+            ))
+            draft = created
+            resetRecordingTimeline()
+            let resolvedMic = plan.choices.recordsMicrophone ? RecordingAudio.Microphone.resolve(plan.choices.microphoneID) : nil
+            let recorder = try ScreenRecorder(
+                soundOf: RecordingAudio(system: plan.choices.recordsSystemAudio, microphone: resolvedMic?.microphone),
+                filter: source.filter, movieURL: created.movieURL
+            )
+            try await startSession(recorder, plan: plan, draft: created, source: source, pixelsPerPoint: 1,
+                                   keys: nil, studio: false, capturesTelemetry: false,
+                                   microphoneFellBack: resolvedMic?.fellBack == true, probe: probe)
+        } catch {
+            reportStartFailure(error, draft: draft)
+        }
+    }
+
+    /// Whether the plan's microphone is to have its voice isolated once recorded: Settings says so, and it records one.
+    private func isolatesVoice(_ plan: Plan) -> Bool? {
+        settings.recordingIsolatesVoice && plan.choices.recordsMicrophone ? true : nil
     }
 
     private func reportStartFailure(_ error: any Error, draft: RecordingDrafts.Draft?) {
@@ -452,7 +566,7 @@ final class RecordingCoordinator {
 
     private func startSession(
         _ recorder: ScreenRecorder, plan: Plan, draft created: RecordingDrafts.Draft, source: ScreenCapturer.RecordingSource,
-        pixelsPerPoint: Double, keys: KeystrokeDisplay?, studio: Bool, microphoneFellBack: Bool, probe: LatencyProbe
+        pixelsPerPoint: Double, keys: KeystrokeDisplay?, studio: Bool, capturesTelemetry: Bool, microphoneFellBack: Bool, probe: LatencyProbe
     ) async throws {
         var startupInterruption: (any Error)?
         var startupFailure: RecordingWriter.Failure?
@@ -461,8 +575,8 @@ final class RecordingCoordinator {
         recorder.onWriterFailed = { startupFailure = $0 }
         recorder.onFirstFrame = { firstFrame = $0 }
         // The pointer is written down from before the first frame, so the movie begins with its place.
-        let telemetry = studio ? TelemetryRecorder() : nil
-        let checkpointer = studio ? StudioDraftCheckpointer() : nil
+        let telemetry = capturesTelemetry ? TelemetryRecorder() : nil
+        let checkpointer = capturesTelemetry ? StudioDraftCheckpointer() : nil
         startTelemetry(telemetry, plan: plan, source: source, pixelsPerPoint: pixelsPerPoint)
         // The camera's frames are taken before the screen's begin, so its movie covers the first frame.
         let cameraWanted = studio && camera.isShowing
@@ -482,7 +596,7 @@ final class RecordingCoordinator {
         // Stop came while it started: kept as a recording stopped now is.
         if stops { return stop() }
         showChrome(for: plan, source: source)
-        finishStarting(keys: keys, microphoneFellBack: microphoneFellBack)
+        finishStarting(plan.choices.output, keys: keys, microphoneFellBack: microphoneFellBack)
     }
 
     private func startStream(
@@ -584,7 +698,7 @@ final class RecordingCoordinator {
         if windowTrackingRecorder === recorder { windowTrackingRecorder = nil }
     }
 
-    private func finishStarting(keys: KeystrokeDisplay?, microphoneFellBack: Bool) {
+    private func finishStarting(_ output: RecordingOutput, keys: KeystrokeDisplay?, microphoneFellBack: Bool) {
         if microphoneFellBack {
             notice.show(String(localized: "Selected microphone unavailable. Using default microphone."), near: NSEvent.mouseLocation)
         }
@@ -595,7 +709,7 @@ final class RecordingCoordinator {
             if !monitor.start() { Log.recording.error("The keystroke monitor could not start") }
             keyMonitor = monitor
         }
-        let stopKeys = shortcutKeys?()
+        let stopKeys = shortcutKeys?(output)
         VoiceOver.announce(stopKeys.map { String(localized: "Recording. Press \($0) again to stop.") }
             ?? String(localized: "Recording. Click the time in the menu bar to stop."))
     }
@@ -605,7 +719,7 @@ final class RecordingCoordinator {
     /// window; non-window Studio recordings also pick up Draw on Screen canvases while keeping camera/keystrokes/click
     /// rings excluded.
     func includeWindowsShownSince() async {
-        guard let session else { return }
+        guard let session, session.plan.choices.output.recordsScreen else { return }
         if case .window = session.plan.target { return }
         let studio = session.plan.choices.output == .studio
         var shown: Set<CGWindowID> = studio ? [] : Set([keystrokes?.windowID, clickRings?.windowID, camera.windowID].compactMap(\.self))
@@ -626,7 +740,8 @@ final class RecordingCoordinator {
     /// Whether clicks are drawn as rings: shown, rings chosen in Settings, and not of a window, which is
     /// recorded alone and so keeps the system's circles.
     private func drawsClickRings(_ plan: Plan) -> Bool {
-        guard plan.choices.showsClicks, settings.recordingClickStyle == .ring, plan.choices.output != .studio else { return false }
+        guard plan.choices.showsClicks, settings.recordingClickStyle == .ring,
+              plan.choices.output != .studio, !plan.choices.usesCursorCamera else { return false }
         if case .window = plan.target { return false }
         return true
     }
@@ -838,8 +953,8 @@ final class RecordingCoordinator {
             outline.hide()
         }
         if settings.recordingShowsControls {
-            // Inside a whole display, the bar keeps clear of the keys shown at its foot.
-            controls.onDrawOnScreen = canDrawOnScreen ? onDrawOnScreen : nil
+            // Inside a whole display, the bar keeps clear of the keys shown at its foot. Sound alone takes no drawing.
+            controls.onDrawOnScreen = canDrawOnScreen && plan.choices.output.recordsScreen ? onDrawOnScreen : nil
             controls.show(
                 by: area, displays: displays.layout.displays.map(\.frame), clearing: keystrokes == nil ? 0 : KeystrokeDisplay.reservedHeight,
                 microphone: plan.choices.recordsMicrophone ? .metered : microphoneDenied ? .denied : .none,

@@ -114,7 +114,6 @@ nonisolated enum ShortcutFailure: Error, CustomLocalizedStringResourceConvertibl
     case noUploadDestination
     case unreadableImage
     case needsFormulaPack
-    case unsupportedMacOS
     case missingCustomShortcut
 
     var localizedStringResource: LocalizedStringResource {
@@ -123,7 +122,6 @@ nonisolated enum ShortcutFailure: Error, CustomLocalizedStringResourceConvertibl
         case .noUploadDestination: "No upload destination is set up. Add one in OhMyShot’s Settings › Sharing."
         case .unreadableImage: "The image couldn’t be read."
         case .needsFormulaPack: "Reading formulas needs the Math Formulas model pack. Download it in OhMyShot’s Settings › Text › Model packs."
-        case .unsupportedMacOS: "Replay requires macOS 27 or later."
         case .missingCustomShortcut: "This custom capture shortcut no longer exists. Choose another one in Shortcuts."
         }
     }
@@ -459,15 +457,34 @@ struct ScreenGuidesIntent: AppIntent {
 }
 
 struct SaveReplayIntent: AppIntent {
-    static let title: LocalizedStringResource = "Save Replay"
-    static let description = IntentDescription("Save the last 15 seconds buffered by Replay.")
+    static let title: LocalizedStringResource = "Save Instant Replay"
+    static let description = IntentDescription("Save the recent rolling clip buffered by Instant Replay.")
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        guard #available(macOS 27, *) else {
-            throw ShortcutFailure.unsupportedMacOS
-        }
         try await run(.saveReplay)
+        return .result()
+    }
+}
+
+struct ToggleReplayIntent: AppIntent {
+    static let title: LocalizedStringResource = "Toggle Instant Replay"
+    static let description = IntentDescription("Turn Instant Replay background buffering on or off.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try await run(.toggleReplay)
+        return .result()
+    }
+}
+
+struct ToggleReplayOverlayIntent: AppIntent {
+    static let title: LocalizedStringResource = "Instant Replay Overlay"
+    static let description = IntentDescription("Show or hide the Instant Replay quick control overlay.")
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try await run(.toggleReplayOverlay)
         return .result()
     }
 }

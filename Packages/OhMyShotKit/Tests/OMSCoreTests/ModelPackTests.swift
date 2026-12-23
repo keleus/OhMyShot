@@ -103,16 +103,20 @@ final class PackStubProtocol: URLProtocol, @unchecked Sendable {
             return
         }
         // Chunks on a timer of the loading thread's run loop, where URL loading wants its client told things.
-        var offset = 0
+        let offset = Mutex(0)
         let interval = Double(delay.components.seconds) + Double(delay.components.attoseconds) / 1e18
         let host = request.url?.host() ?? "", holdsAfter = Self.behaviors.withLock { $0[host]?.holdsAfter }
         let timer = Timer(timeInterval: interval, repeats: true) { [weak self] timer in
             guard let self, !stopped.load(ordering: .relaxed) else { return timer.invalidate() }
-            if let holdsAfter, offset >= holdsAfter, Self.held.withLock({ $0.contains(host) }) { return }
-            let end = min(offset + 1000, sent)
-            client?.urlProtocol(self, didLoad: body.subdata(in: offset ..< end))
-            offset = end
-            if offset >= sent {
+            let chunk = offset.withLock { start -> Range<Int>? in
+                if let holdsAfter, start >= holdsAfter, Self.held.withLock({ $0.contains(host) }) { return nil }
+                let end = min(start + 1000, sent)
+                defer { start = end }
+                return start..<end
+            }
+            guard let chunk else { return }
+            client?.urlProtocol(self, didLoad: body.subdata(in: chunk))
+            if chunk.upperBound >= sent {
                 timer.invalidate()
                 finish(cut: cutAfter != nil)
             }
@@ -220,6 +224,24 @@ struct ModelPackTests {
         #expect(listing([file], mirror: "http://h.test/x/").problem != nil)
         #expect(listing([file], mirror: "https://h.test/x").problem != nil)
         #expect(listing([file], license: "LICENSE").problem != nil)
+    }
+
+    @Test func modelPacksMatchTheReaderArchitecture() throws {
+        let packs = ModelPackCatalog.packs
+        #expect(packs.contains(ModelPackCatalog.ppocrV6Small))
+        #expect(packs.contains(ModelPackCatalog.ppFormulaNetPlusL))
+        let vlm = ModelPackCatalog.paddleOCRVL
+        #if arch(arm64)
+        #expect(packs.contains(vlm))
+        #else
+        #expect(!packs.contains(vlm))
+        let store = try rig().store
+        defer { try? FileManager.default.removeItem(at: store.root) }
+        let folder = store.folder(of: vlm)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        #expect(store.removeUnused(keeping: packs).isEmpty)
+        #expect(FileManager.default.fileExists(atPath: folder.path))
+        #endif
     }
 
     @Test func everyPackTheBuildOffersIsUsable() {

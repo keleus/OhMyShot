@@ -293,7 +293,7 @@ geometric layout inference, not semantic reconstruction of arbitrary magazine or
 
 ## Translation (`Translator`, `TranslationUnits`, `TranslationOverlay`, 2026-10-08)
 
-Translation runs on the system's on-device models (the Translation framework): `TranslationSession(installedSource:target:)` needs no interface for a pair already downloaded; a pair the system can download is offered through SwiftUI's `.translationTask` and `prepareTranslation()`, which shows the system's own sheet. Simplified and Traditional Chinese, which the framework does not translate between, are converted character by character (ICU's `Hans-Hant`). On this Mac, English↔Chinese, French, German, Dutch, and Arabic are downloaded; 21 languages in all can be.
+Translation runs on the system's on-device models (the Translation framework): `TranslationSession(installedSource:target:)` needs no interface for a pair already downloaded. That initializer is macOS 26's: macOS 15 hands a session only to a SwiftUI view that asks for one (`.translationTask`), so there each pair's session comes from a 1 pt clear, click-through view in a window no one sees and screen captures leave out (`SystemTranslationHost`, a session within a few hundredths of a second), kept until the translator lets its sessions go; before it, macOS 15 took every pair already downloaded for one the system can't translate (#124). A pair the system can download is offered through SwiftUI's `.translationTask` and `prepareTranslation()`, which shows the system's own sheet. Simplified and Traditional Chinese, which the framework does not translate between, are converted character by character (ICU's `Hans-Hant`). On this Mac, English↔Chinese, French, German, Dutch, and Arabic are downloaded; 21 languages in all can be.
 
 **Units.** Lines that wrap into each other (as when assembling with joined lines) are translated as one, so a paragraph reads as a paragraph; every other line stands alone. Left as they are: code (a listing, or a code-like line), vertical text, figures and figures with an abbreviation ("5 GB", "iOS 26", which a model spells out: "5千兆字节"), a link or address alone, names of files, commands, and handles ("package.json", "--force", "@name", "camelCase", or more of those than words in a line), and, on a technical page (a third of its words or more identifiers and figures: the command line, a code editor), any word on its own and any line that is not mostly words. A sentence there, such as an error message, is still translated.
 
@@ -321,24 +321,34 @@ On the ten real screenshots (2000–4112 px wide; Chinese pages translated into 
 
 ### Translation with a cloud model (#101, 2026-12-08)
 
-Settings › Text › Cloud translation chooses one of the models set up under Cloud reading (below) to translate with in
-place of the system's models. It is Off until a model is chosen; with none set up, the menu is disabled and says where
-to set one up. The menu lists the model kept for each service, in the service menu's order, that has an address, a
-model's name, and a key where it needs one; which saved models have a key is kept beside them (`cloudModelsWithKey`,
-noted as a key is looked up, stored, or removed), so the menu is drawn without asking the Keychain. The choice is the
-model's id and the origin it had when it was chosen (`SettingsStore.translationModel`, `CloudModel.Choice`), and
-`CloudModelStore.model(chosen:)` finds it only while that model is still set up at that origin: a model whose address
-changes stops translating, as it stops reading by itself, and a choice that finds no model translates on this Mac.
-Resetting the settings turns it Off.
+Settings › Text › Cloud translation chooses a translation service, DeepL or Lara Translate (#120, 2026-12-11), or one of
+the models set up under Cloud reading (below), to translate with in place of the system's models. It is Off until one is
+chosen. DeepL and Lara Translate, which only translate (`CloudModel.Preset.onlyTranslates`), are set up there rather
+than under Cloud reading: a key is typed under the menu and kept in the Keychain once Test has checked it with the
+service, at DeepL's `/v2/usage`, which counts no characters, or Lara's `/v2/auth`, which translates nothing; a DeepL
+Free key (ending in `:fx`) goes to the Free API's address, any other to the Pro API's. The menu heads them Translation
+Services, then lists every service Cloud reading offers, in its order, under Cloud AI or Local AI by its address
+(`CloudModel.isLocal`: this Mac or the local network, where the text stays off the internet; Other only once it has an
+address), by its name and its model's once it has an address, a model's name, and a key where it needs one, else by its
+name alone. A service chosen before it is set up is kept (`CloudModelStore.prepare(_:)`), so that Cloud reading sets up
+that same model, and a line under the menu says to set it up there; which saved models have a key is kept beside them
+(`cloudModelsWithKey`, noted as a key is looked up, stored, or removed), so the menu is drawn without asking the
+Keychain. The choice is the model's id and the origin it had when it was chosen (`SettingsStore.translationModel`,
+`CloudModel.Choice`), and `CloudModelStore.model(chosen:)` finds it only while that model is still set up at that
+origin: a model whose address changes stops translating, as it stops reading by itself, and a choice that finds no model
+translates on this Mac. Resetting the settings turns it Off.
 
 `Translator.translate(_:to:preferred:with:)` chooses the target as the system's path does, leaves out the units surely
 in it already (read as it with confidence or by their Chinese, Japanese, or Korean characters, or bilingual labels with
 a part in it), and sends every other unit, whatever its language, so nothing needs a download. A word or two in Latin
 letters read as the target only by a guess goes too ("Bonjour" takes English, the page's or the first preferred
 language that writes its letters, `Translator.languages`): the model tells, and one it gives back as it was is in the
-target; one it translates is named by Natural Language's likeliest reading after the target. Only text goes, never the
+target; one it translates is named by Natural Language's likeliest reading after the target. With `from`, the language
+the person said the text is in (the Translation Card's first menu), every unit is taken as in it, and the service is told
+so (`Translator.Cloud`'s `source`); without, it tells each text's language itself. Only text goes, never the
 picture. `CloudReader.translate` (`CloudTranslation.swift`) sends the texts as a JSON array of `{"i": index, "text": …}`
-after an instruction naming the target ("Chinese, Simplified (zh-Hans)"), up to 40 texts or about 2,000 characters to
+after an instruction naming the target ("Chinese, Simplified (zh-Hans)"), and the source when the person said it ("from
+French (fr)"), up to 40 texts or about 2,000 characters to
 a request, three requests at a time, through what reading uses (the address, the key's header, the model's name, the
 timeouts, redirects kept to the origin, the `.cloudReading` lease, the streamed answer, the errors); the text goes to
 Chat Completions as a plain string, which models that read no pictures take too. The answer is read wherever the
@@ -348,6 +358,28 @@ taken. An index not asked
 for, a second one, and an empty translation or one that isn't text are passed over, and a text the model leaves out
 stays as read. An answer with no translation in it is `CloudReadingError.noTranslation`, a refusal
 `.translationRefused`; one request failing fails them all. Neither the texts nor their translations are logged.
+
+DeepL takes the same batches without a prompt (`DeepLTranslation.swift`): the texts go as `text` to `/v2/translate`
+with `target_lang` (the target as it is stored, but EN-US for English and PT-BR for Portuguese, which DeepL translates
+into only by variant) and `preserve_formatting`, its source detected unless the person said it, when it goes as
+`source_lang` by its base code alone (EN, ZH, PT), the only form DeepL takes for a source, and the translations come back in the texts'
+order; an answer with another count is `.unexpectedAnswer`, and one whose translations are all empty `.noTranslation`.
+A request goes once, as to any other service: a used-up quota (456) is `CloudReadingError.rateLimited`, as too many
+requests (429) are, and an error logs DeepL's `X-Trace-ID` beside it, which names the request in DeepL's logs for a
+support ticket.
+
+Lara Translate takes them without a prompt too (`LaraTranslation.swift`, as Lara's own libraries ask it, checked
+2026-12-11). Its access key is an ID and a secret, kept as one Keychain item (`LaraAccessKey`, as JSON). A translation
+first trades the key for a token at `/v2/auth`: the ID in the body, signed with the secret, an HMAC-SHA256 in Base64
+(`Authorization: Lara:…`) of the method, the path, the body's MD5 in Base64 (`Content-MD5`), its type, and the date
+(`X-Lara-Date`), a line each, so the secret never leaves this Mac. Each batch then goes to `/v2/translate` with the
+token as `Authorization: Bearer`, `X-No-Trace: true` (Lara's Incognito Mode: neither the texts nor their translations
+are kept), the texts as `q`, `target` (the target as it is stored, but zh-CN and zh-TW for Chinese, which Lara names by
+region), and `content_type: text/plain`, its source detected unless the person said it, when it goes as `source`, named
+as a target is. The answer streams a line of JSON at a time, the last one
+whole: the translations in the texts' order under `data` (`content` before its second version) beside a `status`, or
+alone; a last line whose status is an error is Lara's error. A payment due (402) is `CloudReadingError.rateLimited`,
+as DeepL's used-up quota is.
 
 When the model can't translate (any error but a cancellation), this Mac translates instead and says so, as a cloud
 reading that fails leaves this Mac's: Translate Area's lens shows "Couldn’t translate with Claude · Return opens a
@@ -1633,7 +1665,7 @@ then kept, so the interface doesn't ask the Keychain again (a development build'
 each rebuild).
 
 **Two protocols.** OpenAI's Chat Completions (`Authorization: Bearer`, an `image_url` part with a data URL per piece),
-which OpenAI, Alibaba Cloud's Qwen, Ollama, LM Studio, and most others accept; and Anthropic's Messages
+which OpenAI, Google's Gemini, Alibaba Cloud's Qwen, Ollama, LM Studio, and most others accept; and Anthropic's Messages
 (`x-api-key`, `anthropic-version: 2023-06-01`, a base64 `image` block per piece). Both stream (`"stream": true`), so
 no request sits silent for minutes and the panel counts the characters as they come; each `data:` line is one event's
 JSON, and event names, comments, and blank lines are skipped (`CloudAnswer`). The address carries its version, and only
@@ -1647,14 +1679,15 @@ JSON, and event names, comments, and blank lines are skipped (`CloudAnswer`). Th
   measured for reading). On Anthropic's own API, Claude Fable 5.1, Opus 5.5, Opus 5, and Sonnet 5.5 get
   `"fallbacks": "default"` with `anthropic-beta: server-side-fallback-2026-07-01`: a declined reading is read again by
   another model; the switch comes as a `fallback` block, whose `to.model` the status line then names. Other models
-  (Haiku 5.5 takes no fallback) and other addresses (proxies) get neither.
+  (Haiku 5.5 takes no fallback) and other addresses (proxies) get neither. Chat Completions at the Gemini API's address
+  gets `"reasoning_effort": "low"`: its models think before every answer and can't be told not to (not measured).
 - **What the answer is read for.** The text only: `delta.content` (not `reasoning_content`), `text_delta` (not thinking
   or its signature). `finish_reason: "length"` and `stop_reason: "max_tokens"` mark the reading incomplete (the panel
   shows a warning); `content_filter` and `refusal` are a refusal; an `error` event or chunk mid-stream is the service's
   error. A fence the model put around all of its answer is taken off.
-- **Errors** say what to fix: 401/403 the key, 404 the address or model, 429 too many requests or the account's limit,
-  503/529 busy (worth trying again), anything else with the service's own message (`{"error": {"message"}}`, or
-  Ollama's `{"error": "…"}`); a lost connection names the host.
+- **Errors** say what to fix: 401/403 the key, 404 the address or model, 429 too many requests or the account's limit
+  (as are 402, a payment due, and DeepL's 456), 503/529 busy (worth trying again), anything else with the service's
+  own message (`{"error": {"message"}}`, or Ollama's `{"error": "…"}`); a lost connection names the host.
 
 **The instruction** (after the pictures, which Anthropic's documentation says read best first): transcribe all the
 text in reading order, exactly as written, keeping language, spelling, punctuation, and line breaks; no translating,
@@ -1689,7 +1722,12 @@ when the answer holds the number and the app's name.
 `https://dashscope.aliyuncs.com/compatible-mode/v1`, `qwen3-vl-plus` from its vision page; other regions and the newer
 workspace addresses are typed in), and Ollama (`http://localhost:11434/v1`). GLM (`https://open.bigmodel.cn/api/paas/v4`)
 and OpenRouter work as Other; no official page named a GLM model that reads pictures, and DeepSeek's only vision model
-was reported by others, so neither is a preset.
+was reported by others, so neither is a preset. Added 2026-12-11 (#120): Gemini (the Gemini API's OpenAI compatibility,
+`https://generativelanguage.googleapis.com/v1beta/openai`, which takes a Gemini API key as its bearer token,
+`gemini-4-hydrogen`), and three more servers on this Mac, Jan and Osaurus (both `http://127.0.0.1:1337/v1`) and LM Studio
+(`http://localhost:1234/v1`), with no model filled in and a key optional. Settings lists the services in the cloud under
+Cloud AI and the servers on this Mac under Local AI, each by the address it is set up at (`CloudModel.isLocal`), Other
+after both.
 
 **Checked:** unit tests for the addresses, the pieces, both requests, both streams (cut at any byte, thinking in
 between, a fallback, a refusal, a length stop, an error mid-stream), errors, the store (one model, keys never in the
@@ -1808,9 +1846,12 @@ whose models don't include PaddleOCR-VL), written from mlx-vlm 0.7.4's `paddleoc
 (SigLIP-like, 27 layers, the learned 27 × 27 position grid stretched bilinearly to the picture's patches, 2-D rotary
 positions, no attention mask for one picture), the 2 × 2 projector, and ERNIE-4.5-0.3B with three-part rotary positions
 (16, 24, and 24 of 64 frequencies for time, row, and column; text has one number in all three, the picture's tokens
-their row and column after the text before them). Weights are loaded as mlx-vlm wrote them, and a module is quantized
-where the file has its `.scales` (every linear layer and embedding but the vision MLP's second layer, whose input, 4304
-wide, isn't a multiple of 64). The picture: PIL's bicubic scaling (OMSPixels' `Resample.antialiased`, as the formula pack's)
+their row and column after the text before them). The reader binds the tensors in the pack directly to the
+inference layers. It checks their names, shapes and types before use. Matrices with `.scales` use the stored
+affine weights, scales, biases, group size and bit depth. The vision MLP's second projection remains dense
+because its input width of 4304 isn't a multiple of 64. No weights are requantized. This removes MLXNN's training
+and layer initialization machinery from the reader. The picture uses PIL's bicubic scaling
+(OMSPixels' `Resample.antialiased`, as the formula pack's)
 to whole 28-pixel blocks between 144 and 1280 of them (`smart_resize`, Python's rounding of halves to even), (v / 255 −
 0.5) / 0.5. No tokenizer: the pack holds the prompts already tokenized (`prompts.json`) and the tokens as strings
 (`vocabulary.json`), turned back to text as the tokenizer's decoder does (`▁` a space, runs of byte tokens one UTF-8
@@ -1823,13 +1864,25 @@ read are the same, 331 of 331. On the spike's corpus: text in the bench's 40 pic
 over the 38 it finished), tables 261 of 261 cells and 10 of 10 in shape, as Python's; 0.46 s a picture at the median
 against Python's 0.40.
 
-**MLX in the app.** Only the text reader links it: the app's own process never loads MLX. Its precompiled Metal kernels
-(`default.metallib`, 2.4 MB; MLX compiles the rest the first time each is used) are copied into the app's Resources by a
-build phase (a command-line tool has no resources of its own), where MLX finds them through the main bundle. Building
-needs Xcode's Metal Toolchain (`xcodebuild -downloadComponent MetalToolchain`, 839 MB); SwiftPM can't compile Metal, so
-`swift build` checks the package and its tests (which need no GPU) but can't run the model (`vlm-check` finds a
-`mlx.metallib` copied beside it). MLX keeps the buffers a reading let go of for the next without bound (three readings
-grew the footprint by 4 GB): the reader caps that cache at 256 MB and empties it after each reading.
+**MLX in the app.** Only the text reader links MLX. Xcode's Metal Toolchain builds `default.metallib`.
+An app build phase compresses the complete library with LZMA and verifies the decoded bytes. For the first
+VLM task the reader gives MLX a private temporary file and initializes the GPU before removing that file.
+The loaded library remains usable for later jobs. An unreadable app resource leaves the user's pack intact.
+Release builds also pack the generated sources that MLX compiles on demand. See [Release builds](release.md)
+for the build steps. A Vision-only job requires neither the temporary file nor the unpacked source buffer.
+
+After an app build, `Scripts/test.sh` loads the Release or Debug Metal archive for the numerical GPU test.
+It resolves the prepared source package and avoids compiling an unused second Metal bundle. To test another
+build, set `OMS_TEST_METALLIB` to its compressed archive. For the standalone reader see
+[vlm-check](../Tools/l3-spike/README.md).
+
+```sh
+OMS_TEST_METALLIB="$PWD/build/Build/Products/Release/OhMyShot.app/Contents/Resources/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib.lzma" \
+  Scripts/test.sh --no-parallel
+```
+
+MLX can retain buffers between readings without bound. Three readings once grew the footprint by 4 GB.
+The reader caps that cache at 256 MB and empties it after each reading.
 
 **Finding tables and charts.** The formula pack's layout model (PP-DocLayoutV3) has classes for both, 21 (table) and 3
 (chart); the pack holds the same file, with `layout.json` naming those two, and `LayoutFinder` (`FormulaFinder` before)
@@ -2429,3 +2482,26 @@ the listed version's place (`ModelPackStore.standIn`), while the update is offer
 never taken. It leaves the shared files to the update as before, the first time it is seen without one under way. It
 goes once the listed version is installed, or at once if the reader finds it can't be read. Settings › Text offers
 Remove beside Update meanwhile. Packs without `readsEarlier` (the formula pack's version 1) go as they did.
+
+## Code rereads and formulas (2026-12-20)
+
+The Latin code pass can read up to eight disjoint crops in one strip. A crop must fit within
+1536 × 256 pixels and all crops must fit in one 1024-pixel-high batch. Empty, uncertain or misplaced
+readings use the original region again. A line-number gutter keeps the original geometry. The
+[measurement log](perf.md#staged-changes-on-apple-silicon-2026-12-20) has timings and character error
+rates for the 34 generated images.
+
+On the dark formula page, Vision read the word *discriminant* correctly in isolation, then the merge
+reinstated an incorrect reading from the whole line. The merge now accepts a Latin fragment with
+confidence at least 0.9 if the original line was below 0.5 and only ASCII letters differ in the
+aligned text. Spaces, punctuation, digits and CJK characters keep their original alignment. When a
+truncated match ties the complete one, matching the final letter against a digit can preserve a
+version number that would otherwise be lost.
+
+For a pixel comparison, generate the images with `Tools/l3-spike/render.py` and the reference
+arrays with `Tools/l3-spike/formula_picture.py CORPUS 'f*_*.png' --dump PIXELS`. Dump mode follows
+the app's one-step resize at aspect ratios of 16 or higher. The separate upstream comparison
+still runs the processor's two-step resize. Only the three variants of f17 used the bounded path
+in this run. With the original error limits, all 212,336,640 float values across 120 images matched.
+The version 2 formula pack reached its end token on all 120 images. End-of-sequence checks do not
+measure the correctness of every LaTeX expression.

@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import KeyboardShortcuts
+import OMSCapture
 import OMSCore
 import SwiftUI
 import Testing
@@ -106,6 +107,28 @@ struct CaptureLauncherTests {
         #expect(launcher.toolTiles.map(\.title) == ["Capture Formula"])
         #expect(launcher.activeEntries.map(\.title) == ["Cancel Scrolling Capture"])
     }
+
+    #if DEBUG
+    @Test(arguments: [true, false])
+    func launcherAndPreviewShareOneCancellationRequest(launcherFirst: Bool) throws {
+        let panel = ScrollingPanel(hasPendingPicture: { true })
+        var cancelled = 0
+        panel.onCancel = { cancelled += 1 }
+        let launcher = model([
+            .init(title: "Cancel Scrolling Capture",
+                  currentTitle: { panel.isConfirmingCancellation ? "Discard Scrolling Capture" : "Cancel Scrolling Capture" },
+                  isHidden: { cancelled > 0 }) { panel.requestCancel() },
+        ])
+        let menu = try #require(launcher.activeEntries.first)
+        if launcherFirst { menu.perform() } else { panel.debugPressCancel() }
+        #expect(menu.currentTitle?() == "Discard Scrolling Capture")
+        #expect(cancelled == 0)
+        if launcherFirst { panel.debugPressCancel() } else { menu.perform() }
+        #expect(launcher.activeEntries.isEmpty)
+        menu.perform()
+        #expect(cancelled == 1)
+    }
+    #endif
 
     /// The arrow keys cross the launcher as it is laid out: tiles four to a row, then the rows two to a row.
     @Test func arrowKeysFollowTheLayoutAndKeepTheirSide() {
@@ -609,30 +632,74 @@ struct CaptureLauncherTests {
         #expect(!controller.handleLauncherKey(code: 125, modifiers: []))
     }
 
-    @Test func statusBarButtonNeverRegistersStickySystemToolTip() throws {
+    /// The menu bar status item never sets AppKit's native `toolTip` (which sticks on screen in an inactive
+    /// accessory app when `NSToolTipManager` misses `mouseExited`), while keeping VoiceOver accessibility intact.
+    @Test func statusBarButtonAvoidsNativeToolTipAcrossStatesWhilePreservingAccessibility() throws {
+        _ = NSApplication.shared
         let controller = StatusItemController(captureEntries: [], openSettings: {}, editShortcut: { _ in }, quit: {})
-        controller.setVisible(true)
-        defer { controller.setVisible(false) }
-        let button = try #require(controller.statusItem?.button)
-        #expect(button.toolTip == nil)
+        defer {
+            controller.endRecording()
+            controller.setVisible(false)
+        }
 
+        controller.setVisible(true)
+        let button = try #require(controller.statusBarButton)
+        let appName = AppIdentity.displayName
+
+        // Idle default.
+        #expect(button.toolTip == nil)
+        #expect(button.accessibilityLabel() == appName)
+        #expect(button.accessibilityHelp() == nil)
+
+        // Update available.
+        controller.setUpdateVersion("1.2.3")
+        #expect(button.toolTip == nil)
+        #expect(button.accessibilityLabel() == appName)
+        #expect(button.accessibilityHelp() == String(localized: "Update to Version 1.2.3…", bundle: .module))
+
+        // Replay active alongside update, then without update.
         controller.setReplayActive(true)
         #expect(button.toolTip == nil)
-        #expect(button.accessibilityHelp()?.contains("15") == true)
+        #expect(button.accessibilityLabel() == String(localized: "\(appName), Instant Replay on", bundle: .module))
+        #expect(button.accessibilityHelp() == String(localized: "Update to Version 1.2.3…", bundle: .module))
 
-        controller.setUpdateVersion("0.9.2")
+        controller.setUpdateVersion(nil)
         #expect(button.toolTip == nil)
-        #expect(button.accessibilityHelp()?.contains("0.9.2") == true)
+        #expect(button.accessibilityLabel() == String(localized: "\(appName), Instant Replay on", bundle: .module))
+        #expect(button.accessibilityHelp() == nil)
 
-        controller.showRecording(elapsed: "0:05", paused: false, stop: {})
+        controller.setReplayActive(false)
         #expect(button.toolTip == nil)
-        #expect(button.accessibilityHelp() != nil)
+        #expect(button.accessibilityLabel() == appName)
+        #expect(button.accessibilityHelp() == nil)
 
-        controller.showProgress(.makingGIF(0.5))
+        // Active recording and paused recording.
+        controller.showRecording(elapsed: "0:12", paused: false, stop: {})
         #expect(button.toolTip == nil)
-        #expect(button.accessibilityLabel()?.contains("50") == true)
+        #expect(button.accessibilityLabel() == String(localized: "Stop Recording, 0:12", bundle: .module))
+        #expect(button.accessibilityHelp() == String(localized: "Click to stop recording, or right-click for options", bundle: .module))
 
+        controller.showRecording(elapsed: "0:12", paused: true, stop: {})
+        #expect(button.toolTip == nil)
+        #expect(button.accessibilityLabel() == String(localized: "Recording controls, paused at 0:12", bundle: .module))
+        #expect(button.accessibilityHelp() == String(localized: "Recording paused — click for options", bundle: .module))
+
+        // Post-recording progress clears recording accessibility help and never sets a native tooltip.
+        controller.showProgress(.makingGIF(0.42))
+        #expect(button.toolTip == nil)
+        #expect(button.accessibilityLabel() == String(localized: "Making the GIF, 42 percent", bundle: .module))
+        #expect(button.accessibilityHelp() == nil)
+
+        controller.showProgress(.exportingStudio(0.75))
+        #expect(button.toolTip == nil)
+        #expect(button.accessibilityLabel() == String(localized: "Exporting the Studio movie, 75 percent", bundle: .module))
+        #expect(button.accessibilityHelp() == nil)
+
+        // Ending recording restores idle accessibility and keeps toolTip nil.
+        controller.setUpdateVersion("2.0.0")
         controller.endRecording()
         #expect(button.toolTip == nil)
+        #expect(button.accessibilityLabel() == appName)
+        #expect(button.accessibilityHelp() == String(localized: "Update to Version 2.0.0…", bundle: .module))
     }
 }

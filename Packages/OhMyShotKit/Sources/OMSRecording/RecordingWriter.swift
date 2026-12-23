@@ -15,6 +15,8 @@ import Synchronization
 /// moving every later sample earlier by the paused time. The screen sends a frame only when something
 /// changed, so the last frame is written again a frame before the end: the video lasts as long as the
 /// recording did, whatever the other tracks do (ending the session alone stretches it only without audio).
+///
+/// Sound alone (no format): the movie has no picture, and starts at the first sound instead.
 public actor RecordingWriter {
     public enum Track: Sendable {
         case systemAudio
@@ -66,7 +68,8 @@ public actor RecordingWriter {
     }
 
     public nonisolated let url: URL
-    public nonisolated let format: RecordingFormat
+    /// How the picture is encoded; nil for sound alone.
+    public nonisolated let format: RecordingFormat?
     private nonisolated let queue: DispatchSerialQueue
     public nonisolated var unownedExecutor: UnownedSerialExecutor { queue.asUnownedSerialExecutor() }
     private nonisolated let microphoneMuted = Mutex(false)
@@ -78,7 +81,8 @@ public actor RecordingWriter {
     }
 
     private let writer: AVAssetWriter
-    private let video: AVAssetWriterInput
+    private let video: AVAssetWriterInput?
+    private let encoder: ScreenVideoEncoder?
     private let systemAudio: AVAssetWriterInput?
     private let microphone: AVAssetWriterInput?
 
@@ -86,12 +90,16 @@ public actor RecordingWriter {
     private var start: CMTime?
     /// Every pause so far, in host time; the last one is still going on while its end is nil.
     private var pauses: [Pause] = []
+    /// Updated once per resume. Most samples arrive after the most recent completed pause.
+    private var completedPauseDuration = CMTime.zero
     /// The newest frame written and its time in the movie.
     private var lastFrame: (sample: CMSampleBuffer, time: CMTime)?
     /// The newest frame that came during the current pause: what the screen shows when recording resumes.
     private var heldFrame: CMSampleBuffer?
     /// Where each audio track's last buffer ends in the movie, so none overlaps the one before it.
     private var audioEnds: [Track: CMTime] = [:]
+    /// Where the last sound written ends, for a movie of sound alone, whose length it is.
+    private var soundEnd: CMTime?
     private var statistics = Statistics()
     private var isFinished = false
     private var hasReportedFailure = false
@@ -99,10 +107,21 @@ public actor RecordingWriter {
     private var onFirstFrame: (@Sendable (CMTime) -> Void)?
     private var onFailure: (@Sendable (Failure) -> Void)?
 
-    /// Creates the movie at `url` (a `.mov`; anything there already is replaced). Samples are then appended
-    /// on `queue`, the queue the stream delivers them on.
+    /// Creates the movie at `url` (a `.mov`; anything there already is replaced), without a picture when `format` is
+    /// nil. Samples are then appended on `queue`, the queue the stream delivers them on.
     public init(
-        url: URL, format: RecordingFormat, audio: RecordingAudio, queue: DispatchSerialQueue,
+        url: URL, format: RecordingFormat?, audio: RecordingAudio, queue: DispatchSerialQueue,
+        onFirstFrame: (@Sendable (CMTime) -> Void)? = nil,
+        onFailure: (@Sendable (Failure) -> Void)? = nil
+    ) throws {
+        try self.init(
+            url: url, format: format, audio: audio, queue: queue, encodeScreenDirectly: false,
+            onFirstFrame: onFirstFrame, onFailure: onFailure
+        )
+    }
+
+    init(
+        url: URL, format: RecordingFormat?, audio: RecordingAudio, queue: DispatchSerialQueue, encodeScreenDirectly: Bool,
         onFirstFrame: (@Sendable (CMTime) -> Void)? = nil,
         onFailure: (@Sendable (Failure) -> Void)? = nil
     ) throws {
@@ -114,12 +133,30 @@ public actor RecordingWriter {
         try? FileManager.default.removeItem(at: url)
         writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         writer.movieFragmentInterval = CMTime(seconds: 2, preferredTimescale: 600)
-        guard writer.canApply(outputSettings: format.videoSettings, forMediaType: .video) else {
-            throw WriterError.writerFailed("video settings refused for \(format)")
+        if let format {
+            guard writer.canApply(outputSettings: format.videoSettings, forMediaType: .video) else {
+                throw WriterError.writerFailed("video settings refused for \(format)")
+            }
+            // Prefer passthrough only when the hardware encoder accepts the
+            // complete configuration. Fall back before starting the movie.
+            let passthrough = encodeScreenDirectly ? AVAssetWriterInput(mediaType: .video, outputSettings: nil) : nil
+            if let passthrough, writer.canAdd(passthrough), let direct = ScreenVideoEncoder(format: format, input: passthrough) {
+                encoder = direct
+                passthrough.expectsMediaDataInRealTime = true
+                writer.add(passthrough)
+                video = passthrough
+            } else {
+                encoder = nil
+                let input = AVAssetWriterInput(mediaType: .video, outputSettings: format.videoSettings)
+                input.expectsMediaDataInRealTime = true
+                writer.add(input)
+                video = input
+            }
+        } else {
+            guard !audio.isEmpty else { throw WriterError.writerFailed("neither a picture nor sound to write") }
+            encoder = nil
+            video = nil
         }
-        video = AVAssetWriterInput(mediaType: .video, outputSettings: format.videoSettings)
-        video.expectsMediaDataInRealTime = true
-        writer.add(video)
         if audio.system {
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: RecordingAudio.settings(channels: 2))
             input.expectsMediaDataInRealTime = true
@@ -146,7 +183,16 @@ public actor RecordingWriter {
     }
 
     public var currentStatistics: Statistics {
-        statistics
+        var snapshot = statistics
+        if !isFinished, video != nil { snapshot.duration = writtenDuration }
+        return snapshot
+    }
+
+    /// Derive this when a client asks or the writer stops. A still frame may
+    /// have to be extended when the session ends.
+    private var writtenDuration: CMTime {
+        guard let start, let last = lastFrame, let format else { return statistics.duration }
+        return max(.zero, last.time - start + format.frameInterval)
     }
 
     public func setCallbacks(
@@ -161,14 +207,29 @@ public actor RecordingWriter {
     /// fragment on a still screen) and fires `onFailure` once if so.
     public func checkHealth() {
         guard !isFinished, !hasReportedFailure else { return }
-        if writer.status == .failed {
-            reportFailure()
-        }
+        _ = isWriting
     }
+
+    private var isWriting: Bool {
+        if let failure = encoder?.error {
+            reportFailure(failure)
+            return false
+        }
+        let status = writer.status
+        if status == .failed { reportFailure() }
+        return status == .writing
+    }
+
+    var usesDirectEncoder: Bool { encoder != nil }
 
     /// Whether the encoder would take a frame now, for tests that feed frames faster than a stream would.
     var isReadyForFrame: Bool {
-        video.isReadyForMoreMediaData
+        encoder?.isReady ?? video?.isReadyForMoreMediaData ?? false
+    }
+
+    /// Whether the encoder would take sound on `track` now, for tests that feed sound faster than a stream would.
+    func isReady(for track: Track) -> Bool {
+        input(for: track)?.isReadyForMoreMediaData ?? false
     }
 
     // MARK: Samples
@@ -176,12 +237,8 @@ public actor RecordingWriter {
     /// Appends a frame that has new content. Frames during a pause are held back, the newest written when
     /// recording resumes.
     public func appendFrame(_ sample: CMSampleBuffer) {
-        guard !isFinished, !hasReportedFailure else { return }
-        if writer.status == .failed {
-            reportFailure()
-            return
-        }
-        guard writer.status == .writing else { return }
+        guard !isFinished, !hasReportedFailure, video != nil else { return }
+        guard isWriting else { return }
         let time = sample.presentationTimeStamp
         guard time.isValid else { return }
         if isPaused, time >= pauses[pauses.count - 1].start {
@@ -199,20 +256,23 @@ public actor RecordingWriter {
             statistics.framesWhilePaused += 1
             return
         }
-        write(sample, at: output)
+        write(sample, at: output, retiming: !pauses.isEmpty && time != output)
     }
 
     /// Appends audio to its track. Only whole buffers between pauses are kept, so the track never overlaps
-    /// itself once a pause is cut out; audio before the first frame is left out.
+    /// itself once a pause is cut out; audio before the first frame is left out. Sound alone starts the movie
+    /// with its first buffer.
     public func appendAudio(_ sample: CMSampleBuffer, to track: Track) {
         guard !isFinished, !hasReportedFailure, let input = input(for: track) else { return }
-        if writer.status == .failed {
-            reportFailure()
-            return
-        }
-        guard writer.status == .writing else { return }
+        guard isWriting else { return }
         let time = sample.presentationTimeStamp
         let duration = sample.duration
+        if video == nil, start == nil, time.isValid, duration.isValid, !(isPaused && time >= pauses[pauses.count - 1].start) {
+            writer.startSession(atSourceTime: time)
+            start = time
+            statistics.start = time
+            onFirstFrame?(time)
+        }
         guard let start, time.isValid, time >= start, duration.isValid,
               let output = movieTime(of: time),
               let outputEnd = movieTime(of: time + duration - CMTime(value: 1, timescale: time.timescale)),
@@ -241,6 +301,11 @@ public actor RecordingWriter {
         }
         if input.append(prepared) {
             audioEnds[track] = output + duration
+            if video == nil {
+                let end = max(soundEnd ?? output, output + duration)
+                soundEnd = end
+                statistics.duration = end - start
+            }
             switch track {
             case .systemAudio: statistics.audioBuffersWritten += 1
             case .microphone: statistics.microphoneBuffersWritten += 1
@@ -268,16 +333,17 @@ public actor RecordingWriter {
         let held = heldFrame
         heldFrame = nil
         guard start != nil else {
-            // Paused before the first frame arrived: the movie has not begun, so there is nothing to cut out,
-            // and the frame held back begins it now.
+            // Paused before the first frame (or sound) arrived: the movie has not begun, so there is nothing to cut
+            // out, and the frame held back begins it now.
             pauses.removeLast()
             if let held, let first = Self.retimed(held, to: end) { appendFrame(first) }
             return
         }
         pauses[pauses.count - 1].end = end
-        statistics.pauses = pauses.compactMap { entry in entry.end.map { CMTimeRange(start: entry.start, end: $0) } }
+        completedPauseDuration = completedPauseDuration + (end - pause.start)
+        statistics.pauses.append(CMTimeRange(start: pause.start, end: end))
         if let held, let output = movieTime(of: end) {
-            write(held, at: output)
+            write(held, at: output, retiming: held.presentationTimeStamp != output)
         }
     }
 
@@ -288,31 +354,42 @@ public actor RecordingWriter {
     @discardableResult
     public func finish(at time: CMTime) async throws -> Statistics {
         guard !isFinished else { return statistics }
+        guard let video, let format else { return try await finishSound(at: time) }
         isFinished = true
+        defer { encoder?.invalidate() }
         guard let start, let last = lastFrame else {
             if writer.status == .writing { writer.cancelWriting() }
             try? FileManager.default.removeItem(at: url)
             throw WriterError.noFrames
         }
-        let completed = pauses.filter { $0.end != nil }.reduce(CMTime.zero) { $0 + ($1.end! - $1.start) }
         let endSource = pauses.last.flatMap { $0.end == nil ? $0.start : nil } ?? time
         // At least a frame's length after the last frame, which shows for that long.
         let interval = format.frameInterval
-        let end = max(endSource - completed, last.time + interval)
+        let end = max(endSource - completedPauseDuration, last.time + interval)
         statistics.start = start
         statistics.pauses = pauses.map { pause in
             CMTimeRange(start: pause.start, end: pause.end ?? max(time, pause.start))
         }
+        statistics.duration = writtenDuration
         guard !hasReportedFailure, writer.status == .writing else {
-            statistics.duration = max(.zero, last.time - start + interval)
             throw WriterError.writerFailed(
                 reportedFailure?.message ?? writer.error.map { "\($0)" } ?? "status \(writer.status.rawValue)"
             )
         }
         // The last frame again for the final frame's length, so the video reaches the end.
         let repeatTime = end - interval
-        if repeatTime > last.time, video.isReadyForMoreMediaData,
-           let repeated = Self.retimed(last.sample, to: repeatTime, duration: interval), video.append(repeated) {
+        if let encoder {
+            // The final picture reuses an already retained surface. It must
+            // reach the end even when all live input slots are occupied.
+            if repeatTime > last.time {
+                guard encoder.append(last.sample, at: repeatTime, duration: interval) else {
+                    throw WriterError.writerFailed(encoder.error ?? "Appending the last screen frame failed")
+                }
+                statistics.framesRepeated = 1
+            }
+            try await encoder.finish()
+        } else if repeatTime > last.time, video.isReadyForMoreMediaData,
+                  let repeated = Self.retimed(last.sample, to: repeatTime, duration: interval), video.append(repeated) {
             statistics.framesRepeated = 1
         }
         writer.endSession(atSourceTime: end)
@@ -327,9 +404,44 @@ public actor RecordingWriter {
         return statistics
     }
 
+    /// Ends a movie of sound alone at `time` (host clock), or where the current pause began, and closes the file.
+    /// Throws `noFrames` when no sound ever came; the file is then removed.
+    private func finishSound(at time: CMTime) async throws -> Statistics {
+        isFinished = true
+        guard let start, let soundEnd else {
+            if writer.status == .writing { writer.cancelWriting() }
+            try? FileManager.default.removeItem(at: url)
+            throw WriterError.noFrames
+        }
+        let endSource = pauses.last.flatMap { $0.end == nil ? $0.start : nil } ?? time
+        // Never before the last sound written, which comes in on the stream a little after it is heard.
+        let end = max(endSource - completedPauseDuration, soundEnd)
+        statistics.start = start
+        statistics.pauses = pauses.map { pause in
+            CMTimeRange(start: pause.start, end: pause.end ?? max(time, pause.start))
+        }
+        guard !hasReportedFailure, writer.status == .writing else {
+            statistics.duration = max(.zero, soundEnd - start)
+            throw WriterError.writerFailed(
+                reportedFailure?.message ?? writer.error.map { "\($0)" } ?? "status \(writer.status.rawValue)"
+            )
+        }
+        writer.endSession(atSourceTime: end)
+        systemAudio?.markAsFinished()
+        microphone?.markAsFinished()
+        await writer.finishWriting()
+        statistics.duration = end - start
+        guard writer.status == .completed else {
+            throw WriterError.writerFailed(writer.error.map { "\($0)" } ?? "status \(writer.status.rawValue)")
+        }
+        return statistics
+    }
+
     /// Abandons the movie and removes its file.
     public func cancel() {
         guard !isFinished else { return }
+        statistics.duration = writtenDuration
+        encoder?.invalidate()
         isFinished = true
         if writer.status == .writing { writer.cancelWriting() }
         try? FileManager.default.removeItem(at: url)
@@ -344,28 +456,32 @@ public actor RecordingWriter {
         }
     }
 
-    private func write(_ sample: CMSampleBuffer, at time: CMTime) {
+    private func write(_ sample: CMSampleBuffer, at time: CMTime, retiming: Bool) {
+        guard let video else { return }
         // Times must keep increasing, or the writer fails the whole movie.
         if let last = lastFrame?.time, time <= last {
             statistics.framesDropped += 1
             return
         }
-        guard video.isReadyForMoreMediaData else {
+        guard isReadyForFrame else {
             statistics.framesDropped += 1
             return
         }
-        guard let retimed = time == sample.presentationTimeStamp ? sample : Self.retimed(sample, to: time) else { return }
-        if video.append(retimed) {
+        let appended: Bool
+        if let encoder {
+            appended = encoder.append(sample, at: time)
+        } else {
+            guard let retimed = retiming ? Self.retimed(sample, to: time) : sample else { return }
+            appended = video.append(retimed)
+        }
+        if appended {
             let wasFirst = lastFrame == nil
             lastFrame = (sample, time)
             statistics.framesWritten += 1
-            if let start {
-                statistics.duration = max(.zero, time - start + format.frameInterval)
-                if wasFirst { onFirstFrame?(start) }
-            }
+            if wasFirst, let start { onFirstFrame?(start) }
         } else {
             Log.recording.error("Appending a frame failed: \(String(describing: self.writer.error), privacy: .public)")
-            reportFailure(writer.error.map { "\($0)" } ?? "appending a video frame failed")
+            reportFailure(encoder?.error ?? writer.error.map { "\($0)" } ?? "appending a video frame failed")
         }
     }
 
@@ -373,20 +489,21 @@ public actor RecordingWriter {
         guard !hasReportedFailure, !isFinished else { return }
         hasReportedFailure = true
         let message = detail ?? writer.error.map { "\($0)" } ?? "status \(writer.status.rawValue)"
-        let written: CMTime = if let start, let last = lastFrame?.time {
-            max(.zero, last - start + format.frameInterval)
-        } else {
-            .zero
-        }
-        let failure = Failure(message: message, writtenDuration: written)
+        let failure = Failure(message: message, writtenDuration: writtenDuration)
         reportedFailure = failure
-        Log.recording.error("Recording writer failed after \(written.seconds, format: .fixed(precision: 2), privacy: .public) s: \(message, privacy: .public)")
+        Log.recording.error("Recording writer failed after \(failure.writtenDuration.seconds, format: .fixed(precision: 2), privacy: .public) s: \(message, privacy: .public)")
         onFailure?(failure)
     }
 
     /// The time a sample taken at `time` (host clock) has in the movie: earlier by every pause that ended
     /// before it. Nil when it was taken during a pause.
     private func movieTime(of time: CMTime) -> CMTime? {
+        guard let last = pauses.last else { return time }
+        if time >= last.start {
+            guard let end = last.end, time >= end else { return nil }
+            return time - completedPauseDuration
+        }
+        // A delayed video frame or sound buffer may predate one or more pauses.
         var offset = CMTime.zero
         for pause in pauses {
             if time < pause.start { break }

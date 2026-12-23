@@ -59,26 +59,13 @@ extension CompositionRoot {
             .init(
                 title: String(localized: "Cancel Scrolling Capture"),
                 systemImage: "xmark.circle",
+                currentTitle: { [weak self] in self?.scrolling.cancelMenuTitle ?? String(localized: "Cancel Scrolling Capture") },
                 isHidden: { [weak self] in self?.scrolling.isCapturing != true }
             ) { [weak self] in
-                self?.scrolling.cancel()
+                self?.scrolling.requestCancel()
             },
-            .init(
-                title: String(localized: "Record Screen"),
-                systemImage: "record.circle",
-                shortcut: .recordScreen,
-                currentTitle: { [weak self] in
-                    guard let self else { return String(localized: "Record Screen") }
-                    if recordings.isRecording { return String(localized: "Stop Recording") }
-                    if recordings.isCountingDown { return String(localized: "Cancel Recording") }
-                    return String(localized: "Record Screen")
-                },
-                isActiveStatus: { [weak self] in
-                    self?.recordings.isRecording == true || self?.recordings.isCountingDown == true
-                }
-            ) { [weak self] in
-                self?.handle(.recordScreen, from: .menu)
-            },
+            recordScreenEntry(),
+            recordAudioEntry(),
             // While a Studio movie is exported after its window closed, it can be stopped from here.
             .init(
                 title: String(localized: "Cancel Studio Export"),
@@ -86,27 +73,6 @@ extension CompositionRoot {
                 isHidden: { [weak self] in self?.recordings.isExportingStudio != true }
             ) { [weak self] in
                 self?.recordings.cancelStudioExports()
-            },
-        ]
-        let textCaptureEntries: [StatusItemController.Entry] = [
-            .init(title: String(localized: "Capture Text"), systemImage: "text.viewfinder", shortcut: .captureText) { [weak self] in self?.handle(.captureText, from: .menu) },
-            .init(
-                title: String(localized: "Capture Formula"), systemImage: "function", shortcut: .captureFormula,
-                isHidden: { [weak self] in self?.readerPacks.formula == nil }
-            ) { [weak self] in
-                self?.handle(.captureFormula, from: .menu)
-            },
-            .init(title: String(localized: "Translate Area"), systemImage: "translate", shortcut: .translateArea) { [weak self] in self?.handle(.translateArea, from: .menu) },
-            .init(
-                title: String(localized: "Live Translate"),
-                systemImage: "captions.bubble",
-                shortcut: .liveTranslate,
-                currentTitle: { [weak self] in
-                    self?.isLiveTranslationActive == true ? String(localized: "Stop Live Translate") : String(localized: "Live Translate")
-                },
-                isActiveStatus: { [weak self] in self?.isLiveTranslationActive == true }
-            ) { [weak self] in
-                self?.handle(.liveTranslate, from: .menu)
             },
         ]
         let toolEntries: [StatusItemController.Entry] = [
@@ -192,6 +158,9 @@ extension CompositionRoot {
                     ) { [weak self] in
                         self?.pins.unlockAll()
                     },
+                    .separator,
+                ] + (self?.pins.groupMenuEntries() ?? []) + [
+                    .separator,
                     .init(
                         title: String(localized: "Restore Closed Pin"),
                         isEnabled: { [weak self] in self?.pins.canRestoreClosedPin ?? false }
@@ -220,7 +189,7 @@ extension CompositionRoot {
             togglePins,
         ]
         let statusItem = StatusItemController(
-            captureEntries: captureEntries + replayEntries() + textCaptureEntries,
+            captureEntries: captureEntries + replayEntries() + textCaptureEntries(),
             // The status menu holds these in Tools; the launcher lists them.
             toolEntries: toolEntries,
             imageEntries: imageEntries,
@@ -338,6 +307,36 @@ extension CompositionRoot {
         }
     }
 
+    /// Record Screen, which reads Stop Recording while anything records and Cancel Recording while it counts down.
+    private func recordScreenEntry() -> StatusItemController.Entry {
+        .init(
+            title: String(localized: "Record Screen"),
+            systemImage: "record.circle",
+            shortcut: .recordScreen,
+            currentTitle: { [weak self] in
+                guard let self else { return String(localized: "Record Screen") }
+                if recordings.isRecording { return String(localized: "Stop Recording") }
+                if recordings.isCountingDown { return String(localized: "Cancel Recording") }
+                return String(localized: "Record Screen")
+            },
+            isActiveStatus: { [weak self] in
+                self?.recordings.isRecording == true || self?.recordings.isCountingDown == true
+            }
+        ) { [weak self] in
+            self?.handle(.recordScreen, from: .menu)
+        }
+    }
+
+    /// Record Audio: sound alone, as the recording bar chose it. Hidden while anything records, which Record Screen stops.
+    private func recordAudioEntry() -> StatusItemController.Entry {
+        .init(
+            title: String(localized: "Record Audio"),
+            systemImage: "waveform",
+            shortcut: .recordAudio,
+            isHidden: { [weak self] in self?.recordings.isRecording == true || self?.recordings.isCountingDown == true }
+        ) { [weak self] in self?.handle(.recordAudio, from: .menu) }
+    }
+
     /// Measure, which reads Clear Pinned Measurements, and clears them, while its shortcut would.
     private func measureEntry() -> StatusItemController.Entry {
         .init(
@@ -351,58 +350,46 @@ extension CompositionRoot {
         ) { [weak self] in self?.handle(.measure, from: .menu) }
     }
 
-    /// The replay's menu bar entries: the displays to keep (with how saved clips sound), and Save.
-    private func replayEntries() -> [StatusItemController.Entry] {
-        guard #available(macOS 27, *), replay != nil else { return [] }
-        return [
-            .init(id: "keepLast15Seconds", title: String(localized: "Keep Last 15 Seconds"), systemImage: "gobackward.15") { [weak self] in self?.replayMenu() ?? [] },
+    private func textCaptureEntries() -> [StatusItemController.Entry] {
+        [
+            .init(title: String(localized: "Capture Text"), systemImage: "text.viewfinder", shortcut: .captureText) { [weak self] in self?.handle(.captureText, from: .menu) },
+            .init(
+                title: String(localized: "Capture Formula"), systemImage: "function", shortcut: .captureFormula,
+                isHidden: { [weak self] in self?.readerPacks.formula == nil }
+            ) { [weak self] in
+                self?.handle(.captureFormula, from: .menu)
+            },
+            .init(title: String(localized: "Translate Area"), systemImage: "translate", shortcut: .translateArea) { [weak self] in self?.handle(.translateArea, from: .menu) },
+            .init(title: String(localized: "Translate Text"), systemImage: "text.bubble", shortcut: .translateText) { [weak self] in self?.handle(.translateText, from: .menu) },
+            .init(
+                title: String(localized: "Live Translate"),
+                systemImage: "captions.bubble",
+                shortcut: .liveTranslate,
+                currentTitle: { [weak self] in
+                    self?.isLiveTranslationActive == true ? String(localized: "Stop Live Translate") : String(localized: "Live Translate")
+                },
+                isActiveStatus: { [weak self] in self?.isLiveTranslationActive == true }
+            ) { [weak self] in
+                self?.handle(.liveTranslate, from: .menu)
+            },
         ]
     }
 
-    /// The replay's submenu, made each time it opens: saving what was kept, a checkmark for each display
-    /// kept, then the sound saved clips keep.
-    @available(macOS 27, *)
-    private func replayMenu() -> [StatusItemController.Entry] {
+    private func replayEntries() -> [StatusItemController.Entry] {
         guard let replay else { return [] }
-        var entries: [StatusItemController.Entry] = [
+        return [
             .init(
-                title: String(localized: "Save Last 15 Seconds"), shortcut: .saveReplay,
-                isEnabled: { [weak replay] in replay?.canSave == true }
-            ) { [weak self] in
-                self?.handle(.saveReplay, from: .menu)
-            },
-            .separator,
-            .header(String(localized: "Displays")),
+                title: String(localized: "Instant Replay…"),
+                systemImage: "gobackward",
+                shortcut: .toggleReplayOverlay
+            ) { [weak self] in self?.handle(.toggleReplayOverlay, from: .menu) },
+            .init(
+                title: String(localized: "Quick Save Replay"),
+                systemImage: "square.and.arrow.down",
+                shortcut: .saveReplay,
+                isEnabled: { [weak replay] in replay?.canSave == true },
+                isHidden: { [weak replay] in replay?.isOn != true }
+            ) { [weak self] in self?.handle(.saveReplay, from: .menu) },
         ]
-        for display in displays.layout.displays {
-            entries.append(.init(title: display.name, isChecked: { [weak replay] in replay?.isKeeping(display.id) == true }) { [weak self, weak replay] in
-                guard self?.permissions.status(of: .screenRecording) == .granted else {
-                    self?.showOnboarding()
-                    return
-                }
-                replay?.toggle(display)
-            })
-        }
-        entries.append(.separator)
-        entries.append(.header(String(localized: "Sound in Saved Clips")))
-        for sound in ReplaySound.allCases {
-            let title = switch sound {
-            case .all: String(localized: "System and Microphone")
-            case .system: String(localized: "System Only")
-            case .microphone: String(localized: "Microphone Only")
-            case .none: String(localized: "No Sound")
-            }
-            // Without microphone access only the system's sound is kept: the choices with the microphone
-            // step back, their check kept for when access comes back.
-            let needsMicrophone = sound.keepsMicrophone
-            entries.append(.init(
-                title: title,
-                isEnabled: { [weak self] in !needsMicrophone || self?.permissions.status(of: .microphone) != .denied },
-                isChecked: { [weak self] in self?.settings.replaySound == sound }
-            ) { [weak self] in
-                self?.settings.replaySound = sound
-            })
-        }
-        return entries
     }
 }

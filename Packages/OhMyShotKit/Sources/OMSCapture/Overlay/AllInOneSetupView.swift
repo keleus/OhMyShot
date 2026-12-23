@@ -10,6 +10,8 @@ public enum AllInOneChoice: Equatable, Sendable {
     /// Copy & Close: a screenshot copied as Copy copies it, and nothing more: no Quick Access card, and nothing saved,
     /// uploaded, pinned, or opened after it.
     case copyAndClose
+    /// Copy the rendered picture alone, with no history record or file representation.
+    case copyWithoutHistory
     case markUp
     /// Enter in-place annotation directly with a specific `AnnotationTool.rawValue` active.
     case markUpTool(String)
@@ -22,7 +24,7 @@ public enum AllInOneChoice: Equatable, Sendable {
 
     var usesWindowSnapshots: Bool {
         switch self {
-        case .screenshot, .copyAndClose, .text, .translate: true
+        case .screenshot, .copyAndClose, .copyWithoutHistory, .text, .translate: true
         case .markUp, .markUpTool, .selfTimer, .color, .scroll, .record: false
         }
     }
@@ -32,7 +34,7 @@ public enum AllInOneChoice: Equatable, Sendable {
     public var screenshotAction: CaptureAction? {
         switch self {
         case .screenshot(let action): action
-        case .copyAndClose: .copy
+        case .copyAndClose, .copyWithoutHistory: .copy
         case .markUp, .markUpTool, .selfTimer, .text, .translate, .color, .scroll, .record: nil
         }
     }
@@ -84,6 +86,9 @@ final class AllInOneSetupView: AreaSetupView<AllInOneActionBar> {
     private let kind: Kind
     private let annotates: Bool
     private let placement: ToolbarPlacement
+    /// The ways to take the area Customize Toolbar… leaves off the bar, which keep their keys (Upload only while it is
+    /// offered): the shortcut panel names them, as the bar no longer does.
+    private let waysLeftOut: [AllInOneToolbarItem]
     private var windowFrames: [CGRect]
     private var windowPixelSize: CGSize?
     private var windowSnapshotStatus: String?
@@ -128,6 +133,9 @@ final class AllInOneSetupView: AreaSetupView<AllInOneActionBar> {
         self.kind = kind
         self.annotates = annotates
         self.placement = placement
+        waysLeftOut = kind == .allInOne ? AllInOneToolbarItem.allCases.filter { item in
+            !toolbar.shows(item.rawValue, hiddenByDefault: item.isHiddenByDefault) && (item != .upload || offersUpload)
+        } : []
         self.windowFrames = windowFrames
         self.area = area
         self.ratio = ratio
@@ -193,6 +201,33 @@ final class AllInOneSetupView: AreaSetupView<AllInOneActionBar> {
 
     override func primaryAction() {
         choose(.screenshot(nil))
+    }
+
+    /// Return's way to take the area first, then what changes it: B where it fits, Tab's size; in All-In-One, Space and
+    /// W for a window, F for the whole screen, and Delete for a new area; the arrows, and the ways Customize Toolbar…
+    /// leaves off the bar, which keep their keys. The chips on the bar name theirs in their tags.
+    override var frameShortcutRows: [ShortcutPanel.Row] {
+        var rows = [ShortcutPanel.Row(key: KeyCap.returnKey, label: bar.primaryActionTitle)] + fitShortcut + sizeShortcut
+        if kind == .allInOne {
+            rows += [
+                ShortcutPanel.Row(key: KeyCap.space, label: String(localized: "Choose a window", bundle: .module)),
+                ShortcutPanel.Row(key: "W", label: String(localized: "All windows", bundle: .module)),
+                ShortcutPanel.Row(key: "F", label: String(localized: "Whole screen", bundle: .module)),
+                ShortcutPanel.Row(key: KeyCap.delete, label: String(localized: "New area", bundle: .module)),
+            ]
+        }
+        let leftOut = waysLeftOut.compactMap { item in Self.key(for: item).map { ShortcutPanel.Row(key: $0, label: item.title) } }
+        return rows + moveShortcut + leftOut + closingShortcuts
+    }
+
+    /// The key that takes the area `item`'s way, as `keyDown` and `performKeyEquivalent` answer it: Return for Capture,
+    /// a letter, or ⌘ and a letter; none for Copy & Close, which has no key.
+    static func key(for item: AllInOneToolbarItem) -> String? {
+        guard let taking = item == .selfTimer ? AllInOneChoice.selfTimer(nil) : item.choice else { return nil }
+        if taking == .screenshot(nil) { return KeyCap.returnKey }
+        let letters = "abcdefghijklmnopqrstuvwxyz".map(String.init)
+        if let letter = letters.first(where: { choice(for: $0) == taking }) { return letter.uppercased() }
+        return letters.first { commandChoice(for: $0) == taking }.map { KeyCap.command + $0.uppercased() }
     }
 
     /// The size fields take an I-beam: they can be typed in.
@@ -370,14 +405,22 @@ final class AllInOneSetupView: AreaSetupView<AllInOneActionBar> {
             choose(.copyAndClose)
             return true
         }
-        guard flags == .command else { return super.performKeyEquivalent(with: event) }
-        switch event.charactersIgnoringModifiers?.lowercased() {
-        case "c": choose(.screenshot(.copy))
-        case "s": choose(.screenshot(.save))
-        case "e": choose(.screenshot(.annotate))
-        default: return super.performKeyEquivalent(with: event)
+        guard flags == .command,
+              let choice = Self.commandChoice(for: event.charactersIgnoringModifiers?.lowercased()) else {
+            return super.performKeyEquivalent(with: event)
         }
+        choose(choice)
         return true
+    }
+
+    /// ⌘C, ⌘S, and ⌘E's choices for the area: capture it and copy it, save it, or open it in the editor.
+    static func commandChoice(for character: String?) -> AllInOneChoice? {
+        switch character {
+        case "c": .screenshot(.copy)
+        case "s": .screenshot(.save)
+        case "e": .screenshot(.annotate)
+        default: nil
+        }
     }
 
     /// The letter keys' choices for the area (F, the whole display, aside): E marks up in place, P pins, U uploads,
@@ -842,7 +885,10 @@ final class AreaSizeFields: NSView, NSTextFieldDelegate {
         for fill in [widthFill, heightFill] { layer?.addSublayer(fill) }
         for field in [width, height] {
             field.delegate = self
-            field.onStateChange = { [weak self] in self?.applyAppearance() }
+            field.onStateChange = { [weak self] in
+                self?.applyAppearance()
+                self?.typingChanged()
+            }
             addSubview(field)
         }
         // Each number in the middle of its capsule: hugging the "×" left it at one end of the capsule behind it.
@@ -1037,8 +1083,24 @@ final class AreaSizeFields: NSView, NSTextFieldDelegate {
 
     func controlTextDidEndEditing(_ notification: Notification) {
         guard let field = notification.object as? NSControl else { return }
+        (field as? AreaSizeField)?.isTypedIn = false
         commit(field)
         applyAppearance()
+        typingChanged()
+    }
+
+    /// The field the frame's shortcut panel last heard was typed in.
+    private var listedField: AreaSizeField?
+
+    /// Tells the frame the fields are in that typing started or stopped: a field typed in answers Return, Tab, and
+    /// Escape itself, and the overlay's shortcut panel lists what they do there meanwhile.
+    private func typingChanged() {
+        let typedIn = [width, height].first(where: \.isTypedIn)
+        guard typedIn !== listedField else { return }
+        listedField = typedIn
+        var view = superview
+        while let current = view, !(current is ShortcutListing) { view = current.superview }
+        (view as? ShortcutListing)?.shortcutsChanged()
     }
 
     /// Sets the side typed in `field`, when it changed; then both fields show the size the area took, which a display
@@ -1055,6 +1117,9 @@ final class AreaSizeFields: NSView, NSTextFieldDelegate {
 /// One side of the area's size, in the reading's face; its capsule behind it is the fields' to draw.
 final class AreaSizeField: NSTextField {
     var isEditing: Bool { currentEditor() != nil }
+    /// Typed in: from taking the keys until `AreaSizeFields` hears its editing end, a moment before its editor lets
+    /// them go.
+    var isTypedIn = false
     private(set) var isHovered = false
     /// Hovered, or typed in, or not any more.
     var onStateChange: (() -> Void)?
@@ -1101,7 +1166,10 @@ final class AreaSizeField: NSTextField {
 
     override func becomeFirstResponder() -> Bool {
         let became = super.becomeFirstResponder()
-        if became { onStateChange?() }
+        if became {
+            isTypedIn = true
+            onStateChange?()
+        }
         return became
     }
 }

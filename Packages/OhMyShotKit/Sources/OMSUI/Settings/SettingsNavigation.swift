@@ -46,6 +46,9 @@ extension SettingsTab {
                     String(localized: "Compact List", bundle: .module),
                     String(localized: "Native Menu", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_MENU_BAR", defaultValue: "status bar, menubar, tray, hide icon, tiles, list view, reorder, rearrange, declutter", bundle: .module)),
+                SettingsSearchRow(String(localized: "Appearance", bundle: .module), terms: [
+                    String(localized: "Liquid Glass background", bundle: .module),
+                ], keywords: String(localized: "SEARCH_KEYWORDS_APPEARANCE", defaultValue: "glass, translucent, transparent, transparency, see-through, blur, frosted, theme", bundle: .module)),
                 SettingsSearchRow(String(localized: "Sound", bundle: .module), terms: [
                     String(localized: "Play sounds", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_SOUND", defaultValue: "shutter sound, mute, silent", bundle: .module)),
@@ -84,12 +87,18 @@ extension SettingsTab {
                     String(localized: "Hide desktop icons while capturing", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_SELECTING", defaultValue: "cursor, mouse, aspect ratio, ratio, scan code, desktop icons", bundle: .module)),
                 SettingsSearchRow(String(localized: "All-In-One", bundle: .module), terms: [
+                    String(localized: "Go straight to Mark Up", bundle: .module),
                     String(localized: "Customize Toolbar…", bundle: .module),
                     String(localized: "All-In-One Toolbar", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_ALL_IN_ONE", defaultValue: "toolbar, buttons, modes, reorder, rearrange, copy and close, copy & close", bundle: .module)),
                 SettingsSearchRow(String(localized: "Magnifier", bundle: .module), terms: [
                     String(localized: "Size", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_MAGNIFIER", defaultValue: "loupe, zoom, lens, pixel", bundle: .module)),
+                SettingsSearchRow(String(localized: "Shortcut Hints", bundle: .module), keywords: String(
+                    localized: "SEARCH_KEYWORDS_SHORTCUT_HINTS",
+                    defaultValue: "keys, keyboard, cheat sheet, key list, question mark, tips, overlay hints",
+                    bundle: .module
+                )),
                 SettingsSearchRow(String(localized: "Self-Timer", bundle: .module), keywords: String(localized: "SEARCH_KEYWORDS_SELF_TIMER", defaultValue: "timer, delay, delayed capture, countdown, wait", bundle: .module)),
                 SettingsSearchRow(String(localized: "Windows", bundle: .module), terms: [
                     String(localized: "Include window shadow", bundle: .module),
@@ -99,6 +108,15 @@ extension SettingsTab {
                     String(localized: "Desktop wallpaper", bundle: .module),
                     String(localized: "All-In-One captures a window in one click", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_WINDOWS", defaultValue: "window screenshot, drop shadow, padding, no background", bundle: .module)),
+                SettingsSearchRow(String(localized: "Mark Up", bundle: .module), terms: [
+                    String(localized: "Start with", bundle: .module),
+                    String(localized: "Last tool used", bundle: .module),
+                    String(localized: "Keep tools in hand", bundle: .module),
+                ], keywords: String(
+                    localized: "SEARCH_KEYWORDS_MARK_UP",
+                    defaultValue: "annotate, annotation, default tool, first tool, starting tool, continuous, sticky tool, keep tool selected, lock tool, repeat",
+                    bundle: .module
+                )),
             ]
         case .screenshots:
             [
@@ -201,6 +219,11 @@ extension SettingsTab {
                 SettingsSearchRow(String(localized: "Studio", bundle: .module), terms: [
                     String(localized: "Keep the keys pressed", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_STUDIO", defaultValue: "keystrokes, key presses, record keys, Input Monitoring", bundle: .module)),
+                SettingsSearchRow(String(localized: "Cursor camera", bundle: .module), terms: [
+                    String(localized: "Click to zoom", bundle: .module),
+                    String(localized: "Follow mouse", bundle: .module),
+                    String(localized: "Keep text sharp when zoomed", bundle: .module),
+                ], keywords: String(localized: "SEARCH_KEYWORDS_CURSOR_CAMERA", defaultValue: "click zoom, 10x, follow cursor, track mouse, sharp text, smooth capture, pan, zoom", bundle: .module)),
                 SettingsSearchRow(String(localized: "Frame rate", bundle: .module), keywords: String(localized: "SEARCH_KEYWORDS_FRAME_RATE", defaultValue: "fps, frames per second, smooth", bundle: .module)),
                 SettingsSearchRow(String(localized: "Resolution", bundle: .module), terms: [
                     String(localized: "Original", bundle: .module),
@@ -219,14 +242,39 @@ extension SettingsTab {
                 SettingsSearchRow(String(localized: "GIF", bundle: .module), terms: [
                     String(localized: "GIF frame rate", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_GIF", defaultValue: "animated, animation", bundle: .module)),
+                SettingsSearchRow(String(localized: "Instant Replay", bundle: .module), terms: [
+                    String(localized: "Keep Instant Replay on", bundle: .module),
+                ], keywords: String(localized: "SEARCH_KEYWORDS_INSTANT_REPLAY", defaultValue: "replay, shadowplay, geforce, highlight, clip, last 15 seconds, last 30 seconds, rolling buffer", bundle: .module)),
+                SettingsSearchRow(String(localized: "Buffer length", bundle: .module), terms: ReplayDuration.allCases.map(\.localizedTitle),
+                                  keywords: String(localized: "SEARCH_KEYWORDS_REPLAY_LENGTH", defaultValue: "replay duration, buffer length, clip length, minutes, seconds", bundle: .module)),
+                SettingsSearchRow(String(localized: "Quick save length", bundle: .module), terms: [
+                    String(localized: "Quick save shortcut", bundle: .module),
+                ]),
+                SettingsSearchRow(String(localized: "Replay quality", bundle: .module), terms: [
+                    String(localized: "Use HEVC (smaller memory buffer)", bundle: .module),
+                ], keywords: String(localized: "SEARCH_KEYWORDS_REPLAY_QUALITY", defaultValue: "replay resolution, replay fps, replay codec, memory", bundle: .module)),
+                SettingsSearchRow(String(localized: "Replay audio", bundle: .module), terms: [
+                    String(localized: "System and Microphone", bundle: .module),
+                    String(localized: "System Only", bundle: .module),
+                    String(localized: "Microphone Only", bundle: .module),
+                    String(localized: "No Sound", bundle: .module),
+                ], keywords: String(localized: "SEARCH_KEYWORDS_REPLAY_AUDIO", defaultValue: "replay sound, replay microphone, replay mic", bundle: .module)),
+                SettingsSearchRow(String(localized: "Replay display", bundle: .module), terms: ReplayTargetMode.allCases.map(\.localizedTitle),
+                                  keywords: String(localized: "SEARCH_KEYWORDS_REPLAY_DISPLAY", defaultValue: "replay monitor, replay screen, active screen", bundle: .module)),
+                SettingsSearchRow(String(localized: "Replay HUD", bundle: .module), terms: [
+                    String(localized: "Show toast notification after saving", bundle: .module),
+                    String(localized: "Play confirmation sound after saving", bundle: .module),
+                    String(localized: "Pause in Low Power Mode", bundle: .module),
+                ], keywords: String(localized: "SEARCH_KEYWORDS_REPLAY_HUD", defaultValue: "status indicator, corner badge, overlay, toast, chime, low power", bundle: .module)),
                 SettingsSearchRow(String(localized: "After recording", bundle: .module), keywords: String(localized: "SEARCH_KEYWORDS_AFTER_RECORDING", defaultValue: "clipboard, auto save, video, movie", bundle: .module)),
             ]
         case .text:
             [
                 SettingsSearchRow(String(localized: "Capture Text", bundle: .module), terms: [
                     String(localized: "Open in Recognized Text window", bundle: .module),
+                    String(localized: "Animate the selection", bundle: .module),
                     String(localized: "Show the copied text", bundle: .module),
-                ], keywords: String(localized: "SEARCH_KEYWORDS_CAPTURE_TEXT", defaultValue: "OCR, text recognition, extract text, copy text, full window", bundle: .module)),
+                ], keywords: String(localized: "SEARCH_KEYWORDS_CAPTURE_TEXT", defaultValue: "OCR, text recognition, extract text, copy text, full window, animation, fade, breathing, highlight", bundle: .module)),
                 SettingsSearchRow(String(localized: "Text card position", bundle: .module), terms: [
                     String(localized: "Below selection", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_TEXT_CARD_POSITION", defaultValue: "result card, popup, OCR result", bundle: .module)),
@@ -254,6 +302,9 @@ extension SettingsTab {
                 SettingsSearchRow(String(localized: "Cloud translation", bundle: .module), terms: [
                     "Bilibili",
                     "Index-Translate",
+                    String(localized: "Translation Services", bundle: .module),
+                    "DeepL",
+                    "Lara Translate",
                 ], keywords: String(localized: "SEARCH_KEYWORDS_CLOUD_TRANSLATION", defaultValue: "machine translation, model translation, translate with a model, cloud translate", bundle: .module)),
                 SettingsSearchRow(String(localized: "Model packs", bundle: .module), keywords: String(localized: "SEARCH_KEYWORDS_MODEL_PACKS", defaultValue: "download, model, formula, LaTeX, math, table, VLM, PaddleOCR", bundle: .module)),
                 SettingsSearchRow(String(localized: "Download mirror", bundle: .module), terms: [
@@ -269,6 +320,11 @@ extension SettingsTab {
                     String(localized: "API key", bundle: .module),
                     String(localized: "Base URL", bundle: .module),
                     String(localized: "Model", bundle: .module),
+                    String(localized: "Cloud AI", bundle: .module),
+                    String(localized: "Local AI", bundle: .module),
+                    "LM Studio",
+                    "Jan",
+                    "Osaurus",
                 ], keywords: String(localized: "SEARCH_KEYWORDS_CLOUD_READING", defaultValue: "AI, LLM, OpenAI, cloud OCR, GPT, Gemini, Claude, Ollama, Qwen, local model", bundle: .module)),
             ]
         case .tools:
@@ -317,7 +373,13 @@ extension SettingsTab {
                     defaultValue: "custom capture, per shortcut, override, fixed size, preset, workflow",
                     bundle: .module
                 )),
-            ] + CaptureShortcut.allCases.filter(\.isAvailable).map { SettingsSearchRow($0.title) }
+            ] + CaptureShortcut.allCases.filter(\.isAvailable).map { SettingsSearchRow($0.title) } + [
+                SettingsSearchRow(EditorShortcutsGroup.title, terms: EditorShortcut.allCases.map(\.title), keywords: String(
+                    localized: "SEARCH_KEYWORDS_EDITOR_SHORTCUTS",
+                    defaultValue: "annotate, mark up, markup, tool keys, single-key shortcuts, eyedropper, line width, font size",
+                    bundle: .module
+                )),
+            ]
         case .automation:
             [
                 SettingsSearchRow(String(localized: "URL scheme", bundle: .module), terms: [
@@ -327,6 +389,12 @@ extension SettingsTab {
                     String(localized: "Command-line tools", bundle: .module),
                 ], keywords: String(localized: "SEARCH_KEYWORDS_APPROVED_APPS", defaultValue: "Terminal, CLI, command line, scripts", bundle: .module)),
                 SettingsSearchRow(String(localized: "Blocked apps", bundle: .module), keywords: String(localized: "SEARCH_KEYWORDS_BLOCKED_APPS", defaultValue: "denied, refused, unblock, callers", bundle: .module)),
+                SettingsSearchRow(String(localized: "AI video editing (MCP)", bundle: .module), terms: [
+                    String(localized: "Enable local MCP server", bundle: .module),
+                    String(localized: "Copy Claude Code Setup", bundle: .module),
+                    String(localized: "Copy Codex Setup", bundle: .module),
+                    String(localized: "Copy Cursor Config", bundle: .module),
+                ], keywords: String(localized: "SEARCH_KEYWORDS_AI_MCP", defaultValue: "MCP, Model Context Protocol, Claude Code, Codex, Cursor, AI video editing, agent, studio", bundle: .module)),
             ]
         case .permissions:
             Permission.allCases.map { SettingsSearchRow($0.title, keywords: $0.searchKeywords) }
@@ -557,9 +625,13 @@ final class SettingsNavigator {
 /// toolbar after the Back and Forward buttons, as in System Settings.
 struct SettingsRootView: View {
     @Bindable var navigator: SettingsNavigator
+    /// Whether the window is Liquid Glass (Settings › General › Appearance), which it follows as it changes.
+    let settings: SettingsStore
     /// The pane for a tab, made the first time it is asked for and the same one after.
     let pane: (SettingsTab) -> NSViewController
     @FocusState private var isSearching: Bool
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         NavigationSplitView {
@@ -609,6 +681,9 @@ struct SettingsRootView: View {
                 .opacity(0)
                 .accessibilityHidden(true)
         }
+        .settingsWindowGlass(SettingsWindowGlass.isShown(
+            chosen: settings.settingsWindowUsesGlass, reduceTransparency: reduceTransparency, increaseContrast: contrast == .increased
+        ))
         .frame(
             minWidth: settingsMinSize.width, maxWidth: settingsMaxSize.width,
             minHeight: settingsMinSize.height, maxHeight: settingsMaxSize.height

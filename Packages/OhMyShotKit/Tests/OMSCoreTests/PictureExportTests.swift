@@ -1,3 +1,4 @@
+import Accelerate
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -313,10 +314,10 @@ struct PictureExportTests {
 
     /// An extended-sRGB, half-float picture with light brighter than SDR white, as a capture of an HDR display has.
     private func hdrPicture(_ width: Int, _ height: Int) throws -> CGImage {
-        var pixels = [Float16](repeating: 0, count: width * height * 4)
+        var pixels = [Float](repeating: 0, count: width * height * 4)
         for y in 0..<height {
             for x in 0..<width {
-                let value = Float16(Float(x) / Float(width) * 3)
+                let value = Float(x) / Float(width) * 3
                 let offset = (y * width + x) * 4
                 pixels[offset] = value
                 pixels[offset + 1] = value * 0.5
@@ -324,7 +325,16 @@ struct PictureExportTests {
                 pixels[offset + 3] = 1
             }
         }
-        let provider = try #require(CGDataProvider(data: Data(bytes: pixels, count: pixels.count * 2) as CFData))
+        var half = Data(count: pixels.count * 2)
+        try pixels.withUnsafeMutableBytes { floats in
+            try half.withUnsafeMutableBytes { bytes in
+                var input = vImage_Buffer(data: floats.baseAddress, height: vImagePixelCount(height),
+                                          width: vImagePixelCount(width * 4), rowBytes: width * 16)
+                var output = vImage_Buffer(data: bytes.baseAddress, height: input.height, width: input.width, rowBytes: width * 8)
+                try #require(vImageConvert_PlanarFtoPlanar16F(&input, &output, 0) == kvImageNoError)
+            }
+        }
+        let provider = try #require(CGDataProvider(data: half as CFData))
         return try #require(CGImage(
             width: width, height: height, bitsPerComponent: 16, bitsPerPixel: 64, bytesPerRow: width * 8,
             space: CGColorSpace(name: CGColorSpace.extendedSRGB)!,
@@ -677,6 +687,34 @@ struct PictureExportTests {
         #expect(copies[0].pathExtension == "jpg")
         #expect(FileManager.default.fileExists(atPath: upload.path(percentEncoded: false)))
         #expect(try decode(Data(contentsOf: copies.last!)).image.width == 20)
+    }
+
+    @Test func clipboardBatchesAreIndependentAndIncompleteCopiesLeaveNoFiles() throws {
+        let folder = try makeFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let cache = folder.appending(path: "Exports")
+        let source = folder.appending(path: "Sample.png")
+        let red = try picture(16, 8, color: [255, 0, 0, 255])
+        let original = try ImageExporter.encoded(red, as: .png)
+        try original.write(to: source)
+        let count = ExportedFiles.clipboardFilesKept + 2
+        let inputs = Array(repeating: (source, Double?.some(1), ScreenshotOutput.standard), count: count)
+        let batch = try ExportedFiles.filesForClipboard(inputs, in: cache)
+        #expect(Set(batch).count == count)
+        try ImageExporter.encoded(picture(16, 8), as: .png).write(to: source, options: .atomic)
+        for file in batch { #expect(try Data(contentsOf: file) == original) }
+        let missing = folder.appending(path: "Missing.png")
+        #expect(throws: (any Error).self) {
+            try ExportedFiles.filesForClipboard([(source, 1, .standard), (missing, 1, .standard)], in: cache)
+        }
+        #expect(try FileManager.default.contentsOfDirectory(atPath: cache.appending(path: "Clipboard").path).count == 1)
+        #expect(throws: (any Error).self) {
+            try ExportedFiles.file(forClipboard: red, named: "Failure", pixelsPerPoint: 1, output: .standard, png: original, in: source)
+        }
+        ExportedFiles.removeOld(in: cache, now: Date.now.addingTimeInterval(ExportedFiles.lifetime + 1))
+        let next = try ExportedFiles.filesForClipboard([(source, 1, .standard)], in: cache)
+        #expect(next != [batch[0]])
+        for file in batch { #expect(!FileManager.default.fileExists(atPath: file.path)) }
     }
 
     @Test func wideGamutExtendedSpaceFallsBackToDisplayP3AndPinCacheSeparatesRevisions() throws {

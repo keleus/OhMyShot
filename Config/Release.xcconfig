@@ -3,7 +3,7 @@
 // Sparkle update feed hosted on this fork's GitHub Releases ("/$()/" keeps "//" from starting a comment).
 OMS_UPDATE_FEED_URL = https:/$()/github.com/keleus/OhMyShot/releases/latest/download/appcast.xml
 
-SWIFT_OPTIMIZATION_LEVEL = -O
+SWIFT_OPTIMIZATION_LEVEL = -Osize
 SWIFT_COMPILATION_MODE = wholemodule
 DEBUG_INFORMATION_FORMAT = dwarf-with-dsym
 

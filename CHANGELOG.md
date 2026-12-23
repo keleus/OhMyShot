@@ -9,6 +9,132 @@ Each entry links its implementation commits or merged pull request and credits v
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-20
+
+### Compare screenshots and work with several captures at once
+
+- **Spot the difference.** Select two screenshots in Capture History and choose *Compare Selected Screenshots…*. Both images share a zoom level. Hold Space to switch between them without losing your place.
+- **Copy text from several pictures.** Select screenshots in Capture History and choose *Copy Combined Text*. Review the text in grid order, retry any pages that need another pass, then copy it all at once.
+- **Make PDFs searchable.** Turn on *Searchable text* when exporting a PDF. OhMyShot reads the rendered pages on your Mac and leaves redacted text out of the search layer.
+- **Organize pins by project.** Use *Pin Groups* to show or hide a set of pins together. Removing a group keeps its pins.
+- **Copy a screenshot once.** Add *Copy Without History* to the All-In-One toolbar to put just the image on the clipboard. This skips Capture History, automatic saving and uploads for that capture.
+
+### Safer edits and recording
+
+- **Keep redactions on the right frames.** Studio follows the source clip through cuts, rearrangements and speed changes. If a mask in an older project can’t be placed reliably, Studio asks you to review it before export.
+- **Share the current edit.** Editing a capture detaches its previous share link. Upload the edited version for a new link. Older uploads remain in *Settings › Sharing › Recent uploads* until you remove them from storage. Uploads that keep the original filename use separate folders on supported storage services.
+- **Keep the right display.** Instant Replay waits when every selected display disconnects and resumes when it recognizes a selected display. An automation aimed at an unavailable display stops with a brief notice.
+- **Keep your work.** Canceling a filename prompt returns to in-place Mark Up with your edits intact. If a scrolling capture already contains images, press Cancel again within three seconds to discard it.
+
+### Fixes and performance
+
+- All-In-One can select a menu bar popover that closed when the picker took focus ([#156], [95ca8a9]). Using tool or style controls now cancels a pending Space shortcut ([729b4ea]).
+- The app shares code across its helpers and compresses local MLX resources losslessly. The OCR preparation worker exits after warming up. Window recording checks the selected window directly and avoids duplicate queries during steady motion. Hardware encoding, recording quality settings and OCR models stay the same.
+
+[Changes in this release][0.12.0 changes]
+
+## [0.11.1] - 2026-12-15
+
+### Launch fix, Space in the editor & window shadows in captures
+
+- **OhMyShot opens again.** On macOS 26.3, the donation invitation could crash OhMyShot as it opened, and since the invitation came back at every launch, so did the crash. The invitations now work out their size once, before they open, and an invitation or What's New counts as shown as soon as it opens, so a launch that ends early doesn't bring it back.
+- **Space can do an editor action.** In Settings › Shortcuts › Annotation Editor, give Space to an action, alone or with ⌘ or ⌃. Alone, the action happens when you let go of Space, and only if you did nothing else meanwhile, so holding Space and dragging still pans the picture (in place, it moves the selection). A key the editor keeps for itself now says what it does there.
+- **A still Capture Text selection.** Turn off *Animate the selection* in Settings › Text › Capture Text, and the selection's highlight keeps still while the text is read and disappears as soon as the text is copied, without breathing or fading. It's on by default, and Reduce Motion keeps the highlight still either way.
+- **Shadows and Liquid Glass in captures.** On macOS 26 and later, windows in an area or full-screen capture keep their shadows and outlines, so a Quick Look panel no longer comes out as a flat shape, and All-In-One's captures of Quick Look, menu bar popovers, and menus keep their Liquid Glass instead of turning flat gray.
+- **Closing Settings frees it.** Every Settings window you closed stayed in memory with each pane it had shown, about 13–14 MB more each time Settings opened. Closed Settings windows are now released.
+
+### Added
+
+- **Space as an annotation editor shortcut ([#151], [#146]).** Settings › Shortcuts › Annotation Editor now takes Space, alone or with ⌘ or ⌃, for any of its actions. Alone, the action is done once when Space is let go, never on its repeats, and only when nothing else happened while it was held: no press of the pointer on the canvas (or, in place, on the screen around it), no scroll, pinch, or smart zoom, no other key or modifier. Held for a drag, Space still pans the picture, or in place moves the selection, and letting go then does nothing; while text is typed it types. With ⌘ or ⌃ it acts as it's pressed. Return, Escape, Delete, Forward Delete, and the arrows stay the editor's with any modifiers, as do Tab, 1 to 9, Q, and its other ⌘ keys, and a refused key now says what the editor does with it ("⌘D duplicates the selected marks.") instead of one line for every key. Requested by KevinXC5.
+- **Animate the selection for Capture Text ([#149], [#145]).** Added Settings › Text › Capture Text › Animate the selection (on by default). Turned off, the selection's highlight keeps still while the text is read and goes at once when the text is on the clipboard or none was found, without breathing or fading. Capture Formula, cloud reading, Translate Area, and Translate Text, which share the highlight, follow it too, and Reduce Motion keeps the highlight still either way. Requested by zoceany.
+
+### Fixed
+
+- **Crash at every launch on macOS 26.3 ([#150], [#144]).** The donation invitation, and the community invitation made the same way, let SwiftUI size their window, and on macOS 26.3 laying the window out resized it again and again until AppKit stopped the app. The invitation was put off only from its buttons, so it came back, and the crash with it, at every launch. The invitations now measure their content once and keep that size, the invitation is put off as it shows, and What's New marks the build as seen before it opens, so a launch that ends as either opens doesn't show it again. Reported by Lucentio-Huang.
+- **Window shadows and Liquid Glass in captures ([#152], [#147]).** On macOS 26 and later, area, full-screen, and frozen-screen captures left out every window's shadow and outline, whatever *Include window shadow* said, so a Quick Look panel came out as a flat shape; they now keep them, as `screencapture` does. Windows taken before the overlay has the keyboard (Finder's Quick Look, menu bar popovers, and menus) are now taken through their display, as other window captures are, so their Liquid Glass no longer comes out flat gray in All-In-One's window captures and in pins made from them. Reported by Chikomago.
+- **Closed Settings windows staying in memory ([#153], [#148]).** Each Settings window that closed stayed in memory with each pane it had shown and, once Shortcuts had been shown, every shortcut recorder in it: about 13–14 MB more each time Settings opened. Closed Settings windows are now freed. Reported by liangxia26.
+
+## [0.11.0] - 2026-12-13
+
+### Mark Up sooner, with each window's own look
+
+- **Go straight to Mark Up.** Turn on *Go straight to Mark Up* in Settings › Capture › All-In-One, and clicking a window, pressing Return on it, finishing a Shift choice of windows, or dragging an area opens in-place Mark Up at once instead of stopping at the action bar.
+- **Windows keep their corners and shadow.** A window you mark up in place now comes out as the window's own capture—clear rounded corners, its shadow when Settings keeps shadows, and your window background—with every mark exactly where you drew it. Mark Up shows those same window pictures while you draw.
+- **Your first tool, kept in hand, on your own keys.** In Settings › Capture › Mark Up, choose the tool Mark Up starts with (Select, *Last tool used*, or any toolbar tool) and turn on *Keep tools in hand* to draw arrows, boxes, or text one after another without picking the tool again. The new Annotation Editor group in Settings › Shortcuts remaps the editor's tool and action keys.
+
+### Translate Text, more translation services & Record Audio
+
+- **Translate Text.** The new Translate Text command (in the menu bar menu, with an optional shortcut) translates the text you drag over, or the window you pick, in a card beside the pointer. Edit the text, switch languages, copy the translation, or pin the card with *Keep Open*.
+- **Lara Translate, Gemini & local AI servers.** Settings › Text › Cloud translation adds **Lara Translate** beside DeepL, **Gemini** among cloud AI services, and **Jan**, **Osaurus**, and **LM Studio** beside Ollama as local AI servers, grouped under Translation Services, Cloud AI, and Local AI. Live Translate now starts from the part you select, keeps up while you scroll, and copies its translation in reading order.
+- **Record Audio & Voice Isolation.** Record Audio (in the menu bar menu, with an optional shortcut) records computer audio, your microphone, or both to an `.m4a` file without choosing an area. Turn on *Voice Isolation* in Settings › Recording › Audio to keep only your voice in the microphone track of any recording; it runs as the recording finishes and is off by default.
+
+### Shortcut panel, Liquid Glass Settings & fixes
+
+- **See the keys that work right now.** A small panel in a corner of the capture overlay lists the keys you can press at that moment, steps out of the pointer's way, and never appears in a capture. Choose *Always*, *When ? Is Pressed*, or *Off* in Settings › Capture › Shortcut Hints.
+- **A Liquid Glass background for Settings.** On macOS 26 and later, turn on *Liquid Glass background* in Settings › General › Appearance. It's off by default, and Reduce Transparency or Increase Contrast keeps the window opaque.
+- **Fixes.** Pictures copied in WeChat open in Annotate from Clipboard, Pin from Clipboard, and the editor instead of reporting that the file can't be opened; notch apps such as NotchNook no longer flash a window highlight as a capture starts; installed languages translate on macOS 15; turning the local MCP server off or connecting to it no longer quits the app; and scrolling a long text pin scrolls its text instead of zooming it.
+
+### Added
+
+- **Go straight to Mark Up ([#126], [#122]).** Added Settings › Capture › All-In-One › Go straight to Mark Up (off by default). With no mode chosen, a window click, Return on the highlighted window, the click that ends a Shift choice, or a dragged area opens in-place Mark Up as if Mark Up had been chosen first. One-click window capture still takes clicks, and areas All-In-One brings back are still framed. Requested by KevinXC5.
+- **Mark Up keeps a window's own capture ([#140], [#134]).** When Mark Up starts from chosen windows (All-In-One's Mark Up, Go straight to Mark Up, or Annotate Area's window mode) and the frame stays as chosen, the result is the windows' own capture, with clear corners, Settings' shadow and window background, and the marks placed exactly. Mark Up waits up to a second for those pictures and shows them while you draw; a moved or resized frame keeps the area crop. Requested by KevinXC5.
+- **Mark Up's starting tool and Keep tools in hand ([#135], [#131]).** Added a Mark Up group to Settings › Capture with *Start with* (Select, Last tool used, or any in-place tool) and *Keep tools in hand*, which keeps Arrow, Line, Rectangle, Ellipse, Highlight Box, Text, Spotlight, and Magnifier in hand after each mark, in place and in the editor window. Requested by Chikomago.
+- **Remappable annotation editor keys ([#130], [#123]).** Added an Annotation Editor group to Settings › Shortcuts with a recorder for each of the 15 tools, Pick Color from Canvas, Smaller, Larger, Copy, and Save. The canvas, tooltips, and menus follow the customized keys, and Restore Defaults brings back V A L R O P H M T N B S Z C G, I, [ ], ⌘C, and ⌘S. Requested by KevinXC5.
+- **Translate Text ([#128], [#124]).** Added a Translate Text command and shortcut (no keys by default) that opens a translation card beside the text you drag over or the window you pick, with editable text, a detected or chosen source language, the Translate into language, Copy, Open in Window, and Keep Open. Requested by purpose-xuxu.
+- **Lara Translate, Gemini, and local AI translation ([#127], [#120]).** Added Lara Translate to Settings › Text › Cloud translation (its keys are tested before they're saved to the Keychain), a Gemini preset, and Jan, Osaurus, and LM Studio presets for local servers. The menu groups Translation Services, Cloud AI, and Local AI, and AI translation reuses Cloud reading's models and keys. Requested by LISMSDXMT.
+- **Record Audio and Voice Isolation ([#132], [#129]).** Added Record Audio to the menu bar menu and Settings › Shortcuts. It records the recording bar's computer audio, microphone, or both to AAC `.m4a`, with a screen recording's countdown, control bar, pause, History, and Quick Access card (with a waveform). Added Settings › Recording › Audio › Voice Isolation (off by default), which runs Apple's sound isolation over the microphone track as any recording finishes, keeping it in sync. Requested by LISMSDXMT.
+- **Shortcut panel on the capture overlay ([#143], [#138]).** Added a panel that lists the keys working in the current step, steps out of the pointer's way, and stays out of captures, with Settings › Capture › Shortcut Hints (*Always*, the default; *When ? Is Pressed*; or *Off*). Requested by leo-fengchao.
+- **Liquid Glass background for the Settings window ([#142], [#133]).** Added Settings › General › Appearance › Liquid Glass background on macOS 26 and later (off by default). Reduce Transparency and Increase Contrast keep the window opaque. Requested by LISMSDXMT.
+- **Live Translate selection, scrolling, and Copy Translation ([1835b23]).** Live Translate now starts by selecting the part to read (Space for a window, F for the whole display), hides translations while the content scrolls and reads the page once scrolling stops, and adds Copy Translation in reading order.
+
+### Fixed
+
+- **WeChat pictures from the clipboard ([#141], [#136]).** When the file on the clipboard or in a drop can't be read, as with a picture in WeChat's own container, the picture data that comes with it is used, so Annotate from Clipboard, Pin from Clipboard, Recognize Text from Clipboard, and the editor's ⌘V no longer report that the file can't be opened. Finder's file icon is still never taken for the picture. Reported by leo-fengchao.
+- **Notch apps flashing a window highlight ([#139], [#137]).** Raised windows of helper apps without a Dock icon, such as NotchNook's mostly clear strip across the top of the display, now wait for their pixels before the pointer can highlight them, and those pixels are read ahead, so no highlight flashes and vanishes as a capture starts. Reported by purpose-xuxu.
+- **Translating installed languages on macOS 15 ([#128], [#124]).** Translate Area, Live Translate, and the Recognized Text window no longer report installed language pairs as unsupported on macOS 15. Reported by purpose-xuxu.
+- **Local MCP server crashes ([#125], [#121]).** Turning off the local MCP server, connecting an MCP client, or quitting with the server on no longer crashes the app. Turning it off and on quickly keeps its socket, and long answers are no longer cut short. Reported by LISMSDXMT.
+- **Long text pins zooming while scrolling ([cfd3266]).** Scrolling a text pin longer than its card scrolls its text wherever the pointer is; ⌘-scroll and pinch zoom it, and ⌥-scroll fades it.
+
+## [0.10.1] - 2026-12-11
+
+### Instant Replay fixes
+
+- **Smoother startup and lighter exports.** Starting replay no longer waits for the encoder and capture stream on the main thread. Long clips use less memory when saving. Replay defaults to 30 fps unless you have chosen another frame rate; an explicit 60 fps setting is preserved.
+- **Quick Save without opening the panel.** Set a shortcut in the replay panel to save the last 30 seconds, or choose another length. The shortcut and menu command use this length independently of the buffer limit; you can still save all available footage from the panel.
+- **Clearer controls and confirmation.** The compact panel shows how much footage is available. Choosing a length does not save a file; a successful save confirms the actual clip duration. Switching away from a display warns before discarding its unsaved footage. ([d202a6a])
+
+## [0.10.0] - 2026-12-10
+
+### 10× sharp cursor zoom, expanded Studio timeline & local MCP AI editing
+
+- **Click-to-zoom up to 10× & follow-mouse cursor camera.** Enable optional click-to-zoom (up to `10×`) with sharp high-magnification text rendering and smooth follow-mouse tracking from Settings › Recording › Cursor camera or the recording bar, then refine keyframes and presets (`1.5×`–`10×`) in Studio.
+- **Expanded Studio timeline & in-app trim bar.** Split, reorder, duplicate, and transition between clips; insert extra videos, images, audio tracks, freeze frames, and styled titles; remove long silent pauses automatically; and trim recordings in-app with a native filmstrip bar and one-click **Full Timeline…** handoff into Studio instead of QuickTime's trimming sheet.
+- **Local AI video editing over MCP.** Enable the opt-in local `ohmyshot-mcp` server in Settings › Automation to let Claude Code, Codex, and Cursor inspect clicks and pauses, render preview frames, batch-edit open Studio timelines as a single Undo step, or edit `.omsstudio` packages headlessly—communicating strictly over a user-only local Unix socket.
+
+### ShadowPlay-style Instant Replay on macOS 15+
+
+- **Zero-SSD-wear Instant Replay buffer.** Continuously capture the last 15 seconds to 5 minutes in memory with hardware HEVC/H.264 encoding (including `>4096px` displays, live microphone mute, and valid still-screen exports) on macOS 15 and newer.
+- **Native HUD, quick control overlay & save toast.** Monitor replay status with a click-through corner HUD, open the Instant Replay overlay to save quick slices or browse recent replays, and manage Instant Replay from Settings › Recording, the menu bar, global shortcuts, URL commands, and Shortcuts.
+
+### Live Screen Translation, DeepL & customizable menu bar
+
+- **Live Screen Translation & DeepL Cloud translation.** Translate on-screen text live with transparent Replace or Beside overlays, vertical manga speech-bubble grouping, a floating toolbar, and optional inclusion in recordings; or select **DeepL** (Free or Pro) directly in Settings › Text › Cloud translation.
+- **Customizable menu bar & Capture Text window default.** Switch the menu bar popover between Cards, Compact List, and Native Menu layouts, customize items and categories, record shortcuts inline, and open Capture Text directly in its full window by default (plus a dedicated *Capture Text in Window* shortcut).
+- **Recording resolution, target file size & menu bar tooltip fix.** Pick output resolution and optional target file size limits (with auto-stop) right on the recording bar, click inside the countdown circle to start immediately, and enjoy a cleaner status bar with stuck native tooltips fixed.
+
+### Added
+
+- **Cursor camera (10× sharp click zoom & follow mouse), expanded Studio timeline, in-app trim bar, and local MCP AI editing ([#119], [6c38055]).** Added optional click-to-zoom up to `10×` with bicubic scaling and luminance edge sharpening, optional follow-mouse cursor tracking, Studio multi-clip editing (split, reorder, duplicate, delete, per-clip mute/volume and Crossfade/Fade/Wipe transitions, clip/image/audio insertion, freeze frames, text/title overlay lane, and on-device silence removal), a native filmstrip `RecordingTrimBar` with *Full Timeline…* Studio handoff, and an opt-in local stdio MCP server (`ohmyshot-mcp`) with Unix-socket live Studio bridge and headless `.omsstudio` editing for Claude Code, Codex, and Cursor. Requested by LISMSDXMT.
+- **ShadowPlay-style Instant Replay on macOS 15+ ([46301db]).** Replaced macOS 27's fixed-15s `SCClipBufferingOutput` with a hardware-encoded in-memory `ReplayRingBuffer` (`15s`–`5m`, HEVC/H.264, `>4096px` displays, zero idle SSD writes, live mic mute), click-through corner `ReplayStatusHUD`, non-activating `ReplaySaveToast`, `ReplayOverlayPanel` quick control center with quick-slice saves and recent replays gallery, Settings › Recording › Instant Replay, menu bar banner/submenu, global shortcuts, URL commands, and App Intents.
+- **Live Screen Translation and recording bar upgrades ([#114], [ed52b60]).** Added real-time Live Screen Translation with vertical manga speech-bubble grouping, transparent Replace / Beside overlays, floating toolbar, and optional inclusion in screen recordings; plus window and display recording resolution selection, click-inside countdown circle to start immediately, and target file size tracking with optional auto-stop and completion summary. Requested by LISMSDXMT.
+- **Customizable menu bar layouts and inline shortcut recording ([#113], [#115], [ed52b60]).** Added full item/category customization, Cards / Compact List / Native Menu layouts, and inline shortcut recording directly in the menu bar popover. Requested by Chikomago and LISMSDXMT.
+- **DeepL Cloud translation ([#117], [5696d80]).** Added DeepL (Free and Pro) as a first-class option in Settings › Text › Cloud translation with API key validation and automatic fallback to Apple Translation. Contributed by [@JeffreyCA].
+- **Capture Text full window default and dedicated window shortcut ([#116], [ed52b60]).** Added an option for Capture Text to open directly in its full recognized-text window by default, plus a dedicated *Capture Text in Window* shortcut. Requested by [@JeffreyCA].
+
+### Fixed
+
+- **Stuck status bar tooltip on macOS ([#118], [f2c2412]).** Removed AppKit's native `toolTip` on `NSStatusBarButton` across idle, recording, and progress states so tooltips never remain stuck on screen when leaving the menu bar item, while preserving VoiceOver `accessibilityLabel` and `accessibilityHelp`. Reported by Keleus.
+
 ## [0.9.0] - 2026-12-09
 
 ### Customizable toolbars, Quick Access cards & faster window capture
@@ -631,7 +757,52 @@ Each entry links its implementation commits or merged pull request and credits v
 - Outlined Text in the annotation editor has a black outline around white and colored text (white only around black and very dark text) and shows the outline while the text is typed. ([6647d69]; by [@fzlzjerry])
 - Windows opened from the menu bar icon come to the front instead of opening behind the active app. ([ec080f7]; by [@bobbyhuang-dev])
 
-[Unreleased]: https://github.com/MMFoundation/OhMyShot/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/MMFoundation/OhMyShot/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/MMFoundation/OhMyShot/releases/tag/v0.12.0
+[0.12.0 changes]: https://github.com/MMFoundation/OhMyShot/compare/v0.11.1...v0.12.0
+[#156]: https://github.com/MMFoundation/OhMyShot/issues/156
+[95ca8a9]: https://github.com/MMFoundation/OhMyShot/commit/95ca8a9d7cc628461409386048e1a5a450b13d8c
+[729b4ea]: https://github.com/MMFoundation/OhMyShot/commit/729b4ea2d0b6b23d1f6f962b0475d0116cea54ab
+[0.11.1]: https://github.com/MMFoundation/OhMyShot/releases/tag/v0.11.1
+[#144]: https://github.com/MMFoundation/OhMyShot/issues/144
+[#145]: https://github.com/MMFoundation/OhMyShot/issues/145
+[#146]: https://github.com/MMFoundation/OhMyShot/issues/146
+[#147]: https://github.com/MMFoundation/OhMyShot/issues/147
+[#148]: https://github.com/MMFoundation/OhMyShot/issues/148
+[#149]: https://github.com/MMFoundation/OhMyShot/pull/149
+[#150]: https://github.com/MMFoundation/OhMyShot/pull/150
+[#151]: https://github.com/MMFoundation/OhMyShot/pull/151
+[#152]: https://github.com/MMFoundation/OhMyShot/pull/152
+[#153]: https://github.com/MMFoundation/OhMyShot/pull/153
+[0.11.0]: https://github.com/MMFoundation/OhMyShot/releases/tag/v0.11.0
+[#120]: https://github.com/MMFoundation/OhMyShot/issues/120
+[#121]: https://github.com/MMFoundation/OhMyShot/issues/121
+[#122]: https://github.com/MMFoundation/OhMyShot/issues/122
+[#123]: https://github.com/MMFoundation/OhMyShot/issues/123
+[#124]: https://github.com/MMFoundation/OhMyShot/issues/124
+[#125]: https://github.com/MMFoundation/OhMyShot/pull/125
+[#126]: https://github.com/MMFoundation/OhMyShot/pull/126
+[#127]: https://github.com/MMFoundation/OhMyShot/pull/127
+[#128]: https://github.com/MMFoundation/OhMyShot/pull/128
+[#129]: https://github.com/MMFoundation/OhMyShot/issues/129
+[#130]: https://github.com/MMFoundation/OhMyShot/pull/130
+[#131]: https://github.com/MMFoundation/OhMyShot/issues/131
+[#132]: https://github.com/MMFoundation/OhMyShot/pull/132
+[#133]: https://github.com/MMFoundation/OhMyShot/issues/133
+[#134]: https://github.com/MMFoundation/OhMyShot/issues/134
+[#135]: https://github.com/MMFoundation/OhMyShot/pull/135
+[#136]: https://github.com/MMFoundation/OhMyShot/issues/136
+[#137]: https://github.com/MMFoundation/OhMyShot/issues/137
+[#138]: https://github.com/MMFoundation/OhMyShot/issues/138
+[#139]: https://github.com/MMFoundation/OhMyShot/pull/139
+[#140]: https://github.com/MMFoundation/OhMyShot/pull/140
+[#141]: https://github.com/MMFoundation/OhMyShot/pull/141
+[#142]: https://github.com/MMFoundation/OhMyShot/pull/142
+[#143]: https://github.com/MMFoundation/OhMyShot/pull/143
+[1835b23]: https://github.com/MMFoundation/OhMyShot/commit/1835b2318a0d35331f4376ef4544211e8c7ac862
+[cfd3266]: https://github.com/MMFoundation/OhMyShot/commit/cfd326617c4a6d17324d46535cdd7421994505e4
+[0.10.1]: https://github.com/MMFoundation/OhMyShot/releases/tag/v0.10.1
+[d202a6a]: https://github.com/MMFoundation/OhMyShot/commit/d202a6a5084441c34c260698f62142f0b9c1a1e7
 [0.4.0]: https://github.com/MMFoundation/OhMyShot/releases/tag/v0.4.0
 [0.1.0]: https://github.com/MMFoundation/OhMyShot/releases/tag/v0.1.0
 [7502f44]: https://github.com/MMFoundation/OhMyShot/commit/7502f44fe7ed357d46b451e2b9d772e1727fa5d7
@@ -857,7 +1028,20 @@ Each entry links its implementation commits or merged pull request and credits v
 [4d130db]: https://github.com/MMFoundation/OhMyShot/commit/4d130db515bf10a156c081339937ef27282c9269
 [fc31aa1]: https://github.com/MMFoundation/OhMyShot/commit/fc31aa16e813f1659f7d932fe5d2b2808556e123
 [a1c4726]: https://github.com/MMFoundation/OhMyShot/commit/a1c47266dba427f16d994f5221705fc59cc02ad3
+[#113]: https://github.com/MMFoundation/OhMyShot/issues/113
+[#114]: https://github.com/MMFoundation/OhMyShot/issues/114
+[#115]: https://github.com/MMFoundation/OhMyShot/issues/115
+[#116]: https://github.com/MMFoundation/OhMyShot/issues/116
+[#117]: https://github.com/MMFoundation/OhMyShot/pull/117
+[#118]: https://github.com/MMFoundation/OhMyShot/issues/118
+[#119]: https://github.com/MMFoundation/OhMyShot/issues/119
+[ed52b60]: https://github.com/MMFoundation/OhMyShot/commit/ed52b6079e6e902d547f0548479f12391cb6a892
+[5696d80]: https://github.com/MMFoundation/OhMyShot/commit/5696d80768f27e718f1f8ace7d201e10ec04ec21
+[f2c2412]: https://github.com/MMFoundation/OhMyShot/commit/f2c24127d78583f5e16babf75ba74cf2b26cd8a0
+[46301db]: https://github.com/MMFoundation/OhMyShot/commit/46301db1a597cf86e136989518efb661711a5b90
+[6c38055]: https://github.com/MMFoundation/OhMyShot/commit/6c3805590641bf3bf58b90ee3700c3e94cda2a78
 [@BenjaminD2023]: https://github.com/BenjaminD2023
+[@JeffreyCA]: https://github.com/JeffreyCA
 [@bobbyhuang-dev]: https://github.com/bobbyhuang-dev
 [@fzlzjerry]: https://github.com/fzlzjerry
 [@zhangraytk]: https://github.com/zhangraytk

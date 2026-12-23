@@ -49,6 +49,8 @@ public enum CaptureShortcut: String, CaseIterable, Sendable {
     case translateArea
     /// Continuously watch and translate text on the live screen.
     case liveTranslate
+    /// Drag over text and its translation opens in a small card beside the pointer.
+    case translateText
     /// Take a color off the frozen screen.
     case pickColor
     /// Measure the frozen screen.
@@ -65,12 +67,18 @@ public enum CaptureShortcut: String, CaseIterable, Sendable {
     case toggleDesktopIcons
     /// Choose an area, a window, or a display, and record it; pressed again while recording, stops.
     case recordScreen
+    /// Record the sound chosen on the recording bar, with nothing on screen; pressed again while recording, stops.
+    case recordAudio
     /// Pauses or resumes the recording currently in progress.
     case pauseRecording
     /// Mutes or unmutes the microphone during an active recording.
     case toggleRecordingMicrophone
-    /// Saves the last 15 seconds of each display the replay keeps (macOS 27).
+    /// Turns Instant Replay background buffering on or off.
+    case toggleReplay
+    /// Saves the recent rolling window buffered by Instant Replay.
     case saveReplay
+    /// Shows or hides the quick NVIDIA-style Instant Replay control overlay.
+    case toggleReplayOverlay
     case openHistory
     /// Copies the newest Quick Access card's capture, so it can be reached without the pointer.
     case copyLatestCapture
@@ -90,11 +98,9 @@ public enum CaptureShortcut: String, CaseIterable, Sendable {
         KeyboardShortcuts.Name(rawValue)
     }
 
-    /// Whether this Mac has what the shortcut does: the replay needs macOS 27.
+    /// Whether this Mac has what the shortcut does.
     public var isAvailable: Bool {
-        guard self == .saveReplay else { return true }
-        if #available(macOS 27, *) { return true }
-        return false
+        true
     }
 
     /// Whether the shortcut sends its capture to the default destination, so it has no use before one is set up.
@@ -129,6 +135,7 @@ public enum CaptureShortcut: String, CaseIterable, Sendable {
         case .captureFormula: String(localized: "Capture Formula", bundle: .module)
         case .translateArea: String(localized: "Translate Area", bundle: .module)
         case .liveTranslate: String(localized: "Live Translate", bundle: .module)
+        case .translateText: String(localized: "Translate Text", bundle: .module)
         case .pickColor: String(localized: "Pick Color", bundle: .module)
         case .measure: String(localized: "Measure", bundle: .module)
         case .drawOnScreen: String(localized: "Draw on Screen", bundle: .module)
@@ -137,9 +144,12 @@ public enum CaptureShortcut: String, CaseIterable, Sendable {
         case .togglePins: String(localized: "Hide or Show Pins", bundle: .module)
         case .toggleDesktopIcons: String(localized: "Hide or Show Desktop Icons", bundle: .module)
         case .recordScreen: String(localized: "Record Screen", bundle: .module)
+        case .recordAudio: String(localized: "Record Audio", bundle: .module)
         case .pauseRecording: String(localized: "Pause or Resume Recording", bundle: .module)
         case .toggleRecordingMicrophone: String(localized: "Mute or Unmute Microphone", bundle: .module)
-        case .saveReplay: String(localized: "Save Last 15 Seconds", bundle: .module)
+        case .toggleReplay: String(localized: "Toggle Instant Replay", bundle: .module)
+        case .saveReplay: String(localized: "Quick Save Replay", bundle: .module)
+        case .toggleReplayOverlay: String(localized: "Open Replay Controls", bundle: .module)
         case .openHistory: String(localized: "Open Capture History", bundle: .module)
         case .copyLatestCapture: String(localized: "Copy Latest Capture", bundle: .module)
         case .annotateLatestCapture: String(localized: "Annotate Latest Capture", bundle: .module)
@@ -563,9 +573,9 @@ public final class HotkeyCenter {
         case .saveReplay: profile == .development ? KeyboardShortcuts.Shortcut(.minus, modifiers: modifiers) : nil
         case .scrollingCapture: profile == .development ? KeyboardShortcuts.Shortcut(.equal, modifiers: modifiers) : nil
         case .captureWindow, .capturePreviousArea, .selfTimer, .captureAreaAndCopy, .captureAreaAndSave, .captureAreaAndAnnotate, .captureAreaAndUpload,
-             .captureFullscreenAndUpload, .captureTextJoined, .captureTextInWindow, .captureFormula, .liveTranslate, .openHistory, .copyLatestCapture, .annotateLatestCapture,
+             .captureFullscreenAndUpload, .captureTextJoined, .captureTextInWindow, .captureFormula, .liveTranslate, .translateText, .openHistory, .copyLatestCapture, .annotateLatestCapture,
              .openFromClipboard, .recognizeClipboard, .controlQuickAccess, .drawOnScreen, .screenGuides, .pinFromClipboard, .togglePins, .toggleDesktopIcons,
-             .pauseRecording, .toggleRecordingMicrophone, .restoreRecentlyClosed: nil
+             .recordAudio, .pauseRecording, .toggleRecordingMicrophone, .toggleReplay, .toggleReplayOverlay, .restoreRecentlyClosed: nil
         }
     }
 }

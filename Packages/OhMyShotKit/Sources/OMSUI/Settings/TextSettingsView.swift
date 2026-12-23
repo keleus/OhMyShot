@@ -16,6 +16,7 @@ struct TextSettingsView: View {
         SettingsPane {
             SettingsRow(String(localized: "Capture Text", bundle: .module), help: [
                 HelpTopic(String(localized: "Open in Recognized Text window", bundle: .module), Text("Opens the full Recognized Text window directly after selecting an area, instead of copying straight to the clipboard. Hold Option while selecting to do the opposite.", bundle: .module)),
+                HelpTopic(String(localized: "Animate the selection", bundle: .module), Text("The selection stays highlighted while its text is read, breathes slowly when that takes a while, and fades once the text is copied. Turn this off to keep it still and have it go as soon as the text is copied or none is found. With Reduce Motion on, it keeps still either way.", bundle: .module)),
                 HelpTopic(String(localized: "Show the copied text", bundle: .module), Text("A card with the copied text and a switch for its line breaks. Choose when it closes below; hovering keeps it open.", bundle: .module)),
                 HelpTopic(String(localized: "Text card position", bundle: .module), Text("Shows the result on the display where the text or formula was selected.", bundle: .module)),
                 HelpTopic(String(localized: "Close text card", bundle: .module), Text("How long the copied-text card stays. It stays open while the pointer is over it and closes the chosen time after the pointer leaves; Never keeps it until you close it. A card that says nothing was found, or that the text was not copied, always stays at least as long as it used to.", bundle: .module)),
@@ -23,6 +24,9 @@ struct TextSettingsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Toggle(isOn: $settings.captureTextOpensInWindow) {
                         Text("Open in Recognized Text window", bundle: .module)
+                    }
+                    Toggle(isOn: $settings.animatesTextSelection) {
+                        Text("Animate the selection", bundle: .module)
                     }
                     Toggle(isOn: $settings.showTextResult) {
                         Text("Show the copied text", bundle: .module)
@@ -156,55 +160,195 @@ struct TextSettingsView: View {
 }
 
 /// Settings › Text › Cloud translation: built-in free Bilibili Index-Translate models (defaulting to the fast 2B
-/// model) plus any model set up under Cloud reading, in place of this Mac (Docs/ocr.md › Translation with a cloud
-/// model).
+/// model), a translation service (DeepL, Lara Translate), or a model under Cloud AI or Local AI, to translate with in
+/// place of this Mac (Docs/ocr.md › Translation with a cloud model).
+/// DeepL's and Lara Translate's keys are entered here and kept once Test has checked them with the service, as Cloud
+/// reading keeps a key once its Test has read with it; a model is set up under Cloud reading, which one chosen here
+/// before then says.
 private struct CloudTranslationSetting: View {
     @Bindable var settings: SettingsStore
     let store: CloudModelStore
+    @State private var key = ""
+    @State private var test = SettingsTestState.idle
+    @State private var testTask: Task<Void, Never>?
+    @State private var confirmingClearKey = false
 
     /// Its part of its group's help, which the Image line breaks row holds.
     static var help: HelpTopic {
-        HelpTopic(String(localized: "Cloud translation", bundle: .module), Text("Translates with Bilibili Index-Translate (free, no API key required) or a model you set up under Cloud reading, in place of this Mac: Translate Area, Live Translate, and the Recognized Text window send the text read from the picture, never the picture, from this Mac straight to the service. When the model can’t translate, this Mac translates and says why.", bundle: .module))
+        HelpTopic(String(localized: "Cloud translation", bundle: .module), Text("Translates with Bilibili Index-Translate (free, no API key required), DeepL, Lara Translate, or a model you set up under Cloud reading, in place of this Mac: Translate Area, Live Translate, and the Recognized Text window send the text read from the picture, never the picture, from this Mac straight to the service. A model under Local AI runs on this Mac or your local network, and the text goes no further. When the service can’t translate, this Mac translates and says why.", bundle: .module))
     }
 
     var body: some View {
-        let builtIn = CloudModel.builtInTranslationModels
-        let configured = store.configuredModels
-        let all = builtIn + configured
+        let choice = self.choice
         VStack(alignment: .leading, spacing: 6) {
-            Picker(selection: Binding(get: { store.model(chosen: settings.translationModel)?.id }, set: { id in
-                settings.translationModel = all.first { $0.id == id }.flatMap { CloudModel.Choice($0) }
-            })) {
-                Text("Off", bundle: .module).tag(UUID?.none)
-                Divider()
-                ForEach(builtIn) { model in
-                    Text(verbatim: Self.label(for: model)).tag(UUID?.some(model.id))
-                }
-                if !configured.isEmpty {
-                    Divider()
-                    ForEach(configured) { model in
-                        Text(verbatim: "\(model.displayName) · \(model.model)").tag(UUID?.some(model.id))
-                    }
-                }
+            Picker(selection: Binding(get: { choice }, set: choose)) {
+                CloudTranslationMenu(store: store)
             } label: {
                 Text("Cloud translation", bundle: .module)
             }
             .labelsHidden()
             .fixedSize()
+            switch choice {
+            case .service(.deepL):
+                deepLKey
+            case .service(.lara):
+                LaraKeySetting(store: store)
+            case .service(let preset) where store.model(chosen: settings.translationModel) == nil:
+                Text("To translate with \(store.savedModel(preset)?.displayName ?? preset.title), set it up under Cloud reading. It keeps translating here after Cloud reading is switched to another service or turned off.", bundle: .module)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: 340, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            case .off, .builtIn, .service:
+                EmptyView()
+            }
+        }
+        .confirmationDialog(
+            Text("Remove saved API key?", bundle: .module),
+            isPresented: $confirmingClearKey,
+            titleVisibility: .visible
+        ) {
+            Button(role: .destructive) {
+                store.clearDeepLKey()
+                key = ""
+                cancelTest()
+            } label: {
+                Text("Remove Key", bundle: .module)
+            }
+        } message: {
+            Text("The API key saved for \(CloudModel.Preset.deepL.title) will be deleted from the Keychain.", bundle: .module)
+        }
+        .onDisappear {
+            cancelTest()
+            key = ""
         }
     }
 
-    private static func label(for model: CloudModel) -> String {
-        switch model.model {
-        case CloudModel.IndexTranslate.fast.model:
-            String(localized: "Bilibili · Index-Translate-2B (Fast)", bundle: .module)
-        case CloudModel.IndexTranslate.balanced.model:
-            String(localized: "Bilibili · Index-Translate-9B (Balanced)", bundle: .module)
-        case CloudModel.IndexTranslate.flagship.model:
-            String(localized: "Bilibili · Index-Translate-35B-A3B (Flagship)", bundle: .module)
-        default:
-            "\(model.displayName) · \(model.model)"
+    /// The menu's item for the choice kept in Settings: the service of the model it names, or Off for one whose model is
+    /// gone, or no longer at the origin it was chosen at, as translating treats it. A service stays chosen before it is
+    /// set up (DeepL and Lara Translate without their keys, a model not yet set up under Cloud reading), so that it can
+    /// be; DeepL's address follows its key's kind, and its Test chooses it again there.
+    private var choice: CloudTranslationChoice {
+        guard let chosen = settings.translationModel else { return .off }
+        if let builtIn = CloudModel.builtInTranslationModels.first(where: { $0.id == chosen.id && $0.origin == chosen.origin }) {
+            return .builtIn(builtIn.id)
         }
+        guard let preset = CloudModel.Preset.allCases.first(where: { store.savedModel($0)?.id == chosen.id }) else {
+            return .off
+        }
+        return preset == .deepL || store.savedModel(preset)?.origin == chosen.origin ? .service(preset) : .off
+    }
+
+    private func choose(_ choice: CloudTranslationChoice) {
+        guard choice != self.choice else { return }
+        cancelTest()
+        key = ""
+        switch choice {
+        case .off:
+            settings.translationModel = nil
+        case .builtIn(let id):
+            settings.translationModel = CloudModel.builtInTranslationModels.first { $0.id == id }.flatMap { CloudModel.Choice($0) }
+        case .service(let preset):
+            settings.translationModel = CloudModel.Choice(store.prepare(preset))
+        }
+    }
+
+    @ViewBuilder private var deepLKey: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("API key", bundle: .module)
+                .foregroundStyle(.secondary)
+                .fixedSize()
+            keyField
+                .frame(width: 250)
+        }
+        if let issue = store.deepLModel?.issue(hasKey: store.hasDeepLKey || keyTyped) {
+            SettingsWarning(Text(issue))
+                .frame(maxWidth: 340, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if keyTyped {
+            // A key is kept only once DeepL has taken it, which nothing else here says.
+            SettingsWarning(Text("This key isn’t saved yet. Press Test to check it and save it.", bundle: .module))
+                .frame(maxWidth: 340, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        SettingsTestRow(state: test, title: Text("Test", bundle: .module), cancel: cancelTest, run: runTest)
+    }
+
+    /// The key's field, and once a key is saved the lock and Clear beside it.
+    private var keyField: some View {
+        HStack(spacing: 6) {
+            SecureField(
+                text: Binding(get: { key }, set: {
+                    guard $0 != key else { return }
+                    cancelTest()
+                    key = $0
+                }),
+                prompt: store.hasDeepLKey ? Text("Saved in Keychain", bundle: .module) : Text("Required", bundle: .module)
+            ) { Text("API key", bundle: .module) }
+                .labelsHidden()
+                .onSubmit(runTest)
+            if store.hasDeepLKey {
+                Image(systemName: "lock.fill")
+                    .foregroundStyle(.secondary)
+                    .help(Text("Saved in the Keychain. Type a new key to replace it.", bundle: .module))
+                    .accessibilityHidden(true)
+                Button {
+                    confirmingClearKey = true
+                } label: {
+                    Text("Clear", bundle: .module)
+                }
+                .controlSize(.small)
+                .help(Text("Remove saved API key from the Keychain", bundle: .module))
+            }
+        }
+    }
+
+    /// Whether a key is typed in the field, not yet saved: spaces alone are none.
+    private var keyTyped: Bool {
+        !key.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    private func cancelTest() {
+        testTask?.cancel()
+        testTask = nil
+        test = .idle
+    }
+
+    /// Asks DeepL about the typed key, at the address for its kind, or else the saved one, and keeps a typed key DeepL
+    /// takes. Checking costs no characters (`CloudReader.deepLUsage`).
+    private func runTest() {
+        cancelTest()
+        let typed = keyTyped ? key : nil
+        let model = typed.map { store.deepLModel(forKey: $0) } ?? store.prepareDeepL()
+        if let issue = model.issue(hasKey: typed != nil || store.hasDeepLKey) {
+            test = .failed(issue)
+            return
+        }
+        let reader = CloudReader(secrets: store.secrets(typing: typed, for: model), sessionConfiguration: CloudReader.testConfiguration)
+        test = .running
+        testTask = Task {
+            do {
+                let usage = try await reader.deepLUsage(with: model)
+                guard !Task.isCancelled else { return }
+                if let typed {
+                    try store.setDeepLKey(typed)
+                    settings.translationModel = CloudModel.Choice(model)
+                    key = ""
+                }
+                test = .succeeded(Self.sentence(for: usage))
+            } catch {
+                guard !Task.isCancelled else { return }
+                test = error is CancellationError ? .idle : .failed(error.localizedDescription)
+            }
+        }
+    }
+
+    private static func sentence(for usage: DeepLUsage) -> String {
+        let used = usage.characterCount.formatted()
+        guard usage.isLimited else {
+            return String(localized: "DeepL accepted the key: \(used) characters used this billing period.", bundle: .module)
+        }
+        return String(localized: "DeepL accepted the key: \(used) of \(usage.characterLimit.formatted()) characters used this billing period.", bundle: .module)
     }
 }
 

@@ -8,10 +8,22 @@ import OMSCore
 import OMSDesign
 import OMSRecording
 import OMSStudio
+import OMSStudioUI
 import OMSUI
 import OSLog
 
 extension RecordingCoordinator {
+    /// A card, History and Replay can outlive Studio. Check both the latest edits and the
+    /// actual movie marker before handing out the history file, even after relaunch.
+    func canDeliverRecording(id: UUID, at url: URL, notify: Bool = true) -> Bool {
+        let folder = HistoryStore.studioURL(forFileAt: url)
+        if StudioProject.canDeliverMovie(in: folder, liveProject: studioWindows[id]?.studio.project) { return true }
+        if notify {
+            notice.show(StudioProject.redactionDeliveryMessage, near: NSEvent.mouseLocation)
+        }
+        return false
+    }
+
     /// Hands a kept recording on as a capture is: copied, saved, uploaded, and given a card as the choices Settings has
     /// for recordings say.
     func present(
@@ -20,13 +32,14 @@ extension RecordingCoordinator {
     ) async {
         guard studioDeliveries[entry.id]?.isCancelled != true else { return }
         let url = history.fileURL(for: entry)
+        guard canDeliverRecording(id: entry.id, at: url) else { return }
         let after = settings.afterCapture(for: .recording)
         if copiesToClipboard, after.copies, !leavesClipboard {
             PasteboardWriter.write(fileURL: url)
             copiedToClipboard?(entry.id)
         }
         let thumbnail = await HistoryStore.thumbnail(of: url, maxPixels: QuickAccessItem.thumbnailPixels) ?? Self.blankThumbnail
-        guard studioDeliveries[entry.id]?.isCancelled != true else { return }
+        guard studioDeliveries[entry.id]?.isCancelled != true, canDeliverRecording(id: entry.id, at: url) else { return }
         var item = QuickAccessItem(entry, fileURL: url, thumbnail: thumbnail, displayID: displayID, recordingSizeReport: sizeReport)
         let saved = after.saves ? files.saveRecording(fileAt: url) : nil
         item.savedURL = saved?.url
@@ -89,9 +102,15 @@ extension RecordingCoordinator {
         if !openCaptureIDs.contains(id) { windowClosed?(id) }
     }
 
+    /// Opens a kept recording: sound alone, which has nothing to show, in QuickTime Player; any other in its window.
+    func open(_ entry: HistoryItem) {
+        guard entry.media != .audio else { return play(soundAt: history.fileURL(for: entry)) }
+        openInWindow(entry)
+    }
+
     /// Opens a kept recording in the recording window: to play, trim, leave the sound out, make smaller, or
     /// make a GIF of; a GIF only plays.
-    func open(_ entry: HistoryItem) {
+    private func openInWindow(_ entry: HistoryItem) {
         if let window = windows[entry.id] { return window.show() }
         if let window = studioWindows[entry.id] { return window.show() }
         if preparingStudio.contains(entry.id) { return }
@@ -100,6 +119,23 @@ extension RecordingCoordinator {
             return
         }
         makeWindow(for: entry).show()
+    }
+
+    /// Plays a recording of sound alone in QuickTime Player, asked for by name as the recording window asks for it: the
+    /// app that opens M4As, often Music, would take it into its library.
+    private func play(soundAt url: URL) {
+        Task {
+            do {
+                if let player = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.QuickTimePlayerX") {
+                    _ = try await NSWorkspace.shared.open([url], withApplicationAt: player, configuration: NSWorkspace.OpenConfiguration())
+                } else if !NSWorkspace.shared.open(url) {
+                    NSSound.beep()
+                }
+            } catch {
+                Log.recording.error("Playing a recording of sound failed: \(Log.kind(of: error), privacy: .public), \(error.localizedDescription, privacy: .private)")
+                NSSound.beep()
+            }
+        }
     }
 
     /// Opens an external video or animated GIF directly in standalone video-player mode without copying it into
@@ -155,8 +191,165 @@ extension RecordingCoordinator {
                 try Task.checkCancellation()
                 let outcome = await AtomicFileCopy.save(movie.url, as: destination)
                 if case .failed(let failure) = outcome { throw failure }
+            },
+            openInTimelineEditor: { [weak self] fileURL, edit in
+                guard let self else { return }
+                Task { await self.openExternalVideoInTimelineEditor(at: fileURL, initialEdit: edit) }
             }
         )
+    }
+
+    /// Upgrades a regular recording or Instant Replay clip in Capture History into a non-destructive Studio
+    /// project and opens it in the full Studio timeline editor (preserving any active quick-trim/audio/color edits).
+    func openRecordingInTimelineEditor(id: UUID, initialEdit: RecordingEdit = RecordingEdit()) async {
+        if let studio = studioWindows[id] { return studio.show() }
+        guard !preparingStudio.contains(id), let entry = history.item(id: id) else { return }
+        let quick = windows[id]
+        if quick == nil, history.hasStudioProject(entry) {
+            return await openStudio(entry, shows: true)
+        }
+        let liveEdit = quick?.beginTimelineHandoff()
+        guard quick == nil || liveEdit != nil else { return }
+        do {
+            try await installTimeline(for: entry, edit: liveEdit ?? initialEdit)
+            quick?.finishTimelineHandoff(opened: true)
+        } catch {
+            quick?.finishTimelineHandoff(opened: false)
+            timelineHandoffFailed(error)
+        }
+    }
+
+    /// Imports an external video opened in `.player` mode into Capture History as a Studio project (leaving the
+    /// original file on disk untouched) and opens it in the full Studio timeline editor.
+    @discardableResult
+    func openExternalVideoInTimelineEditor(at url: URL, initialEdit: RecordingEdit = RecordingEdit()) async -> UUID? {
+        let key = url.standardizedFileURL
+        let player = playerWindows[key]
+        let liveEdit = player?.beginTimelineHandoff()
+        guard player == nil || liveEdit != nil else { return nil }
+        finishing += 1
+        defer { finished() }
+        let ext = key.pathExtension.isEmpty ? "mp4" : key.pathExtension
+        let copy = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).\(ext)")
+        do {
+            try await AtomicFileCopy.copy(from: key, to: copy)
+            guard let dimensions = await Self.externalVideoDimensions(at: copy) else { throw CocoaError(.fileReadCorruptFile) }
+            let duration = try await AVURLAsset(url: copy).load(.duration).seconds
+            guard duration.isFinite, duration > 0 else { throw CocoaError(.fileReadCorruptFile) }
+            let baseName = key.deletingPathExtension().lastPathComponent
+            let entry = try history.add(
+                movingFileAt: copy,
+                name: baseName.isEmpty ? "Video" : baseName,
+                kind: .recording,
+                pixelWidth: dimensions.pixelWidth,
+                pixelHeight: dimensions.pixelHeight,
+                appName: nil,
+                duration: duration,
+                pixelsPerPoint: 1
+            )
+            do {
+                try await installTimeline(for: entry, edit: liveEdit ?? initialEdit)
+            } catch {
+                // This import has never been presented. Leave the user's original and player untouched.
+                if let stillHere = history.item(id: entry.id), !openCaptureIDs.contains(entry.id) { history.delete(stillHere) }
+                throw error
+            }
+            onKept?(entry)
+            player?.finishTimelineHandoff(opened: true)
+            return entry.id
+        } catch {
+            try? FileManager.default.removeItem(at: copy)
+            player?.finishTimelineHandoff(opened: false)
+            timelineHandoffFailed(error)
+            return nil
+        }
+    }
+
+    /// The source is held continuously, including with History off. Opening a regular recording window is a
+    /// fallback in the normal Studio loader, but cannot count as a successful transfer of pending edits.
+    private func installTimeline(for entry: HistoryItem, edit: RecordingEdit) async throws {
+        let id = entry.id
+        guard studioWindows[id] == nil, openingStudio[id] == nil, !history.hasStudioProject(entry),
+              preparingStudio.insert(id).inserted else { throw CocoaError(.fileWriteFileExists) }
+        let release = acquireDeliveryLease?(id)
+        if windows[id] == nil { windowOpened?(id) }
+        finishing += 1
+        defer {
+            preparingStudio.remove(id)
+            releaseWindowIfClosed(id)
+            release?()
+            finished()
+        }
+        guard let (duration, size) = await studioMovieDimensions(at: history.fileURL(for: entry)),
+              duration.isFinite, duration > 0, size.width > 0, size.height > 0 else { throw CocoaError(.fileReadCorruptFile) }
+        let scale = max(entry.pixelsPerPoint ?? 1, 1)
+        let telemetry = StudioTelemetry(width: size.width / scale, height: size.height / scale, pixelsPerPoint: scale)
+        let project = Self.timelineProject(from: edit, duration: duration, size: size)
+        try await StudioProjectStorage.createTimeline(for: entry, in: history, telemetry: telemetry, project: project)
+        let folder = history.studioURL(for: entry)
+        do {
+            let document = StudioDocument(
+                source: history.studioSourceURL(for: entry), telemetry: telemetry, project: project, duration: duration,
+                recordingSize: size, folder: folder, hasBeenExported: false,
+                background: { name, size in BackdropGradient(rawValue: name)?.image(width: Int(size.width), height: Int(size.height)) }
+            )
+            await document.makeComposition()
+            try Task.checkCancellation()
+            guard document.composition != nil, !document.compositionFailed else { throw CocoaError(.fileReadCorruptFile) }
+            try await document.flushSave()
+            guard history.item(id: id)?.effectiveContentRevision == entry.effectiveContentRevision,
+                  studioWindows[id] == nil, openingStudio[id] == nil else { throw CocoaError(.fileReadUnknown) }
+            installStudioWindow(for: entry, document: document, hasBeenExported: false)
+            guard let studio = studioWindows[id], studio.studio === document else { throw CocoaError(.fileReadUnknown) }
+            studio.show()
+        } catch {
+            // Only this handoff's new folder can be discarded; a pre-existing project was refused before staging.
+            if studioWindows[id] == nil, openingStudio[id] == nil, history.item(id: id) != nil {
+                try? FileManager.default.removeItem(at: folder)
+            }
+            throw error
+        }
+    }
+
+    private func timelineHandoffFailed(_ error: any Error) {
+        Log.recording.error("Opening a recording in Studio failed: \(Log.kind(of: error), privacy: .public), \(error.localizedDescription, privacy: .private)")
+        let message = String(localized: "Studio couldn’t open the recording. Try again or save your edits in the recording window.")
+        notice.show(message, near: NSEvent.mouseLocation)
+        VoiceOver.announce(message)
+    }
+
+    /// Builds a clean full-bleed `StudioProject` carrying over any trim, audio, or color edits from the recording window.
+    private static func timelineProject(from edit: RecordingEdit, duration: Double, size: CGSize) -> StudioProject {
+        var cuts: [ClosedRange<Double>] = []
+        if let range = edit.timeRange {
+            let start = max(0, range.start.seconds)
+            let end = min(duration, range.end.seconds)
+            if start > 0 { cuts.append(0...start) }
+            if end < duration { cuts.append(end...duration) }
+        }
+        var project = StudioProject(
+            background: .color(red: 0, green: 0, blue: 0),
+            padding: 0,
+            cornerRadius: 0,
+            shadow: 0,
+            zooms: [],
+            cuts: cuts,
+            showsKeys: false,
+            automaticZooms: false,
+            showsCursor: false,
+            colorAdjustments: edit.adjustments
+        )
+        project.audio.master.isMuted = !edit.keepsAudio
+        project.audio.master.volume = edit.volume
+        if edit.scale < 1 {
+            project.outputMaxSide = max(2, Int((max(size.width, size.height) * edit.scale).rounded()))
+        }
+        project.quality = switch edit.quality {
+        case .high: .best
+        case .medium: .standard
+        case .low: .smaller
+        }
+        return project
     }
 
     @concurrent
@@ -227,12 +420,17 @@ extension RecordingCoordinator {
     private func loadStudio(_ entry: HistoryItem, fallback: StudioProject?) async {
         guard let (folder, telemetry, saved, source) = readStudioAssets(for: entry) else { return }
         guard let (duration, size) = await studioMovieDimensions(at: source) else { return }
+        guard saved != nil || fallback != nil || !history.hasStudioMovie(entry) else {
+            notice.show(StudioProject.redactionDeliveryMessage, near: NSEvent.mouseLocation)
+            return
+        }
         let project = saved ?? fallback ?? StudioProject(zooms: AutoZoom.zooms(for: telemetry, duration: duration))
         // The movie in the history is the project's own while it was made with the project as it is: a change
         // made while the last one was being made, then closed on, isn't in it.
         let made = history.studioMovieProject(of: entry).flatMap { try? JSONDecoder().decode(StudioProject.self, from: $0) }
         // Compared as Studio opens them: the times the camera filled what was recorded are stretches by then.
-        let hasBeenExported = made?.opened(for: telemetry, duration: duration) == project.opened(for: telemetry, duration: duration)
+        let hasBeenExported = project.canDeliverMovie(exportedProject: made)
+            && made?.opened(for: telemetry, duration: duration) == project.opened(for: telemetry, duration: duration)
         let document = StudioDocument(
             source: source, telemetry: telemetry, project: project, duration: duration, recordingSize: size, folder: folder,
             hasBeenExported: hasBeenExported,
@@ -247,15 +445,28 @@ extension RecordingCoordinator {
             let data = try? Data(contentsOf: folder.appending(path: StudioFiles.telemetry)),
             let telemetry = try? JSONDecoder().decode(StudioTelemetry.self, from: data)
         else {
-            Log.recording.error("The Studio project has no telemetry; opening the recording window")
+            Log.recording.error("The Studio project has no telemetry")
+            guard canDeliverRecording(id: entry.id, at: history.fileURL(for: entry)) else { return nil }
             _ = makeWindow(for: entry)
             return nil
         }
-        let saved = (try? Data(contentsOf: folder.appending(path: StudioFiles.project))).flatMap { try? JSONDecoder().decode(StudioProject.self, from: $0) }
+        let projectURL = folder.appending(path: StudioFiles.project)
+        let saved: StudioProject?
+        do {
+            saved = try JSONDecoder().decode(StudioProject.self, from: Data(contentsOf: projectURL))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            // A new recording can still have its project in memory.
+            saved = nil
+        } catch {
+            // Never overwrite unreadable editing data with a new project without redactions.
+            notice.show(String(localized: "The recording couldn’t be read. It may have been moved or damaged."), near: NSEvent.mouseLocation)
+            return nil
+        }
         do {
             return (folder, telemetry, saved, try history.studioSource(for: entry))
         } catch {
             Log.recording.error("The Studio project has lost the recording as it was made; opening the recording window: \(Log.kind(of: error), privacy: .public), \(String(describing: error), privacy: .private)")
+            guard canDeliverRecording(id: entry.id, at: history.fileURL(for: entry)) else { return nil }
             _ = makeWindow(for: entry)
             return nil
         }
@@ -325,6 +536,11 @@ extension RecordingCoordinator {
     /// card and goes to the clipboard, as a stopped recording would; later ones refresh the card.
     private func keepStudioMovie(_ movie: StudioExporter.Movie, madeWith project: StudioProject, of id: UUID) throws -> URL {
         guard let entry = history.item(id: id) else { throw CocoaError(.fileNoSuchFile) }
+        // A redaction could have changed while the previous export was running.
+        if let current = studioWindows[id]?.studio.project, !current.canDeliverMovie(exportedProject: project) {
+            throw CocoaError(.userCancelled)
+        }
+        guard !project.requiresRedactionReview else { throw CocoaError(.userCancelled) }
         var first = !history.hasStudioMovie(entry)
         #if DEBUG
         // The demo's movie brings no card, and so nothing on the clipboard and no saved copy.
@@ -368,7 +584,7 @@ extension RecordingCoordinator {
     }
 
     /// How far along a Studio export is while its window is gone, in the menu bar; nil when it is done.
-    private func showStudioExport(_ fraction: Double?) {
+    func showStudioExport(_ fraction: Double?) {
         guard case .idle = phase else { return }
         guard let fraction else { return showStatusAfterRecording() }
         report(.exportingStudio(progress: fraction))
@@ -470,7 +686,11 @@ extension RecordingCoordinator {
                 try await makeGIF(of: id, edit: edit, progress: progress)
             },
             save: { [weak self] url in self?.saveCopy(of: url) },
-            copy: { [weak self] url in self?.files.copy(fileAt: url) }
+            copy: { [weak self] url in self?.files.copy(fileAt: url) },
+            openInTimelineEditor: { [weak self] _, edit in
+                guard let self else { return }
+                Task { await self.openRecordingInTimelineEditor(id: id, initialEdit: edit) }
+            }
         )
     }
 

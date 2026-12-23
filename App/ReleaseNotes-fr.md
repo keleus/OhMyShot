@@ -2,6 +2,81 @@
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-20
+
+### Comparer des captures, copier plusieurs textes et rechercher dans un PDF
+
+- **Comparez deux captures.** Dans l’historique des captures, sélectionnez deux images et choisissez *Comparer les captures…*. Maintenez la barre d’espace enfoncée pour afficher l’autre image au même endroit, avec le même niveau de zoom.
+- **Copiez le texte de plusieurs images.** Sélectionnez vos captures et choisissez *Copier le texte combiné*. Vérifiez le texte dans l’ordre de la grille, relancez la reconnaissance des pages qui en ont besoin et copiez le tout en une fois.
+- **Recherchez du texte dans vos PDF.** Activez *Texte consultable* lors de l’exportation. OhMyShot reconnaît chaque page sur votre Mac et exclut les passages masqués de la recherche.
+- **Organisez les épingles par projet.** Dans *Groupes d’épingles*, affichez ou masquez tout un groupe. Les épingles sont conservées si vous supprimez le groupe.
+- **Copiez une seule fois.** Ajoutez *Copier sans historique* à la barre d’outils de Tout-en-un. Seule l’image est placée dans le presse-papiers. Cette capture échappe à l’historique, à l’enregistrement automatique et à l’envoi.
+
+### Annotations, partage et enregistrement
+
+- **Les masques suivent la vidéo d’origine.** Vous pouvez couper, accélérer ou déplacer un plan dans Studio. Les masques restent sur les bonnes images. Dans les anciens projets, Studio vous invite à vérifier les positions incertaines avant le premier export.
+- **Partagez la version actuelle.** Après une modification, envoyez à nouveau la capture pour obtenir un nouveau lien. Les envois précédents restent accessibles dans les réglages. Si vous conservez le nom d’origine, chaque envoi utilise son propre dossier sur les services compatibles.
+- **Enregistrez les écrans choisis.** Le replay instantané se met en pause si tous les écrans choisis sont déconnectés et reprend dès qu’il en reconnaît un. Si l’écran demandé par une automatisation est indisponible, celle-ci s’arrête et affiche un bref message.
+- **Gardez vos annotations.** Annuler la saisie du nom de fichier vous ramène à l’édition en place. Pour abandonner une capture défilante qui contient déjà des images, appuyez deux fois sur Annuler en moins de trois secondes.
+- **Autres améliorations.** Tout-en-un permet de sélectionner les fenêtres de la barre des menus qui se ferment en perdant le focus. L’app prend moins de place, libère le processus de préparation de la reconnaissance de texte et réduit les requêtes répétées sur la fenêtre enregistrée.
+
+## [0.11.1] - 2026-12-15
+
+### Lancement corrigé, Espace dans l’éditeur et ombres des fenêtres dans les captures
+
+- **OhMyShot s’ouvre de nouveau.** Sous macOS 26.3, l’invitation à faire un don pouvait faire planter OhMyShot à son ouverture et, comme elle revenait à chaque lancement, le plantage aussi. Les invitations calculent désormais leur taille une seule fois avant de s’ouvrir, et l’invitation comme *Nouveautés* comptent comme vues dès leur ouverture : un lancement interrompu ne les fait plus revenir.
+- **Espace pour une action de l’éditeur.** Dans Réglages › Raccourcis › Éditeur d’annotations, attribuez Espace à une action, seul ou avec ⌘ ou ⌃. Seul, l’action a lieu quand vous relâchez Espace, et seulement si vous n’avez rien fait d’autre entre-temps : maintenir Espace et faire glisser déplace toujours l’image (en annotant sur place, cela déplace la sélection). Une touche que l’éditeur se réserve indique désormais à quoi elle lui sert.
+- **Une sélection immobile pour Capturer du texte.** Désactivez *Animer la sélection* dans Réglages › Texte › Capturer du texte : le surlignage de la sélection reste immobile pendant la lecture du texte et disparaît dès que le texte est copié, sans palpiter ni s’estomper. L’option est activée par défaut, et Réduire les animations garde le surlignage immobile dans tous les cas.
+- **Ombres et Liquid Glass dans les captures.** Sous macOS 26 ou version ultérieure, les fenêtres d’une capture de zone ou de tout l’écran gardent leur ombre et leur contour, si bien qu’un panneau Coup d’œil ne sort plus comme une forme plate, et les captures Tout-en-un de Coup d’œil, des fenêtres contextuelles de la barre des menus et des menus gardent leur Liquid Glass au lieu de virer au gris uni.
+- **Fermer les Réglages libère la mémoire.** Chaque fenêtre de Réglages fermée restait en mémoire avec chaque panneau qu’elle avait affiché, soit environ 13 à 14 Mo de plus à chaque ouverture des Réglages. Les fenêtres de Réglages fermées sont désormais libérées.
+
+## [0.11.0] - 2026-12-13
+
+### Annoter plus tôt, avec l’apparence propre de chaque fenêtre
+
+- **Passer directement à Annoter.** Activez *Passer directement à Annoter* dans Réglages › Capturer › Tout-en-un : un clic sur une fenêtre, Retour sur la fenêtre surlignée, la fin d’une sélection de fenêtres avec Maj ou une zone glissée ouvrent aussitôt Annoter sur place, sans passer par la barre d’actions.
+- **Les fenêtres gardent leurs coins et leur ombre.** Une fenêtre annotée sur place est conservée comme la capture de la fenêtre elle-même — coins arrondis transparents, son ombre si les réglages la gardent et votre fond de fenêtre —, avec chaque annotation exactement là où vous l’avez tracée. Pendant l’annotation, vous voyez ces mêmes images de fenêtre.
+- **Votre outil de départ, gardé en main, sur vos touches.** Dans Réglages › Capturer › Annoter, choisissez l’outil avec lequel Annoter commence (Sélectionner, *Dernier outil utilisé* ou n’importe quel outil de la barre) et activez *Garder les outils en main* pour tracer flèches, rectangles ou textes à la suite sans reprendre l’outil. Le nouveau groupe *Éditeur d’annotations* de Réglages › Raccourcis permet de réattribuer les touches des outils et des actions de l’éditeur.
+
+### Traduire du texte, plus de services de traduction et Enregistrer l’audio
+
+- **Traduire du texte.** La nouvelle commande *Traduire du texte* (dans le menu de la barre des menus, avec un raccourci facultatif) traduit le texte sur lequel vous faites glisser le pointeur, ou la fenêtre choisie, dans une carte près du pointeur. Modifiez le texte, changez de langue, copiez la traduction ou gardez la carte affichée avec *Garder ouvert*.
+- **Lara Translate, Gemini et IA locale.** Réglages › Texte › Traduction dans le cloud ajoute **Lara Translate** à côté de DeepL, **Gemini** parmi les IA dans le cloud, et **Jan**, **Osaurus** et **LM Studio** à côté d’Ollama comme serveurs d’IA locale, regroupés sous Services de traduction, IA dans le cloud et IA locale. Traduction en direct commence désormais par la partie que vous sélectionnez, suit le défilement et copie la traduction dans l’ordre de lecture.
+- **Enregistrer l’audio et Isolement de la voix.** *Enregistrer l’audio* (dans le menu de la barre des menus, avec un raccourci facultatif) enregistre le son de l’ordinateur, le micro ou les deux dans un fichier `.m4a`, sans choisir de zone. Activez *Isolement de la voix* dans Réglages › Enregistrement › Audio pour ne garder que votre voix dans la piste du micro de tout enregistrement ; il s’applique à la fin de l’enregistrement et est désactivé par défaut.
+
+### Panneau des raccourcis, Réglages en Liquid Glass et corrections
+
+- **Les touches utilisables, au bon moment.** Un petit panneau dans un coin de la superposition de capture liste les touches utilisables à cet instant, s’écarte du pointeur et n’apparaît jamais dans les captures. Choisissez *Toujours*, *En appuyant sur ?* ou *Désactivé* dans Réglages › Capturer › Aide-mémoire des touches.
+- **Arrière-plan Liquid Glass pour les Réglages.** Sous macOS 26 ou version ultérieure, activez *Arrière-plan Liquid Glass* dans Réglages › Général › Apparence. L’option est désactivée par défaut, et Réduire la transparence ou Augmenter le contraste gardent la fenêtre opaque.
+- **Corrections.** Les images copiées dans WeChat s’ouvrent dans *Annoter depuis le presse-papiers*, *Épingler depuis le presse-papiers* et l’éditeur au lieu d’un message indiquant que le fichier ne peut pas être ouvert ; les apps d’encoche comme NotchNook ne font plus clignoter de surlignage de fenêtre au début d’une capture ; les langues installées se traduisent sous macOS 15 ; désactiver le serveur MCP local ou s’y connecter ne fait plus quitter l’app ; et faire défiler une longue épingle de texte fait défiler son texte au lieu de l’agrandir.
+
+## [0.10.1] - 2026-12-11
+
+### Correctifs du replay instantané
+
+- **Démarrage plus fluide et export moins gourmand.** L’encodeur et la capture d’écran ne bloquent plus le fil principal au démarrage. Les longs clips demandent moins de mémoire à l’enregistrement. Par défaut, le replay utilise 30 images/s ; si vous avez choisi 60 images/s, ce réglage est conservé.
+- **Enregistrement rapide sans ouvrir le panneau.** Définissez un raccourci dans le panneau pour enregistrer les 30 dernières secondes ou choisissez une autre durée. Le raccourci et la commande du menu utilisent cette durée sans modifier la capacité du tampon. Le panneau permet toujours de garder tout le contenu disponible.
+- **Commandes et confirmation plus claires.** Le panneau compact indique la durée disponible. Choisir une durée ne crée pas de fichier ; une fois le clip enregistré, sa durée réelle s’affiche. Un avertissement précède tout changement d’écran qui ferait perdre des images non enregistrées.
+
+## [0.10.0] - 2026-12-10
+
+### Zoom net jusqu’à 10×, timeline Studio étendue et montage IA via MCP local
+
+- **Zoom au clic jusqu’à 10× et suivi de la souris.** Activez le zoom au clic (jusqu’à `10×`) avec netteté renforcée du texte et suivi fluide du pointeur depuis Réglages › Enregistrement › Caméra du curseur ou la barre d’enregistrement, puis affinez vos réglages dans Studio avec les préréglages `1.5×`–`10×`.
+- **Timeline Studio enrichie et barre de découpe intégrée.** Scindez, réorganisez et dupliquez des clips avec volume/muet individuel et transitions ; insérez des vidéos, images, pistes audio, arrêts sur image et titres ; supprimez automatiquement les silences sur l’appareil ; et découpez vos enregistrements via une barre intégrée native donnant accès en un clic à **Timeline complète…** dans Studio au lieu de la feuille QuickTime.
+- **Montage vidéo assisté par IA en MCP local.** Activez le serveur local optionnel `ohmyshot-mcp` dans Réglages › Automatisation afin que Claude Code, Codex et Cursor analysent les clics et silences, génèrent des images d’aperçu, éditent vos projets Studio ouverts en une seule action Annuler (`⌘Z`) ou traitent des paquets `.omsstudio` sans interface via un socket Unix local réservé à l’utilisateur.
+
+### Relecture instantanée façon ShadowPlay dès macOS 15
+
+- **Tampon mémoire sans usure du SSD.** Enregistrez en continu les 15 dernières secondes à 5 dernières minutes en mémoire avec encodage matériel HEVC/H.264 (écrans `>4096px`, coupure micro en direct et export fiable d’écrans fixes) dès macOS 15.
+- **HUD natif, panneau rapide et notification d’enregistrement.** Surveillez l’état grâce à un HUD discret cliquable au travers, ouvrez le panneau de contrôle rapide pour sauvegarder un extrait ou parcourir vos relectures récentes, avec intégration complète dans Réglages › Enregistrement, la barre des menus, les raccourcis globaux, les commandes URL et Raccourcis.
+
+### Traduction d’écran en direct, DeepL et barre des menus personnalisable
+
+- **Traduction d’écran en direct et DeepL cloud.** Traduisez le texte à l’écran en temps réel via des calques transparents (Remplacer ou Côte à côte), le regroupement des bulles de manga verticales, une barre flottante et l’inclusion optionnelle dans les enregistrements ; et sélectionnez **DeepL** (Free ou Pro) dans Réglages › Texte › Traduction cloud.
+- **Barre des menus personnalisable et fenêtre complète pour Capturer le texte.** Choisissez entre les présentations Cartes, Liste compacte et Menu natif, personnalisez rubriques et éléments, enregistrez vos raccourcis directement dans le panneau et ouvrez Capturer le texte dans sa fenêtre complète par défaut avec un raccourci dédié.
+- **Résolution, taille cible et correctif d’infobulles.** Choisissez la résolution et une taille de fichier cible (avec arrêt automatique) sur la barre d’enregistrement, cliquez dans le cercle du compte à rebours pour démarrer immédiatement, et profitez d’une barre de menus débarrassée des infobulles figées à l’écran.
+
 ## [0.9.0] - 2026-12-09
 
 ### Barres personnalisables, Accès rapide et capture de fenêtre en un clic

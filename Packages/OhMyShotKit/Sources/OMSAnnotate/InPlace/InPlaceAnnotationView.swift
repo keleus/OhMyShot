@@ -19,11 +19,18 @@ public final class InPlaceAnnotationView: NSView {
         /// Where the selection ended up, after any moving or resizing, in points from the display's
         /// top-left corner.
         public let area: CGRect
+        /// Whether the selection is still the area it was chosen as: never moved or resized, or put back where it was.
+        public let isAsChosen: Bool
+        /// The chosen area preset, or nil for a plain capture. Native window pictures use their own settings.
+        public let areaBackground: Backdrop?
     }
 
     public struct Actions {
         public var copy: (Result) -> Void
         public var save: (Result) -> Void
+        /// A save that first asks for a name. Returning nil dismisses the prompt alone. The returned action
+        /// starts delivery only after the overlay has finished, just like a save with no prompt.
+        public var prepareSave: ((Result, NSWindow?) async -> (() -> Void)?)?
         public var openInEditor: (Result) -> Void
         public var cancel: () -> Void
         /// Keeps the marked selection and pins it over the area; nil leaves Pin off the toolbar.
@@ -59,11 +66,13 @@ public final class InPlaceAnnotationView: NSView {
     private let toolbarPlacement: ToolbarPlacement?
     private var adjustment: Adjustment?
     private var finished = false
+    private(set) var preparingSave: Task<Void, Never>?
     private var discard = InPlaceDiscardConfirmation()
     private var discardHint: Task<Void, Never>?
     private var isArmingDiscard = false
-    /// Tracks a locked tool unlocked by the first click of a double-click so click 2 does not re-lock it.
-    private var unlockedOnFirstClick: (tool: AnnotationTool, at: ContinuousClock.Instant)?
+    /// The last click on a tool's chip and whether it took the tool's lock off, so the second click of a double-click
+    /// keeps a lock it took off off and locks a tool it picked up, even one Settings keep in hand.
+    private var firstClick: (tool: AnnotationTool, at: ContinuousClock.Instant, unlocked: Bool)?
     enum PlacementZone: Equatable {
         case below
         case above
@@ -73,6 +82,10 @@ public final class InPlaceAnnotationView: NSView {
     private(set) var placementZone: PlacementZone?
     /// What the capsule was last shown for, so a new tool or selection fades it in.
     private var capsuleAnchor: String?
+    /// The selection as it was chosen, in pixels, to tell whether it is still there.
+    private let chosenCanvas: CGRect
+    private let areaBackground: Backdrop?
+    private let startsOnWindows: Bool
 
     private enum Adjustment {
         case moving(start: CGPoint, original: CGRect)
@@ -95,20 +108,28 @@ public final class InPlaceAnnotationView: NSView {
     ///   - initialTool: optional drawing tool selected immediately on entry (e.g. from a direct annotation chip).
     ///   - toolbarLayout: user customization of the in-place toolbar's order, hidden items, and More menu.
     ///   - toolbarPlacement: preferred edge and alignment beside the selection; nil keeps below + trailing.
+    ///   - toolPreferences: the tool to start with, and whether tools stay in hand, as Settings choose.
     public init(
         frame image: CGImage, scale: CGFloat, size: CGSize, selection: CGRect, actions: Actions,
         initialTool: AnnotationTool? = nil, toolbarLayout: ItemLayout = ItemLayout(),
-        toolbarPlacement: ToolbarPlacement? = nil
+        toolbarPlacement: ToolbarPlacement? = nil,
+        toolPreferences: EditorToolPreferences = .shared, areaBackground: BackdropPreset? = nil, startsOnWindows: Bool = false
     ) {
         var document = AnnotationDocument(pixelSize: CGSize(width: image.width, height: image.height), scale: scale)
         document.canvas = Self.pixels(selection, scale: scale, within: document.imageBounds)
-        let startingTool: AnnotationTool = if let initialTool, initialTool.isOfferedInPlace { initialTool } else { .select }
-        session = AnnotationSession(image: image, scale: scale, document: document, tool: startingTool)
+        chosenCanvas = document.canvas
+        let startingTool: AnnotationTool = if let initialTool, initialTool.isOfferedInPlace { initialTool } else { Self.startingTool(toolPreferences) }
+        session = AnnotationSession(
+            image: image, scale: scale, document: document, tool: startingTool, toolPreferences: toolPreferences
+        )
         canvas = AnnotationCanvasView(session: session)
+        self.areaBackground = areaBackground?.backdrop
+        self.startsOnWindows = startsOnWindows
         toolbar = InPlaceToolbar(
             offersPin: actions.pin != nil, offersUpload: actions.upload != nil,
-            offersCopyAndClose: actions.copyAndClose != nil, layout: toolbarLayout
+            offersCopyAndClose: actions.copyAndClose != nil, backgroundName: areaBackground?.name, layout: toolbarLayout
         )
+        toolbar.toolPreferences = toolPreferences
         self.actions = actions
         self.toolbarPlacement = toolbarPlacement
         super.init(frame: CGRect(origin: .zero, size: size))
@@ -146,8 +167,9 @@ public final class InPlaceAnnotationView: NSView {
             return cursor(at: convert(point, from: canvas), overCanvas: true)
         }
         session.observe { [weak self] event in self?.sessionChanged(event) }
-        toolbar.select(startingTool == .select ? nil : startingTool)
-        if startingTool != .select { capsule.refresh(from: session, canvas: canvas) }
+        toolbar.select(session.tool == .select ? nil : session.tool, locked: session.isToolLocked)
+        rememberToolInHand()
+        capsule.refresh(from: session, canvas: canvas)
         layoutSelection()
         setAccessibilityElement(true)
         setAccessibilityRole(.layoutArea)
@@ -160,7 +182,14 @@ public final class InPlaceAnnotationView: NSView {
         fatalError("init(coder:) is not supported")
     }
 
+    /// The tool Mark Up starts with, as Settings › Capture › Mark Up chooses: Select unless another is chosen, or the
+    /// last one in hand in place; one it doesn't offer is Select.
+    static func startingTool(_ preferences: EditorToolPreferences) -> AnnotationTool {
+        preferences.inPlaceStartingTool.tool.flatMap { $0.isOfferedInPlace ? $0 : nil } ?? .select
+    }
+
     isolated deinit {
+        preparingSave?.cancel()
         discardHint?.cancel()
         codeScan?.cancel()
         capsule.releaseColorPanel()
@@ -169,6 +198,8 @@ public final class InPlaceAnnotationView: NSView {
     public override func viewWillMove(toWindow newWindow: NSWindow?) {
         super.viewWillMove(toWindow: newWindow)
         if newWindow == nil, window != nil {
+            preparingSave?.cancel()
+            preparingSave = nil
             clearDiscardHint()
             clearCodes()
             capsule.releaseColorPanel()
@@ -277,6 +308,8 @@ public final class InPlaceAnnotationView: NSView {
     /// never jumps when a tool is picked.
     private func placeAccessories() {
         let selection = selectionRect
+        // Resizing a window selection turns it into an area. Undo can turn it back.
+        toolbar.offersBackground = !startsOnWindows || session.document.canvas.standardized != chosenCanvas.standardized
         let bar = toolbar.fittingSize
         let showsCapsule = !(session.currentKind == .select && session.selection.isEmpty)
         let pill = capsule.fittingSize
@@ -375,6 +408,7 @@ public final class InPlaceAnnotationView: NSView {
             refreshCapsule()
         case .tool:
             toolbar.select(session.tool == .select ? nil : session.tool, locked: session.isToolLocked)
+            rememberToolInHand()
             refreshCapsule()
             window?.invalidateCursorRects(for: self)
         case .history:
@@ -384,6 +418,13 @@ public final class InPlaceAnnotationView: NSView {
         case .textLines:
             if session.tool == .highlighter { refreshCapsule() }
         }
+    }
+
+    /// The tool in hand, the one Mark Up started with or one picked up since, which Last tool used starts with next time;
+    /// Select, as one is put down, is none.
+    private func rememberToolInHand() {
+        guard session.tool != .select else { return }
+        session.toolPreferences.lastInPlaceTool = session.tool.shortcut
     }
 
     private func undoChanged() {
@@ -397,35 +438,32 @@ public final class InPlaceAnnotationView: NSView {
         placeAccessories()
     }
 
-    /// The chip of the tool in hand puts it down again: the selection itself or its marks are adjusted then.
+    /// The chip of the tool in hand puts it down again: the selection itself or its marks are adjusted then. A
+    /// locked tool's chip takes the lock off first.
     private func choose(_ tool: AnnotationTool) {
+        canvas.cancelSpaceTap()
         clearDiscardHint()
-        if session.tool == tool, session.isToolLocked {
+        let unlocks = session.tool == tool && session.isToolLocked
+        if unlocks {
             session.isToolLocked = false
-            unlockedOnFirstClick = (tool, .now)
+        } else if tool == .select {
+            session.tool = .select
         } else {
-            unlockedOnFirstClick = nil
-            if tool == .select {
-                session.tool = .select
-            } else {
-                session.tool = session.tool == tool ? .select : tool
-            }
+            session.tool = session.tool == tool ? .select : tool
         }
+        firstClick = (tool, .now, unlocks)
         window?.makeFirstResponder(canvas)
     }
 
+    /// A double-click on a chip keeps its tool in hand, unless its first click took the lock off; VoiceOver's Lock Tool
+    /// and Unlock Tool, with no click before them, turn the lock over.
     private func lock(_ tool: AnnotationTool) {
         guard tool.isPutDownAfterMark else { return }
+        canvas.cancelSpaceTap()
         clearDiscardHint()
-        if let recent = unlockedOnFirstClick, recent.tool == tool,
-           recent.at.duration(to: .now) <= .seconds(NSEvent.doubleClickInterval) {
-            unlockedOnFirstClick = nil
-            VoiceOver.announce(String(localized: "\(tool.name) unlocked", bundle: .module), from: toolbar)
-            window?.makeFirstResponder(canvas)
-            return
-        }
-        unlockedOnFirstClick = nil
-        if session.tool == tool, session.isToolLocked {
+        let recent = firstClick.flatMap { $0.tool == tool && $0.at.duration(to: .now) <= .seconds(NSEvent.doubleClickInterval) ? $0 : nil }
+        firstClick = nil
+        if recent?.unlocked ?? (session.tool == tool && session.isToolLocked) {
             session.isToolLocked = false
             VoiceOver.announce(String(localized: "\(tool.name) unlocked", bundle: .module), from: toolbar)
         } else {
@@ -436,12 +474,18 @@ public final class InPlaceAnnotationView: NSView {
     }
 
     private func perform(_ action: InPlaceToolbar.Action) {
+        guard !finished, preparingSave == nil else { return }
+        canvas.cancelSpaceTap()
         if action != .cancel { clearDiscardHint() }
         switch action {
         case .undo:
             canvas.undo(nil)
         case .redo:
             canvas.redo(nil)
+        case .background:
+            guard toolbar.offersBackground else { return }
+            toolbar.appliesBackground.toggle()
+            window?.makeFirstResponder(canvas)
         case .cancel:
             canvas.endEditing()
             if discard.mayDiscard(hasMarks: hasMarks) {
@@ -464,7 +508,23 @@ public final class InPlaceAnnotationView: NSView {
         case .copy:
             finish(with: actions.copy)
         case .save:
-            finish(with: actions.save)
+            if let prepareSave = actions.prepareSave {
+                guard let result = result() else { return NSSound.beep() }
+                preparingSave = Task { [weak self, weak window] in
+                    guard !Task.isCancelled else { return }
+                    let save = await prepareSave(result, window)
+                    guard let self, !Task.isCancelled, !finished else { return }
+                    preparingSave = nil
+                    guard let save else {
+                        window?.makeKey()
+                        window?.makeFirstResponder(canvas)
+                        return
+                    }
+                    finish { (_: Actions) in save() }
+                }
+            } else {
+                finish(with: actions.save)
+            }
         case .openInEditor:
             finish(with: actions.openInEditor)
         case .pin:
@@ -485,6 +545,8 @@ public final class InPlaceAnnotationView: NSView {
     /// are kept rather than thrown away. A text mark being written ends first, and an empty one goes, as it does when
     /// its editing ends; with no marks left nothing is done, and the overlay is cancelled as before.
     public func openInEditorIfMarked() {
+        preparingSave?.cancel()
+        preparingSave = nil
         canvas.endEditing()
         guard hasMarks else { return }
         perform(.openInEditor)
@@ -535,7 +597,10 @@ public final class InPlaceAnnotationView: NSView {
         marks.items = document.items.map { $0.translated(by: CGSize(width: -pixels.minX, height: -pixels.minY)) }
         let scale = document.scale
         let area = CGRect(x: pixels.minX / scale, y: pixels.minY / scale, width: pixels.width / scale, height: pixels.height / scale)
-        return Result(capture: capture, document: marks, area: area)
+        return Result(
+            capture: capture, document: marks, area: area, isAsChosen: document.canvas.standardized == chosenCanvas.standardized,
+            areaBackground: toolbar.appliesBackground || !toolbar.offersBackground ? areaBackground : nil
+        )
     }
 
     // MARK: Input
@@ -634,6 +699,7 @@ public final class InPlaceAnnotationView: NSView {
     }
 
     public override func mouseDown(with event: NSEvent) {
+        canvas.cancelSpaceTap()
         window?.makeFirstResponder(canvas)
         let point = convert(event.locationInWindow, from: nil)
         let rect = selectionRect
@@ -721,6 +787,7 @@ public final class InPlaceAnnotationView: NSView {
 
     /// A right-click on the frame, outside it, or on the canvas away from the marks (marks keep their own menu).
     public override func rightMouseDown(with event: NSEvent) {
+        canvas.cancelSpaceTap()
         backOut()
     }
 
@@ -753,6 +820,8 @@ public final class InPlaceAnnotationView: NSView {
         switch event.charactersIgnoringModifiers?.lowercased() {
         case "c" where actions.copyAndClose != nil:
             perform(.copyAndClose)
+        case "b" where toolbar.offersBackground && !canvas.isEditingText && !codeChips.isShowingCard:
+            if !event.isARepeat { perform(.background) }
         case "p" where actions.pin != nil:
             perform(.pin)
         case "u" where actions.upload != nil:
@@ -763,6 +832,8 @@ public final class InPlaceAnnotationView: NSView {
         return true
     }
 
+    /// Space reaches here from the canvas, which holds it or taps it, and goes no further; as any key but Escape, it takes
+    /// back Escape's warning before the marks are thrown away.
     public override func keyDown(with event: NSEvent) {
         if event.keyCode != 53 { clearDiscardHint() }
         switch event.keyCode {
@@ -786,6 +857,8 @@ public final class InPlaceAnnotationView: NSView {
             }
         case 36, 76:
             perform(.copy)
+        case 49:
+            break
         default:
             // Q goes through the codes' cards, one after another: the keyboard's way to the chips.
             if event.charactersIgnoringModifiers?.lowercased() == "q", event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
@@ -829,7 +902,7 @@ public final class InPlaceAnnotationView: NSView {
         if modifiers.contains(.command) {
             if window.performKeyEquivalent(with: event) { return }
             let action: Selector? = switch characters.lowercased() {
-            case "z": modifiers.contains(.shift) ? Selector(("redo:")) : Selector(("undo:"))
+            case "z": modifiers.contains(.shift) ? #selector(AnnotationCanvasView.redo(_:)) : #selector(AnnotationCanvasView.undo(_:))
             case "c": #selector(NSText.copy(_:))
             case "s": #selector(NSDocument.save(_:))
             default: nil

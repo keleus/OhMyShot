@@ -174,6 +174,8 @@ public final class StatusItemController {
     public var onDrop: ((NSPasteboard) -> Bool)?
 
     private(set) var statusItem: NSStatusItem?
+    /// Exposed for unit tests inspecting the status bar button's appearance and accessibility state.
+    var statusBarButton: NSStatusBarButton? { statusItem?.button }
     private let launcher = NSPopover()
     private let launcherDelegate = LauncherDelegate()
     private let menuTarget = StatusItemMenuTarget()
@@ -193,8 +195,10 @@ public final class StatusItemController {
     /// Actions while recording; nil when idle.
     private var recordingActions: RecordingActions?
     private var recordingPaused = false
-    /// Whether Replay (Keep Last 15 Seconds) is actively buffering at least one display.
+    /// Whether Instant Replay is actively buffering at least one display.
     private var replayActive = false
+    /// Compact duration label shown in VoiceOver accessibility descriptions while Instant Replay is active (e.g. "30s", "2m").
+    private var replayDurationLabel: String?
     /// While recording or making a GIF, the item shows that in place of the icon and its menu.
     private var showsActivity = false
     /// The symbol a progress shows, so a change of what is being made changes it.
@@ -358,32 +362,38 @@ public final class StatusItemController {
         if let item = statusItem, !showsActivity { applyIdleAppearance(to: item) }
     }
 
-    /// Shows or clears a subtle dot indicator on the menu bar icon while Replay (Keep Last 15 Seconds)
-    /// is buffering, without interfering with active recording or export status.
-    public func setReplayActive(_ active: Bool) {
-        guard replayActive != active else { return }
+    /// Shows or clears a subtle dot indicator on the menu bar icon while Instant Replay is buffering,
+    /// without interfering with active recording or export status.
+    public func setReplayActive(_ active: Bool, durationLabel: String? = nil) {
+        guard replayActive != active || replayDurationLabel != durationLabel else { return }
         replayActive = active
+        replayDurationLabel = active ? durationLabel : nil
         if let item = statusItem, !showsActivity { applyIdleAppearance(to: item) }
     }
 
     private func applyIdleAppearance(to item: NSStatusItem) {
-        let description = replayActive
-            ? String(localized: "\(appName), keeping last 15 seconds", bundle: .module)
-            : appName
-        item.button?.image = Self.statusIcon(replayActive: replayActive, accessibilityDescription: description)
-        item.length = updateVersion == nil ? NSStatusItem.squareLength : NSStatusItem.variableLength
-        item.button?.title = updateVersion == nil ? "" : " ↑"
-        item.button?.imagePosition = updateVersion == nil ? .imageOnly : .imageLeading
-        // Never set NSStatusBarButton.toolTip: AppKit's NSToolTipManager frequently drops mouseExited on
-        // non-activating accessory menu bar items, leaving a stuck tooltip on screen. Keep VoiceOver help instead.
-        item.button?.toolTip = nil
-        if let updateVersion {
-            item.button?.setAccessibilityHelp(String(localized: "Update to Version \(updateVersion)…", bundle: .module))
-        } else if replayActive {
-            item.button?.setAccessibilityHelp(String(localized: "\(appName) — Keeping Last 15 Seconds", bundle: .module))
+        let description: String = if replayActive {
+            if let durationLabel = replayDurationLabel {
+                String(localized: "\(appName), Instant Replay on (\(durationLabel))", bundle: .module)
+            } else {
+                String(localized: "\(appName), Instant Replay on", bundle: .module)
+            }
         } else {
-            item.button?.setAccessibilityHelp(nil)
+            appName
         }
+        item.length = updateVersion == nil ? NSStatusItem.squareLength : NSStatusItem.variableLength
+        guard let button = item.button else { return }
+        button.image = Self.statusIcon(replayActive: replayActive, accessibilityDescription: description)
+        button.title = updateVersion == nil ? "" : " ↑"
+        button.imagePosition = updateVersion == nil ? .imageOnly : .imageLeading
+        // Never set `toolTip` on the menu bar button: OhMyShot is an accessory app that is usually inactive,
+        // so AppKit's NSToolTipManager frequently misses mouseExited on NSStatusBarWindow when the pointer
+        // leaves quickly or opens the launcher/menu, leaving a native tooltip stuck on screen.
+        button.toolTip = nil
+        button.setAccessibilityLabel(description)
+        button.setAccessibilityHelp(updateVersion.map {
+            String(localized: "Update to Version \($0)…", bundle: .module)
+        })
     }
 
     private static func statusIcon(replayActive: Bool, accessibilityDescription: String) -> NSImage? {
@@ -461,7 +471,7 @@ public final class StatusItemController {
                 .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular),
             ])
         }
-        button.toolTip = nil
+        if button.toolTip != nil { button.toolTip = nil }
         button.setAccessibilityHelp(paused
             ? String(localized: "Recording paused — click for options", bundle: .module)
             : String(localized: "Click to stop recording, or right-click for options", bundle: .module))
@@ -605,7 +615,7 @@ public final class StatusItemController {
             ])
         }
         let label = progress.accessibilityLabel(percent: percent)
-        button.toolTip = nil
+        if button.toolTip != nil { button.toolTip = nil }
         button.setAccessibilityHelp(nil)
         button.setAccessibilityLabel(label)
     }
@@ -632,8 +642,8 @@ public final class StatusItemController {
             button.action = nil
             button.title = ""
             button.toolTip = nil
-            button.setAccessibilityHelp(nil)
             button.setAccessibilityLabel(nil)
+            button.setAccessibilityHelp(nil)
             button.image = NSImage.statusItemIcon(accessibilityDescription: appName)
             button.imagePosition = .imageOnly
         }

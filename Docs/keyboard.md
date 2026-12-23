@@ -1,8 +1,10 @@
 # Keyboard reference
 
 Every key OhMyShot answers once something of it is open. The shortcuts that start a capture are your own: set
-them in Settings › Shortcuts, where this page is linked at the foot. While you choose an area, press **?** to
-see the keys of what you are doing beside the screen's edge; Escape or any other key puts them away.
+them in Settings › Shortcuts, where this page is linked at the foot. While you choose an area, a small panel in a
+corner of the screen lists the keys that work at that moment, each with a few words (Settings › Capture › Shortcut
+Hints shows it always, when you press **?**, or never). Press **?** to see the keys of what you are doing in full
+sentences beside the screen's edge; Escape or any other key puts them away.
 
 Keys marked *held* do their work while held down, during a drag or as it ends.
 
@@ -10,6 +12,13 @@ Keys marked *held* do their work while held down, during a drag or as it ends.
 
 Capture Area (and its Copy, Save, Annotate, Pin, and Upload variants), Annotate Area, the Self-Timer's
 choosing, Capture Text, Record Screen, and Scrolling Capture open the same overlay. A drag chooses an area.
+
+**Adjust an area before taking the shot.** Capture Area (⇧⌘4 by default) captures when you release the mouse.
+Press **Tab** before dragging or while the mouse button is still down to keep the selection adjustable.
+Move or resize it, then press **Return**. To get an adjustable frame every time, drag in
+[All-In-One](#all-in-one) (⇧⌘5 by default) with *Go straight to Mark Up* off.
+These are the release build’s defaults. If macOS uses those keys, turn off the matching screenshot shortcuts
+in System Settings › Keyboard or assign different keys in OhMyShot › Settings › Shortcuts.
 
 | Key | What it does |
 | --- | --- |
@@ -19,11 +28,11 @@ choosing, Capture Text, Record Screen, and Scrolling Capture open the same overl
 | Command *held* | With Snap the selection to text on, places the edges freely until the mouse button goes up. |
 | Space | Before a drag, switches between choosing an area and choosing a window. During a drag, moves the area. |
 | W | Opens the window chooser (Capture Area and Record Screen). |
-| Tab | Opens the size control, to type a size or keep a shape (Capture Area and Annotate Area). |
+| Tab | Before or during an area drag, opens the [adjustable frame](#the-size-control-tab) in Capture Area, Annotate Area, and the Self-Timer. |
 | L | Brings back the last area taken since OhMyShot opened (Capture Area, Annotate Area, Record Screen, Scrolling Capture, All-In-One). |
 | C | Copies the color under the crosshair and ends the capture; Option-C opens the color card instead (Capture Area, Annotate Area, the Self-Timer). |
 | Delete | During a drag, starts the drag over. A right-click does the same. |
-| ? | Shows these keys, or puts them away. |
+| ? | Shows these keys in full sentences, or puts them away. With Shortcut Hints set to When ? Is Pressed, the first ? shows the shortcut panel. |
 | Escape | Cancels. |
 
 **Frame an area without dragging:** in Capture Text (also Capture Formula and Translate Area), Scrolling
@@ -58,19 +67,22 @@ After Space, or in a purpose that starts on windows:
 
 ### The size control (Tab)
 
+Before a drag, the frame starts around the crosshair. During a drag, it uses the selection on the display
+where the drag began. Drag inside to move it or drag an edge or corner to resize it.
+
 | Key | What it does |
 | --- | --- |
-| Return | Captures the area (Annotate Area marks it up in place). |
+| Return | Confirms the frame. Capture Area takes the shot, Annotate Area opens Mark Up, and Self-Timer starts its countdown. |
 | Arrows | Move the area a point, ten with Shift. With Option, they move its right or bottom edge. |
 | B | On a frozen screen, fits the area to the edges of what it holds. |
 | B again, Command-Z | Put back the area as it was before B. |
-| Tab | Goes to the width, to type it. In the fields, Return sets the size and Escape puts it back. |
+| Tab | Moves to the width, then the height, in pixels. In a field, Return applies the size and Escape restores it. Press Return again from the frame to confirm. |
 | ? | Shows these keys. |
 | Escape | Ends an adjustment, then cancels. |
 
 ## All-In-One
 
-In Auto, All-In-One highlights the window under the pointer. Click to frame that window, or drag to frame a screen area. Space and the Auto button keep the selected purpose.
+In Auto, All-In-One highlights the window under the pointer. Click to frame that window, or drag to frame a screen area. Space and the Auto button keep the selected purpose. With Settings › Capture › All-In-One › Go straight to Mark Up on, the window or area is marked up in place instead of framed, and the Annotate Area (in place) keys below apply.
 
 | Key | What it does |
 | --- | --- |
@@ -106,7 +118,10 @@ Once an area is framed:
 | Escape | Ends an adjustment, then cancels. |
 
 A mode or a chip left out of All-In-One's bars (or tucked into its More menu in Settings › Capture › All-In-One › Customize Toolbar…) keeps its key.
-Shift-Command-C triggers Copy & Close, copying the capture and ending without a Quick Access card.
+Shift-Command-C triggers **Copy & Close**, copying the capture and ending without a Quick Access card (respecting your history and clipboard preferences).
+**Copy Without History** has no default shortcut and puts only the rendered image on the clipboard, even with File and picture selected.
+It skips the history record, OCR index, Quick Access card, automatic file save and upload for this capture.
+Clipboard managers can still read the image. This action does not erase older captures or clear system caches.
 
 ## Capture Text
 
@@ -141,11 +156,16 @@ The translation lies over the area and takes the keys without bringing OhMyShot 
 
 ### Live Translate
 
-Press the **Live Translate** shortcut (or choose it from the menu bar) to continuously watch and translate text on
-your screen—including vertical manga speech bubbles—without re-selecting each page. Use the floating toolbar to switch
-between **Replace** (in-place) and **Beside** (adjacent callouts), change the watched scope (whole screen, area, or
-window), pick a target language, toggle whether translations appear in screen recordings, pause, or stop. Pressing
-the shortcut again stops Live Translate.
+Press the **Live Translate** shortcut (or choose it from the menu bar), then drag over the part you want to read.
+For video subtitles, select just the subtitle strip. **Space** selects a window instead; **F** watches the whole
+display under the pointer. **Escape** cancels without translating anything.
+
+Scroll or turn the page without selecting again. While you scroll the watched content, the old translations
+disappear instead of covering text that has moved. After the scroll and its momentum stop, Live Translate
+reads the page you landed on. A video playing behind a selected subtitle strip doesn't count as a scroll.
+The toolbar lets you replace text in place or show translations
+beside it, change the area, window, or target language, and **Copy Translation** in reading order. You can also
+refresh, pause, or include the overlay in recordings. Press the Live Translate shortcut again to stop.
 
 ## Pick Color
 
@@ -195,11 +215,21 @@ file size on the recording bar. During the countdown, click inside the countdown
 seconds and start immediately, or click the `×` badge / press Escape to cancel. While recording, press the Record
 Screen shortcut again to stop.
 
+## Instant Replay
+
+On macOS 15 or later, enable Instant Replay in Settings › Recording. **Buffer length** and **Quick save length**
+each default to 30 seconds. The buffer can hold 15 seconds to 5 minutes. Set the Quick Save Replay shortcut
+in the replay panel to save the most recent part, up to the time available. The menu bar’s Quick Save Replay
+command uses the same length. The [URL command, Shortcuts action, and Raycast command](automation.md#instant-replay)
+save the full available buffer for each active display.
+
 ## Scrolling Capture
 
 Once the area is framed, Return (or a double-click inside) starts and Escape cancels. While it runs, the keys
 belong to the app being scrolled: press the Scrolling Capture shortcut again, or click Done, to finish.
-Escape, a click, or scrolling by hand pauses Auto-scroll.
+Escape, a click, or scrolling by hand pauses Auto-scroll. Once a picture exists, choose Cancel twice within
+three seconds to discard it. Either the preview or the menu bar can handle either press. Done still keeps
+the picture after the first press. Before the first picture, a single Cancel ends the capture.
 
 ## Annotate Area (in place)
 
@@ -212,15 +242,37 @@ Before an area is chosen, the capture overlay's keys. Once it is marked up in pl
 | Arrows | Move the selected marks a point, ten with Shift. |
 | Command-Z, Shift-Command-Z | Undo, redo. |
 | Command-E | Opens the marked area in the editor, to zoom, crop, or set a background. |
+| Command-C | Copies the area and finishes, as Return does. |
 | Command-S | Saves the marked area to the export folder. |
 | Shift-Command-C | Copies the marked area and finishes without a Quick Access card (Copy & Close). |
+| Shift-Command-B | Toggle the screenshot background for this area only. Available when a background preset is selected. |
 | Shift-Command-P | Pins the marked area over the selection. |
 | Shift-Command-U | Uploads the marked area to the default destination, when one is set up. |
 | Return, Enter | Copy the area and finish when no mark or text edit is taking Return. |
+| Space *held* | Drag inside the selection to move it. |
 | Double-click inside | With Select active and no marks yet, copies the area and finishes. Once it has marks, a double-click stays in the canvas (for example, to edit a text mark); use Return or Copy to finish. |
 | Escape | Ends an adjustment, then puts the tool down, then cancels. |
 
+The tool keys, Command-C, and Command-S are the defaults: Settings › Shortcuts › Annotation Editor changes them
+here as in the editor, and can give Space an action (see below).
+
+Use **Screenshot background** on the toolbar to leave the preset off for this screenshot. The corner radius and
+shadow under a drawing tool apply to the mark itself. Your preset stays selected for the next capture.
+
+A window chosen to mark up (Space or W, then a click, or Tab and Return; Shift-click for several) is kept as a capture
+of it is, its shadow and clear corners and all, unless the selection is moved or resized first: Return, Command-C,
+Command-S, Shift-Command-P, Shift-Command-U, and Command-E all take that picture.
+
 ## Annotation editor
+
+These are the defaults. In Settings › Shortcuts › Annotation Editor, the tools, Pick Color from Canvas, Smaller and
+Larger, Copy, and Save can be given other keys, a single key or one with Command or Control, in place as in the
+editor's window; Restore Defaults puts them back. Tooltips and the tool rail's right-click menu show the keys in
+use. Space can be given too, on its own or with Command or Control: on its own, the action happens when you let go
+of Space, unless you clicked, dragged, scrolled, or zoomed while holding it, so Space held for a drag still moves
+around the picture (in place, the selection). Return, Escape, Tab, Delete, the arrows, 1 to 9, Q, and the editor's
+other Command keys can't be given away: Settings says what the editor uses the key for instead. The menu bar's
+Command-C and Command-S still copy and save unless they are given to another of the editor's actions.
 
 | Key | Tool |
 | --- | --- |
@@ -245,12 +297,15 @@ A right-click on the tool rail lists every tool with its key.
 
 A tool that is put down after one mark (Arrow, Line, Rectangle, Ellipse, Highlight Box, Text, Spotlight, Magnifier)
 stays in hand after a double-click on its chip, which then carries a ring; its tooltip says so. A click on the chip,
-another tool, or Escape puts it down. The same holds in place.
+another tool, or Escape puts it down. The same holds in place. With Settings › Capture › Mark Up › Keep tools in hand
+on, each stays in hand, ring and all, as soon as it is picked up, and its tooltip leaves the double-click out.
 
 | Key | What it does |
 | --- | --- |
 | Return, Enter | Copies the picture and closes, when nothing else takes Return: it opens a selected text mark, applies a crop, and leaves Background. |
 | Command-Return | With a drawing tool active and nothing selected, inserts a mark at the placement cursor or the center of the visible picture. To position it first, choose the tool by its key, move the cursor with arrows (ten points with Shift), then press Return. |
+| 1–9 | With a mark selected or a tool in hand, choose the style capsule's colors in order. |
+| `[`, `]` | With a mark selected or a tool in hand, one size down or up: a line's width, or a text's type size. |
 | Command-C | Copies the picture and keeps the window open. |
 | Option-Command-C | Copies the selected marks to paste into another editor. |
 | Command-S | Saves a copy to the export folder. |
@@ -267,7 +322,7 @@ another tool, or Escape puts it down. The same holds in place.
 | Command-`=`, Command-`-`, Command-0, Command-1 | Zoom in, zoom out, zoom to fit, actual size. |
 | Option-Command-I | Image Size. |
 | Command-L, Command-R | Rotate left, rotate right. |
-| Space *held* | Drag to move around the picture. |
+| Space *held* | Drag to move around the picture. Given an action in Settings, Space pressed and let go with no click, scroll, or zoom in between does that action. |
 | Escape | Cancels a drag, resets a crop, leaves Background, clears the selection, then puts the tool in hand down. |
 
 ## Quick Access card
@@ -313,6 +368,7 @@ A pin takes the keys when clicked; a new pin never does.
 | Command-S, Shift-Command-S, Command-P | Save, Save As, Print (pictures). |
 | Command-E, Shift-Command-T | Annotate, Recognize Text (pictures). |
 | Command-L, Command-R | Rotate left, rotate right (pictures). |
+| Option-Command-G | Open Move to Group for the focused pin. Use the arrows and Return to move it, create a group, or manage its current group. Escape closes the menu. |
 | Shift-Command-L | Locks the pin, so clicks go through it; unlock it from the lock on the pin or from the menu bar. |
 | Option-scroll | Sets the opacity. |
 | Middle click | Closes the pin. |
@@ -320,7 +376,20 @@ A pin takes the keys when clicked; a new pin never does.
 | Command-W | Closes the pin. |
 | Option-Command-W | Closes all pins. |
 
+In the menu bar, Pins lists the groups, including those with hidden or locked pins. Open a group to hide, show,
+rename, or delete it. Deleting a group moves its pins to Ungrouped. Hide or Show Pins and its global shortcut
+preserve each group’s visibility. Hidden groups stay out of captures. When pins are set to return after relaunch,
+groups come back with them. Closing the last pin clears the saved list.
+
 ## Capture History
+
+Select two or more screenshots to **Copy Combined Text** from the bar or context menu. The local reader
+uses grid order and separates pages with a blank line. Missing pages are listed before a partial copy.
+Retry a failed page or cancel to leave the clipboard alone. If you copy something else, the batch yields to it.
+
+**Export as PDF…** can add a searchable text layer. The option starts off each time. Recognition uses the
+final image for each page, including cropping and scaling. Lines touching a known redaction may be omitted
+to keep covered words out of searches. Use the image-only option when you don't need searchable text.
 
 | Key | What it does |
 | --- | --- |
@@ -337,6 +406,25 @@ A pin takes the keys when clicked; a new pin never does.
 | Escape | Brings a selection of several back to one capture. |
 | Command-Delete | Moves to the Trash (several ask first). |
 | Command-F | Goes to the search field; Return there selects the first capture found, Escape clears it. |
+
+### Compare Screenshots
+
+Select exactly two screenshots, then choose **Compare Selected Screenshots…** from the selection bar or the
+shortcut menu. A and B follow the order in the grid. They share the same top-left corner, zoom, and
+pan position. The labels show each image’s pixel dimensions and its capture scale, when known.
+Smaller images leave the extra space blank. If either screenshot changes or disappears, the comparison
+closes so you can select the current versions again.
+
+| Key | What it does |
+| --- | --- |
+| Space *held* | Shows the other image until you release Space or switch windows. |
+| A, B | Shows that screenshot. Clicking A or B does the same. |
+| X | Swaps the images assigned to A and B. |
+| Arrows | Pans both images. Hold Shift for larger steps. You can also drag or scroll. |
+| Command-Plus, Command-Minus | Zooms in or out. Pinching zooms around the pointer. |
+| Command-0 | Fits both images in the window. |
+| Command-1 | Shows one source pixel per display pixel. |
+| Escape | Closes the comparison. |
 
 ## Studio
 
